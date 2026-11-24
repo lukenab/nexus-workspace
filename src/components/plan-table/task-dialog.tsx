@@ -5,15 +5,17 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { CheckItem } from "@/components/check-item";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { DateCell } from "@/components/plan-table/date-cell";
+import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { Dialog, DialogContent, DialogCloseButton } from "@/components/ui/dialog";
-import { COURSES, PLAN_ICONS, PLAN_MESSAGES, PRIORITY_LABEL, PRIORITY_ORDER, STATUS_LABEL, STATUS_ORDER } from "@/config/plan";
+import { PLAN_ICONS, PLAN_MESSAGES } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { isLate } from "@/lib/plan-date";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
 import { useUi } from "@/stores/ui-store";
-import type { Course, PlanTask } from "@/types/nexus";
+import type { PlanTask } from "@/types/nexus";
 
 type Props = { taskId: string | null; now: Date | null; onClose: () => void };
 
@@ -45,7 +47,7 @@ function TaskForm({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const { updateTask, removeTask, addSub, toggleSub, linkNote, unlinkNote } = usePlan.getState();
+  const { updateTask, setStatus, removeTask, addSub, toggleSub, linkNote, unlinkNote } = usePlan.getState();
   const notes = useNotes((s) => s.notes);
   const notify = useUi((s) => s.notify);
   const [subDraft, setSubDraft] = useState("");
@@ -71,45 +73,21 @@ function TaskForm({
         <DialogCloseButton />
       </div>
 
-      <FieldRow label={<label htmlFor="nx-tm-course">Môn</label>}>
-        <select
-          id="nx-tm-course"
-          value={task.course}
-          onChange={(e) => set({ course: e.target.value as Course })}
-          className={fieldClass}
-        >
-          <option value="">Cá nhân</option>
-          {COURSES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+      {/* Same pickers as the table, so both places always behave alike (including "+ Môn mới…"). */}
+      <FieldRow label={<span>Môn</span>}>
+        <CourseSelect showArrow course={task.course} onChange={(course) => set({ course })} />
       </FieldRow>
 
-      <FieldRow label={<span id="nx-tm-st">Trạng thái</span>}>
-        <div role="group" aria-labelledby="nx-tm-st" className="flex flex-wrap gap-1.5">
-          {STATUS_ORDER.map((st) => (
-            <Option key={st} pressed={task.status === st} onClick={() => set({ status: st })}>
-              {STATUS_LABEL[st]}
-            </Option>
-          ))}
-        </div>
+      <FieldRow label={<span>Trạng thái</span>}>
+        <StatusSelect showArrow status={task.status} onChange={(status) => setStatus(task.id, status)} />
       </FieldRow>
 
-      <FieldRow label={<span id="nx-tm-pr">Ưu tiên</span>}>
-        <div role="group" aria-labelledby="nx-tm-pr" className="flex flex-wrap gap-1.5">
-          {PRIORITY_ORDER.map((p) => (
-            <Option key={p} pressed={task.prio === p} onClick={() => set({ prio: p })}>
-              {PRIORITY_LABEL[p]}
-            </Option>
-          ))}
-        </div>
+      <FieldRow label={<span>Ưu tiên</span>}>
+        <PrioritySelect showArrow prio={task.prio} onChange={(prio) => set({ prio })} />
       </FieldRow>
 
       <FieldRow label={<span>Ngày giờ</span>}>
-        <input type="date" aria-label="Ngày" value={task.date} onChange={(e) => set({ date: e.target.value })} className={fieldClass} />
-        <input type="time" aria-label="Giờ" value={task.time} onChange={(e) => set({ time: e.target.value })} className={fieldClass} />
+        {now && <DateCell task={task} now={now} variant="field" />}
         {late && (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-late">
             <Icon d={PLAN_ICONS.alarm} size={15} />
@@ -245,14 +223,6 @@ function FieldRow({ label, children }: { label: ReactNode; children: ReactNode }
       <span className="basis-[120px] text-[13.5px] font-semibold text-muted [&>label]:cursor-default">{label}</span>
       {children}
     </div>
-  );
-}
-
-function Option({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Button variant="segment" aria-pressed={pressed} onClick={onClick} className="min-h-9 rounded-[18px] px-3">
-      {children}
-    </Button>
   );
 }
 

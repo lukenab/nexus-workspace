@@ -42,14 +42,15 @@ export type ResolvedTheme = "light" | "dark";
 export type MotionLevel = 0 | 1 | 2 | 3 | 4;
 
 /* ===== Kế hoạch ===== */
-export type CourseCode = "SWD392" | "MMA301" | "SDN302" | "EXE101";
+/** A course name: one of the defaults (SWD392…) or one the user added ("+ Môn mới…"). */
+export type CourseCode = string;
 /** '' = Cá nhân */
 export type Course = CourseCode | "";
 export type PlanStatus = "todo" | "doing" | "done";
 export type PlanPriority = "high" | "mid" | "low";
 export type PlanFilter = "all" | "open" | "late";
 export type SubTask = { t: string; done: boolean };
-/** date 'YYYY-MM-DD', time 'HH:MM'. links = ids of notes (single source of truth for task ↔ note links). */
+/** date 'YYYY-MM-DD' ('' = no date), time 'HH:MM' ('' = no time). links = ids of notes (single source of truth for task ↔ note links). */
 export type PlanTask = {
   id: string;
   title: string;

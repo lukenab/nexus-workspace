@@ -1,21 +1,30 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { DEFAULT_QUOTE, NEW_TASK_DEFAULTS, STATUS_NEXT } from "@/config/plan";
+import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAGES } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { PlanFilter, PlanTask, Quote } from "@/types/nexus";
+import type { PlanFilter, PlanStatus, PlanTask, Quote } from "@/types/nexus";
 
 type PlanState = {
   /** Persisted. */
   tasks: PlanTask[];
   quote: Quote;
+  /** Courses added with "+ Môn mới…" (after the defaults). Their pill color follows the index here. */
+  customCourses: string[];
   /** Sample data is created once, on the client (dates are relative to the visitor's today). */
   seeded: boolean;
   /** Session only. */
   filter: PlanFilter;
   query: string;
+  /**
+   * Row order frozen while a cell editor (menu, popover, textarea) is open, so rows do not jump
+   * under the pointer after a change. null = rows follow the normal sort.
+   */
+  frozen: string[] | null;
 };
+
+export type AddCourseResult = { ok: true; name: string } | { ok: false; error: string };
 
 type PlanActions = {
   seedIfNeeded: () => void;
@@ -23,8 +32,15 @@ type PlanActions = {
   addTask: (title?: string) => string;
   updateTask: (id: string, patch: Partial<PlanTask>) => void;
   removeTask: (id: string) => void;
+  /** Single entry point for status changes (table pill, tick box and detail dialog all call it). */
+  setStatus: (id: string, status: PlanStatus) => void;
+  /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
-  cycleStatus: (id: string) => void;
+  /** Adds a course (trimmed, upper-case, max 12, unique ignoring case). */
+  addCourse: (name: string) => AddCourseResult;
+  freezeOrder: (ids: string[]) => void;
+  /** Unfreezes shortly after, so moving from one editor straight into another keeps the rows still. */
+  releaseOrder: () => void;
   addSub: (id: string, text: string) => void;
   toggleSub: (id: string, index: number) => void;
   linkNote: (id: string, noteId: string) => void;
@@ -34,6 +50,11 @@ type PlanActions = {
   setQuery: (query: string) => void;
   clear: () => void;
 };
+
+/** "Cá nhân" is the label of the empty course, so it cannot be added as a name. */
+const RESERVED_COURSES = ["CÁ NHÂN"];
+const RELEASE_DELAY_MS = 250;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -46,9 +67,11 @@ export const usePlan = create<PlanState & PlanActions>()(
       return {
         tasks: [],
         quote: DEFAULT_QUOTE,
+        customCourses: [],
         seeded: false,
         filter: "all",
         query: "",
+        frozen: null,
 
         seedIfNeeded: () => {
           if (!get().seeded) set({ tasks: buildSamplePlan(new Date()), seeded: true });
@@ -69,8 +92,24 @@ export const usePlan = create<PlanState & PlanActions>()(
         },
         updateTask: (id, p) => patch(id, () => p),
         removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
-        toggleDone: (id) => patch(id, (t) => ({ status: t.status === "done" ? "todo" : "done" })),
-        cycleStatus: (id) => patch(id, (t) => ({ status: STATUS_NEXT[t.status] })),
+        setStatus: (id, status) => patch(id, () => ({ status })),
+        toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
+        addCourse: (name) => {
+          const clean = name.trim().replace(/\s+/g, " ").toUpperCase().slice(0, COURSE_NAME_MAX);
+          if (!clean) return { ok: false, error: PLAN_MESSAGES.courseEmpty };
+          const taken = [...COURSES, ...get().customCourses, ...RESERVED_COURSES].some((c) => c.toUpperCase() === clean);
+          if (taken) return { ok: false, error: PLAN_MESSAGES.courseDuplicate };
+          set((s) => ({ customCourses: [...s.customCourses, clean] }));
+          return { ok: true, name: clean };
+        },
+        freezeOrder: (ids) => {
+          clearTimeout(releaseTimer);
+          set((s) => (s.frozen ? {} : { frozen: ids }));
+        },
+        releaseOrder: () => {
+          clearTimeout(releaseTimer);
+          releaseTimer = setTimeout(() => set({ frozen: null }), RELEASE_DELAY_MS);
+        },
         addSub: (id, text) => patch(id, (t) => ({ subs: [...t.subs, { t: text, done: false }] })),
         toggleSub: (id, index) =>
           patch(id, (t) => ({ subs: t.subs.map((s, i) => (i === index ? { ...s, done: !s.done } : s)) })),
@@ -85,10 +124,12 @@ export const usePlan = create<PlanState & PlanActions>()(
     },
     {
       name: STORAGE_KEYS.plan,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, seeded: s.seeded }),
+      // v1 had no customCourses.
+      migrate: (persisted, version) => (version < 2 ? { ...(persisted as object), customCourses: [] } : persisted),
+      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, customCourses: s.customCourses, seeded: s.seeded }),
       onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),

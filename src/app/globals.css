@@ -171,12 +171,20 @@
 [data-course="SDN302"] { --pill-bg: #d8efe0; --pill-fg: #2b6b45; }
 [data-course="EXE101"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
 [data-course="personal"] { --pill-bg: #ece6d8; --pill-fg: #6b5a2e; }
+/* Courses the user added: colors come inline as --course-bg / --course-fg (config/plan.ts COURSE_PALETTE). */
+[data-course="custom"] { --pill-bg: var(--course-bg); --pill-fg: var(--course-fg); }
 [data-status="todo"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; --pill-dot: #8a9592; }
 [data-status="doing"] { --pill-bg: #dbe8f7; --pill-fg: #24548a; --pill-dot: #2f6f9c; }
 [data-status="done"] { --pill-bg: #dcefe2; --pill-fg: #256b40; --pill-dot: #3f8a6a; }
 [data-prio="high"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
 [data-prio="mid"] { --pill-bg: #f6e8c9; --pill-fg: #7a5410; }
 [data-prio="low"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; }
+/* Colored dot in field menus: the pill's dot color (status) or text color, not its light background. */
+[data-course].pill-swatch,
+[data-status].pill-swatch,
+[data-prio].pill-swatch {
+  background: var(--pill-dot, var(--pill-fg));
+}
 
 /* Note category color comes from data (user-created categories): style="--cat: #hex". */
 .cat-swatch {
