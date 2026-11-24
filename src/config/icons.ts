@@ -1,0 +1,15 @@
+/** 24×24 stroke paths used across the UI (from the approved preview). */
+
+/** Logo "Phố chữ N": two towers joined into an N. Stroke 2 at 30px. */
+export const LOGO_PATH =
+  "M6 21V8.5l2.5-2V21M15.5 21V8c0-1.6.7-3 1.5-4.5.8 1.5 1.5 2.9 1.5 4.5v13M8.5 8.5l7 10M3 21h18";
+
+export const ICONS = {
+  panelCollapse: "M4 4h16v16H4zM9 4v16M16 10l-2 2 2 2",
+  panelExpand: "M4 4h16v16H4zM9 4v16M13 10l2 2-2 2",
+  moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z",
+  check: "M5 12l5 5 9-10",
+  star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+} as const;

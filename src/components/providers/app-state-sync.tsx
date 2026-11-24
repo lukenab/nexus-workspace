@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect } from "react";
+import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useResolvedTheme } from "@/hooks/use-resolved-theme";
+import { useSettings } from "@/stores/settings-store";
+import { useUi } from "@/stores/ui-store";
+
+/**
+ * Restores persisted stores after hydration, then mirrors theme, sidebar and
+ * scene veil/blur onto <html> (the boot script sets the same attributes pre-paint).
+ */
+export function AppStateSync() {
+  const hydrated = usePersistedHydrated();
+  const theme = useResolvedTheme();
+  const collapsed = useUi((s) => s.collapsed);
+  const veil = useSettings((s) => s.veil);
+  const blur = useSettings((s) => s.blur);
+
+  useEffect(() => {
+    void useSettings.persist.rehydrate();
+    void useUi.persist.rehydrate();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+  }, [hydrated, theme]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    document.documentElement.dataset.sidebar = collapsed ? "collapsed" : "expanded";
+  }, [hydrated, collapsed]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const style = document.documentElement.style;
+    style.setProperty("--veil", String(veil));
+    style.setProperty("--scene-blur", `${blur}px`);
+  }, [hydrated, veil, blur]);
+
+  return null;
+}

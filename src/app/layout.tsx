@@ -1,0 +1,46 @@
+import type { Metadata, Viewport } from "next";
+import { Be_Vietnam_Pro } from "next/font/google";
+import { AppStateSync } from "@/components/providers/app-state-sync";
+import { BOOT_SCRIPT } from "@/lib/boot-script";
+import "./globals.css";
+
+const beVietnamPro = Be_Vietnam_Pro({
+  variable: "--font-sans",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "Nexus", template: "%s · Nexus" },
+  description: "Nexus: quản lý lịch trình cá nhân, nhắc việc, thói quen và góc thư giãn.",
+  applicationName: "Nexus",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#cfe0dc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1a30" },
+  ],
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="vi"
+      data-theme="light"
+      data-sidebar="expanded"
+      className={beVietnamPro.variable}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Applies persisted theme/sidebar before first paint (no theme flash). */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+      </head>
+      <body>
+        <AppStateSync />
+        {children}
+      </body>
+    </html>
+  );
+}

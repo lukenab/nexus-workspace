@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../styles/tokens.css";
+@import "../styles/city-scene.css";
+
+/* ---------- variants driven by data-attributes (never inline style) ---------- */
+
+/* <html data-theme="dark"> */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Sidebar collapsed (<html data-sidebar="collapsed">), ignored while scenic mode reveals it. */
+@custom-variant collapsed (&:where([data-sidebar="collapsed"] [data-shell]:not([data-scenic]) *));
+
+/* Scenic mode on the shell; "scenic-hidden" = sidebar not revealed by the left edge. */
+@custom-variant scenic (&:where([data-scenic] *));
+@custom-variant scenic-hidden (&:where([data-scenic]:not([data-edge]) *));
+
+/* Below 760px the app scrolls as a normal page. */
+@custom-variant compact (@media (max-width: 760px));
+
+/* ---------- theme: expose tokens to Tailwind ---------- */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-ink-inv: var(--ink-inv);
+  --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-panel: var(--panel);
+  --color-panel-line: var(--panel-line);
+  --color-card: var(--card);
+  --color-card-line: var(--card-line);
+  --color-track: var(--track);
+  --color-menu: var(--menu);
+  --color-tab-rail: var(--tab-rail);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-selected-ink: var(--selected-ink);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-danger-line: var(--danger-line);
+  --color-switch-off: var(--switch-off);
+  --color-star: var(--star);
+  --color-star-line: var(--star-line);
+
+  --radius-panel: var(--radius-panel);
+  --radius-card: var(--radius-card);
+  --radius-pill: var(--radius-pill);
+  --radius-nav: var(--radius-nav);
+}
+
+/* ---------- reusable surfaces ---------- */
+@utility glass {
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-panel);
+}
+
+@utility nx-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(127, 140, 140, 0.5) transparent;
+}
+
+/* ---------- base ---------- */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  textarea::placeholder,
+  input::placeholder {
+    color: var(--muted);
+    opacity: 0.85;
+  }
+}
+
+/* Scene overlay (veil): white by day, navy by night; none on Relax. */
+.nx-veil {
+  background: rgb(255 255 255 / var(--veil));
+}
+[data-theme="dark"] .nx-veil {
+  background: rgb(8 18 36 / calc(var(--veil) * 0.8));
+}
+[data-page="relax"] .nx-veil {
+  background: transparent;
+}
+.nx-scene {
+  filter: blur(var(--scene-blur));
+}
+
+/* Panels fade/slide when entering scenic mode. */
+.nx-ui {
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-ui {
+    transition: none;
+  }
+}

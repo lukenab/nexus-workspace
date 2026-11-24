@@ -1,0 +1,95 @@
+/* Nexus design tokens (from docs/nexus-handoff/tokens/globals.tokens.css).
+   Light is the default; dark applies with <html data-theme="dark">.
+   --font-sans is provided by next/font on <html>. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #cfe0dc; /* fallback behind the scene */
+  --ink: #14201f; /* main text */
+  --ink-inv: #ffffff;
+  --muted: #3b4947; /* secondary text, 4.5:1 on panels */
+  --soft: #56655f; /* unchecked rings, idle star */
+
+  --panel: rgba(255, 255, 255, 0.82); /* glass panels (with backdrop-filter: blur(16px)) */
+  --panel-line: rgba(255, 255, 255, 0.85);
+  --card: rgba(255, 255, 255, 0.9); /* cards inside panels, inputs, pills */
+  --card-line: rgba(20, 32, 31, 0.14);
+  --track: rgba(20, 32, 31, 0.12); /* progress tracks */
+  --menu: #ffffff; /* dropdowns, toasts */
+  --tab-rail: rgba(255, 255, 255, 0.4);
+  --hover: rgba(255, 255, 255, 0.65);
+  --selected: #14201f; /* active nav item, pressed segment */
+  --selected-ink: #ffffff;
+
+  --accent: #1f6f78; /* primary buttons, sliders, checks, progress */
+  --accent-ink: #ffffff;
+  --focus: #1f6f78;
+  --danger: #b3261e;
+  --danger-line: rgba(179, 38, 30, 0.25);
+  --switch-off: rgba(20, 32, 31, 0.25);
+
+  --dot-overdue: #c24d44;
+  --dot-today: #2f6f9c;
+  --dot-soon: #3f8a6a;
+  --star: #e0a02f;
+  --star-line: #a9700a;
+
+  /* tag pills: background / text */
+  --tag-design-bg: #f6dbe9;
+  --tag-design-fg: #8a2f5c; /* Thiết kế */
+  --tag-project-bg: #d6ece9;
+  --tag-project-fg: #1f5f68; /* Dự án */
+  --tag-gym-bg: #f6e3c6;
+  --tag-gym-fg: #8a4b12; /* Gym */
+  --tag-english-bg: #e4e0f6;
+  --tag-english-fg: #4b3f8f; /* Tiếng Anh */
+  --tag-habit-bg: #dcefd9;
+  --tag-habit-fg: #2f6b3a; /* Thói quen */
+  --tag-study-bg: #dde5f7;
+  --tag-study-fg: #3c4f86; /* Học tập */
+
+  /* settings preview (miniature scene) */
+  --preview-sky: linear-gradient(#b3d4d6, #f6e4c0);
+  --preview-orb: #fff0c6;
+  --preview-city: #86a3a1;
+  --preview-water: #7fb0ad;
+
+  /* scene overlay: rgba(255,255,255, veil) by day, rgba(8,18,36, veil*0.8) by night */
+  --veil: 0.1;
+  --scene-blur: 0px;
+
+  --radius-panel: 24px;
+  --radius-card: 16px;
+  --radius-pill: 22px;
+  --radius-nav: 14px;
+  --gap: 16px;
+  --page-pad: 20px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef3f1;
+  --ink-inv: #0f1a1c;
+  --muted: #b6c4c0;
+  --soft: #a9b8b3;
+  --panel: rgba(14, 24, 38, 0.8);
+  --panel-line: rgba(255, 255, 255, 0.12);
+  --card: rgba(255, 255, 255, 0.07);
+  --card-line: rgba(255, 255, 255, 0.14);
+  --track: rgba(255, 255, 255, 0.16);
+  --menu: #16212f;
+  --tab-rail: rgba(255, 255, 255, 0.03);
+  --hover: rgba(255, 255, 255, 0.08);
+  --selected: #e6efeb;
+  --selected-ink: #0f1a1c;
+  --focus: #8fd6de;
+  --danger: #ff8a80;
+  --danger-line: rgba(255, 138, 128, 0.35);
+  --switch-off: rgba(255, 255, 255, 0.25);
+
+  --preview-sky: linear-gradient(#0e1a30, #3a3f5c);
+  --preview-orb: #f3f0dc;
+  --preview-city: #3c4b63;
+  --preview-water: #2a4a5a;
+}
