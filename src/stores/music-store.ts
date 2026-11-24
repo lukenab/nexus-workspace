@@ -11,7 +11,6 @@ type MusicStoreState = {
   player: MusicState;
   /** Persisted preferences. */
   volume: number;
-  autoPause: boolean;
   /** Music was paused by a Pomodoro break (so the next focus may resume it). */
   pausedByPomo: boolean;
 };
@@ -28,8 +27,7 @@ type MusicActions = {
   playPlaylist: (id: string) => Promise<void>;
   loadQueue: (playlistId: string) => Promise<void>;
   playTrack: (playlistId: string, trackId: string) => Promise<void>;
-  setAutoPause: (on: boolean) => void;
-  /** Pomodoro bridge: pause on breaks, resume on focus if we paused it. */
+  /** Pomodoro bridge (always on): pause on breaks, resume on focus if we paused it. */
   onPomodoroPhase: (isFocus: boolean, running: boolean) => void;
 };
 
@@ -43,7 +41,6 @@ export const useMusic = create<MusicStoreState & MusicActions>()(
       return {
         player: DISCONNECTED_STATE,
         volume: 70,
-        autoPause: true,
         pausedByPomo: false,
 
         connect: async () => {
@@ -76,11 +73,10 @@ export const useMusic = create<MusicStoreState & MusicActions>()(
           set({ pausedByPomo: false });
           await p().playTrack(playlistId, trackId);
         },
-        setAutoPause: (autoPause) => set({ autoPause }),
         onPomodoroPhase: (isFocus, running) => {
           const s = get();
           const player = p().getState();
-          if (!s.autoPause || player.status !== "ready") return;
+          if (player.status !== "ready") return;
           if (!isFocus && player.playing) {
             set({ pausedByPomo: true });
             void p().pause();
@@ -93,10 +89,12 @@ export const useMusic = create<MusicStoreState & MusicActions>()(
     },
     {
       name: STORAGE_KEYS.music,
-      version: 1,
+      version: 2,
+      // v1 also stored `autoPause`, which is no longer a choice.
+      migrate: (persisted) => ({ volume: (persisted as { volume?: number } | null)?.volume ?? 70 }),
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ volume: s.volume, autoPause: s.autoPause }),
+      partialize: (s) => ({ volume: s.volume }),
     },
   ),
 );

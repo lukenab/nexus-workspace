@@ -5,7 +5,6 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { ICONS } from "@/config/icons";
 import { MUSIC_ICONS, MUSIC_MESSAGES } from "@/config/music";
 import { TIMER_ICONS } from "@/config/pomodoro";
@@ -74,8 +73,7 @@ export function SpotifyPanel() {
 function ConnectedPlayer() {
   const state = useMusic((s) => s.player);
   const volume = useMusic((s) => s.volume);
-  const autoPause = useMusic((s) => s.autoPause);
-  const { togglePlay, next, previous, setVolume, setAutoPause } = useMusic.getState();
+  const { togglePlay, next, previous, setVolume } = useMusic.getState();
   const second = useSecond(state.playing);
 
   // Let the player roll over to the next track as time passes.
@@ -151,13 +149,6 @@ function ConnectedPlayer() {
 
       <PlaylistPicker />
       <TrackList />
-
-      <Switch checked={autoPause} onCheckedChange={setAutoPause} className="w-full justify-between gap-3.5">
-        <span className="flex flex-col gap-0.5">
-          <span className="text-sm font-bold">Tạm dừng nhạc khi nghỉ</span>
-          <span className="text-[13px] text-muted">Phát lại khi vào phiên tập trung kế tiếp</span>
-        </span>
-      </Switch>
     </>
   );
 }
