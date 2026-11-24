@@ -1,18 +1,19 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useNotes } from "@/stores/notes-store";
+import { usePlan } from "@/stores/plan-store";
 import { useSettings } from "@/stores/settings-store";
 import { useUi } from "@/stores/ui-store";
 
+/** Every store persisted to localStorage (rehydrated together by AppStateSync). */
+export const PERSISTED_STORES = [useSettings, useUi, usePlan, useNotes] as const;
+
 const subscribe = (onChange: () => void) => {
-  const a = useSettings.persist.onFinishHydration(onChange);
-  const b = useUi.persist.onFinishHydration(onChange);
-  return () => {
-    a();
-    b();
-  };
+  const unsubs = PERSISTED_STORES.map((s) => s.persist.onFinishHydration(onChange));
+  return () => unsubs.forEach((u) => u());
 };
-const getSnapshot = () => useSettings.persist.hasHydrated() && useUi.persist.hasHydrated();
+const getSnapshot = () => PERSISTED_STORES.every((s) => s.persist.hasHydrated());
 const getServerSnapshot = () => false;
 
 /** True once persisted stores have been restored from localStorage. */

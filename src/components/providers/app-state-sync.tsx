@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { PERSISTED_STORES, usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useResolvedTheme } from "@/hooks/use-resolved-theme";
 import { useSettings } from "@/stores/settings-store";
 import { useUi } from "@/stores/ui-store";
@@ -18,8 +18,7 @@ export function AppStateSync() {
   const blur = useSettings((s) => s.blur);
 
   useEffect(() => {
-    void useSettings.persist.rehydrate();
-    void useUi.persist.rehydrate();
+    PERSISTED_STORES.forEach((s) => void s.persist.rehydrate());
   }, []);
 
   useEffect(() => {

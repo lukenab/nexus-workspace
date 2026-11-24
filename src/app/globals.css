@@ -44,6 +44,10 @@
   --color-switch-off: var(--switch-off);
   --color-star: var(--star);
   --color-star-line: var(--star-line);
+  --color-panel-dense: var(--panel-dense);
+  --color-thead: var(--thead);
+  --color-code-bg: var(--code-bg);
+  --color-late: var(--late);
 
   --radius-panel: var(--radius-panel);
   --radius-card: var(--radius-card);
@@ -54,6 +58,15 @@
 /* ---------- reusable surfaces ---------- */
 @utility glass {
   background: var(--panel);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius-panel);
+}
+
+/* Denser glass for data-heavy pages (Kế hoạch, Ghi chú). */
+@utility glass-dense {
+  background: var(--panel-dense);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   border: 1px solid var(--panel-line);
@@ -142,6 +155,36 @@
 [data-dot="over"] { background: var(--dot-overdue); }
 [data-dot="today"] { background: var(--dot-today); }
 [data-dot="soon"] { background: var(--dot-soon); }
+
+/* Plan pills (light pills in both themes): [data-course], [data-status], [data-prio]. */
+[data-course],
+[data-status],
+[data-prio] {
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+}
+[data-course="SWD392"] { --pill-bg: #e6dcf7; --pill-fg: #5b3a9a; }
+[data-course="MMA301"] { --pill-bg: #d9e6f7; --pill-fg: #2c5a92; }
+[data-course="SDN302"] { --pill-bg: #d8efe0; --pill-fg: #2b6b45; }
+[data-course="EXE101"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
+[data-course="personal"] { --pill-bg: #ece6d8; --pill-fg: #6b5a2e; }
+[data-status="todo"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; --pill-dot: #8a9592; }
+[data-status="doing"] { --pill-bg: #dbe8f7; --pill-fg: #24548a; --pill-dot: #2f6f9c; }
+[data-status="done"] { --pill-bg: #dcefe2; --pill-fg: #256b40; --pill-dot: #3f8a6a; }
+[data-prio="high"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
+[data-prio="mid"] { --pill-bg: #f6e8c9; --pill-fg: #7a5410; }
+[data-prio="low"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; }
+
+/* Note category color comes from data (user-created categories): style="--cat: #hex". */
+.cat-swatch {
+  background: var(--cat);
+}
+.cat-ink {
+  color: var(--cat);
+}
+.cat-pill {
+  background: color-mix(in srgb, var(--cat) 20%, transparent);
+}
 
 /* Relax: clicking empty background enters scenic mode. */
 [data-page="relax"]:not([data-scenic]) [data-bg] {

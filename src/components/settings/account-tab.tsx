@@ -4,12 +4,16 @@ import { SettingRow, settingRowsClass } from "@/components/settings/setting-row"
 import { Button } from "@/components/ui/button";
 import { MESSAGES, PROFILE } from "@/config/options";
 import { cn } from "@/lib/utils";
+import { useNotes } from "@/stores/notes-store";
+import { usePlan } from "@/stores/plan-store";
 import { useTasks } from "@/stores/tasks-store";
 import { useUi } from "@/stores/ui-store";
 
 export function AccountTab() {
   const notify = useUi((s) => s.notify);
   const clearTasks = useTasks((s) => s.clear);
+  const clearPlan = usePlan((s) => s.clear);
+  const clearNotes = useNotes((s) => s.clear);
 
   return (
     <>
@@ -37,6 +41,8 @@ export function AccountTab() {
             aria-describedby="nx-r-clr-desc"
             onClick={() => {
               clearTasks();
+              clearPlan();
+              clearNotes();
               notify(MESSAGES.cleared);
             }}
           >

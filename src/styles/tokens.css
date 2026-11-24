@@ -55,6 +55,12 @@
   --preview-city: #86a3a1;
   --preview-water: #7fb0ad;
 
+  /* Kế hoạch, Ghi chú */
+  --panel-dense: rgba(255, 255, 255, 0.93);
+  --thead: rgba(248, 250, 249, 0.98);
+  --code-bg: #eef2f1;
+  --late: #b3261e;
+
   /* scene overlay: rgba(255,255,255, veil) by day, rgba(8,18,36, veil*0.8) by night */
   --veil: 0.1;
   --scene-blur: 0px;
@@ -87,6 +93,11 @@
   --danger: #ff8a80;
   --danger-line: rgba(255, 138, 128, 0.35);
   --switch-off: rgba(255, 255, 255, 0.25);
+
+  --panel-dense: rgba(14, 24, 38, 0.92);
+  --thead: rgba(22, 33, 47, 0.98);
+  --code-bg: rgba(255, 255, 255, 0.07);
+  --late: #ff8a80;
 
   --preview-sky: linear-gradient(#0e1a30, #3a3f5c);
   --preview-orb: #f3f0dc;

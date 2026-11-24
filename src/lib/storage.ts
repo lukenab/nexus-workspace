@@ -2,4 +2,6 @@
 export const STORAGE_KEYS = {
   settings: "nexus-settings",
   ui: "nexus-ui",
+  plan: "nexus-plan",
+  notes: "nexus-notes",
 } as const;
