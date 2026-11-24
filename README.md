@@ -28,7 +28,10 @@ src/
   components/
     shell/            # AppShell, Sidebar, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay
     scene/            # CityScene (server) + SceneLayer (mức chuyển động, tạm dừng khi ẩn tab)
-    plan/ relax/ settings/ pages/
+    plan/             # Hôm nay: nhắc việc, dòng thời gian, thói quen
+    plan-table/       # Kế hoạch: bảng việc, trích dẫn, cửa sổ chi tiết việc
+    notes/            # Ghi chú: mục, danh sách, tạo ghi chú, trình soạn thảo
+    relax/ settings/ pages/
     ui/               # button, slider, switch, tabs, dropdown-menu (shadcn đã chỉnh style)
   config/             # điều hướng, icon, tùy chọn, mức chuyển động
   data/sample.ts      # dữ liệu mẫu
@@ -42,4 +45,5 @@ docs/nexus-handoff/   # gói bàn giao thiết kế (SPEC, reference, tokens, sc
 - **Trạng thái giao diện bằng data-attribute**: `<html data-theme data-sidebar>`, `[data-shell] data-page / data-scenic / data-edge`, với các custom variant Tailwind (`dark:`, `collapsed:`, `scenic:`, `scenic-hidden:`, `compact:`).
 - **Không nháy theme**: `src/lib/boot-script.ts` chạy trong `<head>` trước lần vẽ đầu, đọc `localStorage` (`nexus-settings`, `nexus-ui`). Store Zustand dùng `skipHydration` và được khôi phục sau hydrate trong `AppStateSync`.
 - **Ngày giờ thật**: `<LiveDate>` điền giờ của người xem bằng inline script khi tải trang, sau đó tự cập nhật mỗi phút.
-- **Lưu trữ**: settings và trạng thái thu gọn sidebar được lưu; danh sách việc chỉ ở bộ nhớ (tải lại là về dữ liệu mẫu).
+- **Lưu trữ**: settings, trạng thái thu gọn sidebar, việc ở Kế hoạch, trích dẫn, ghi chú và mục được lưu `localStorage`. Việc ở trang Hôm nay vẫn là dữ liệu mẫu trong bộ nhớ.
+- **URL giữ trạng thái mở**: `/plan?task=<id>` mở cửa sổ chi tiết việc, `/note?note=<id>` mở ghi chú (nút Back đóng lại). Liên kết việc ↔ ghi chú chỉ lưu ở `PlanTask.links`.
