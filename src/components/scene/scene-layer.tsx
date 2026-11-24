@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { effectiveLevel } from "@/config/motion";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { cn } from "@/lib/utils";
-import { selectFocusing, usePomodoro } from "@/stores/pomodoro-store";
 import { useSettings } from "@/stores/settings-store";
 
 /** Highest point of the skyline (Landmark 81 spire) in scene units. */
@@ -15,7 +14,6 @@ export function SceneLayer({ children, className }: { children: ReactNode; class
   const level = useSettings((s) => s.level);
   const calmAtWork = useSettings((s) => s.calmAtWork);
   const isRelax = useCurrentPage() === "relax";
-  const focusing = usePomodoro(selectFocusing);
   const [hidden, setHidden] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -53,7 +51,7 @@ export function SceneLayer({ children, className }: { children: ReactNode; class
     <div
       ref={ref}
       aria-hidden="true"
-      className={cn("nx-scene", `nx-lv${effectiveLevel(level, isRelax, calmAtWork, focusing)}`, hidden && "nx-paused", className)}
+      className={cn("nx-scene", `nx-lv${effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", className)}
     >
       {children}
     </div>
