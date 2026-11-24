@@ -124,11 +124,20 @@ export const usePlan = create<PlanState & PlanActions>()(
     },
     {
       name: STORAGE_KEYS.plan,
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      // v1 had no customCourses.
-      migrate: (persisted, version) => (version < 2 ? { ...(persisted as object), customCourses: [] } : persisted),
+      // v1 had no customCourses; v1/v2 quotes had a separate author, now part of the text.
+      migrate: (persisted, version) => {
+        let state = { ...(persisted as Record<string, unknown>) };
+        if (version < 2) state = { ...state, customCourses: [] };
+        if (version < 3) {
+          const old = (state.quote ?? {}) as { text?: string; by?: string };
+          const text = old.text ?? DEFAULT_QUOTE.text;
+          state = { ...state, quote: { text: old.by ? `${text} — ${old.by}` : text } };
+        }
+        return state;
+      },
       partialize: (s) => ({ tasks: s.tasks, quote: s.quote, customCourses: s.customCourses, seeded: s.seeded }),
       onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },

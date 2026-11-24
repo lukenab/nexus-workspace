@@ -38,8 +38,7 @@ export const PLAN_FILTERS: { id: PlanFilter; label: string }[] = [
 
 /** Editable, persisted. Shown under the table title. */
 export const DEFAULT_QUOTE: Quote = {
-  text: "Success isn’t always about greatness. It’s about consistency. Consistent hard work leads to success. Greatness will come.",
-  by: "Dwayne Johnson",
+  text: "Success isn’t always about greatness. It’s about consistency. Consistent hard work leads to success. Greatness will come. — Dwayne Johnson",
 };
 
 /** Defaults for a task created from "+ Việc mới". */

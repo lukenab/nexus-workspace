@@ -63,7 +63,8 @@ export type PlanTask = {
   subs: SubTask[];
   links: string[];
 };
-export type Quote = { text: string; by: string };
+/** One free-text field: put the author in it too ("… — Dwayne Johnson"). */
+export type Quote = { text: string };
 
 /* ===== Ghi chú ===== */
 export type NoteBlock = { k: "h" | "p" | "quote" | "code"; text: string } | { k: "check"; items: SubTask[] };
