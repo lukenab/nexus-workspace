@@ -6,7 +6,7 @@ import { MiniCalendar } from "@/components/plan-table/mini-calendar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PLAN_ICONS } from "@/config/plan";
-import { addDaysYmd, formatWhen, isLate, toYmd } from "@/lib/plan-date";
+import { formatWhen, isLate, toYmd } from "@/lib/plan-date";
 import { cn } from "@/lib/utils";
 import { usePlan } from "@/stores/plan-store";
 import type { PlanTask } from "@/types/nexus";
@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Date and time of a task, edited in place: click opens a popover with a month calendar,
- * a time box (may stay empty), "Hôm nay" / "Ngày mai", and "Xóa ngày". Every change is saved at once.
+ * a time box (may stay empty) and "Xóa ngày". Every change is saved at once.
  */
 export function DateCell({ task, now, variant = "cell", onEditingChange }: Props) {
   const [open, setOpen] = useState(false);
@@ -90,18 +90,6 @@ export function DateCell({ task, now, variant = "cell", onEditingChange }: Props
             onChange={(e) => set({ time: e.target.value })}
             className="min-h-10 rounded-xl border border-card-line bg-card px-2.5 text-sm text-ink tabular-nums disabled:opacity-50"
           />
-          <Button size="sm" disabled={!task.time} onClick={() => set({ time: "" })} className="px-3 text-[13px]">
-            Bỏ giờ
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => set({ date: today })} className="px-3.5 text-[13px]">
-            Hôm nay
-          </Button>
-          <Button size="sm" onClick={() => set({ date: addDaysYmd(today, 1) })} className="px-3.5 text-[13px]">
-            Ngày mai
-          </Button>
         </div>
 
         <Button
