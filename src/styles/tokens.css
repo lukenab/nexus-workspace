@@ -61,6 +61,17 @@
   --code-bg: #eef2f1;
   --late: #b3261e;
 
+  /* Pomodoro phases: ring/dots color + text color (4.5:1 on panels) */
+  --phase-focus: #1f6f78;
+  --phase-short: #3f8a6a;
+  --phase-focus-ink: #1f6f78;
+  --phase-short-ink: #2b6e51;
+  --clock-scrim: rgba(8, 18, 36, 0.32); /* soft disc behind the big clock */
+  /* Spotify */
+  --spotify: #1ed760;
+  --spotify-ink: #08130b;
+  --live: #17773b; /* "Đang phát trên Nexus" */
+
   /* scene overlay: rgba(255,255,255, veil) by day, rgba(8,18,36, veil*0.8) by night */
   --veil: 0.1;
   --scene-blur: 0px;
@@ -98,6 +109,11 @@
   --thead: rgba(22, 33, 47, 0.98);
   --code-bg: rgba(255, 255, 255, 0.07);
   --late: #ff8a80;
+
+  --phase-focus-ink: #8fd6de;
+  --phase-short-ink: #8fd9b4;
+  --clock-scrim: rgba(8, 18, 36, 0.5);
+  --live: #5fd38d;
 
   --preview-sky: linear-gradient(#0e1a30, #3a3f5c);
   --preview-orb: #f3f0dc;

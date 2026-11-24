@@ -1,6 +1,7 @@
 "use client";
 
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
+import { SpotifyRow } from "@/components/settings/spotify-row";
 import { Button } from "@/components/ui/button";
 import { MESSAGES, PROFILE } from "@/config/options";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ export function AccountTab() {
       </div>
 
       <div className={cn(settingRowsClass, "border-t border-card-line")}>
+        <SpotifyRow />
         <SettingRow id="nx-r-exp" title="Xuất dữ liệu" description="Tải toàn bộ việc, ghi chú và thói quen dưới dạng file JSON.">
           <Button aria-describedby="nx-r-exp-desc" onClick={() => notify(MESSAGES.export)}>
             Xuất JSON

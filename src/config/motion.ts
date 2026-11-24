@@ -12,7 +12,10 @@ export const LEVEL_DESCRIPTIONS = [
 /** Highest level work pages may use while "Giảm chuyển động khi làm việc" is on. */
 export const CALM_MAX_LEVEL: MotionLevel = 2;
 
-/** Relax always uses `level`; other pages use min(level, 2) when `calmAtWork` is on. */
+/**
+ * Relax always uses `level`; other pages use min(level, 2) when `calmAtWork` is on.
+ * Pomodoro never changes it: the scene keeps moving during a focus phase.
+ */
 export const effectiveLevel = (level: MotionLevel, isRelax: boolean, calmAtWork: boolean): MotionLevel =>
   isRelax || !calmAtWork ? level : (Math.min(level, CALM_MAX_LEVEL) as MotionLevel);
 

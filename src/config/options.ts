@@ -24,10 +24,6 @@ export const SOUNDS: { id: SoundId; label: string; icon: string }[] = [
   { id: "lofi", label: "Lo-fi", icon: "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H3zM18 14h3v6h-3z" },
 ];
 
-/** minutes; the custom input accepts BREAK_MIN–BREAK_MAX */
-export const BREAK_PRESETS = [5, 10, 15];
-export const BREAK_MIN = 1;
-export const BREAK_MAX = 180;
 
 export const REMIND_TIMES = ["06:30", "07:00", "08:00", "09:00"];
 export const REMIND_BEFORE = [5, 15, 30];
@@ -64,7 +60,6 @@ export const MESSAGES = {
   signOut: "Bản xem trước chưa có đăng nhập thật.",
   export: "Khi code thật, nút này sẽ tải về file nexus-data.json.",
   cleared: "Đã xóa dữ liệu mẫu.",
-  breakRange: `Nhập thời gian nghỉ từ ${BREAK_MIN} đến ${BREAK_MAX} phút.`,
   scenicHint: "Rê chuột sang mép trái, nhấn Esc hoặc chạm màn hình để hiện lại",
 } as const;
 

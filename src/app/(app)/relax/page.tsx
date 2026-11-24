@@ -1,7 +1,6 @@
-import { BreakTimerPanel } from "@/components/relax/break-timer-panel";
-import { ClockPanel } from "@/components/relax/clock-panel";
 import { MotionPanel } from "@/components/relax/motion-panel";
-import { SoundsPanel } from "@/components/relax/sounds-panel";
+import { MusicPanel } from "@/components/relax/music-panel";
+import { TimerPanel } from "@/components/relax/timer-panel";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata("relax");
@@ -10,10 +9,9 @@ export const metadata = pageMetadata("relax");
 export default function RelaxPage() {
   return (
     <div className="flex w-full max-w-[440px] flex-col gap-3.5 self-start">
-      <ClockPanel />
       <MotionPanel />
-      <SoundsPanel />
-      <BreakTimerPanel />
+      <MusicPanel />
+      <TimerPanel />
     </div>
   );
 }

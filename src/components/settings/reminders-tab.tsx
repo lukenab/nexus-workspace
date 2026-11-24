@@ -32,7 +32,7 @@ export function RemindersTab() {
         <Segmented labelledBy="nx-r-bf" value={remindBefore} options={BEFORE_OPTIONS} onChange={(v) => set("remindBefore", v)} />
       </SettingRow>
 
-      <SettingRow id="nx-r-chime" title="Âm báo" description="Phát tiếng chuông khi đến giờ nhắc.">
+      <SettingRow id="nx-r-chime" title="Âm báo" description="Phát tiếng chuông khi đến giờ nhắc và khi Pomodoro chuyển giai đoạn.">
         <Switch
           checked={chime}
           onCheckedChange={(v) => set("chime", v)}
