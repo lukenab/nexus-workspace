@@ -9,6 +9,7 @@ import {
   type PomodoroTimer,
 } from "@/lib/pomodoro";
 import { STORAGE_KEYS } from "@/lib/storage";
+import { useUi } from "@/stores/ui-store";
 import type { PomodoroConfig, PomodoroPhase, PomodoroPreset } from "@/types/nexus";
 
 /** Last phase change, consumed by PomodoroDriver for toast / chime / music. */
@@ -70,25 +71,31 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
 
         // Changing the method stops the clock and returns to the start of a focus phase.
         // Leaving a fixed method for "Tùy chỉnh" pre-fills the inputs with that method's numbers.
-        setPreset: (preset) =>
-          set((s) => {
-            if (preset === s.preset) return {};
-            const cur = pomodoroConfig(s);
-            const custom =
-              preset === "custom" && s.preset !== "custom"
-                ? { focus: String(cur.focus), short: String(cur.short) }
-                : s.custom;
-            return { preset, custom, ...fresh };
-          }),
+        setPreset: (preset) => {
+          const s = get();
+          if (preset === s.preset) return;
+          const cur = pomodoroConfig(s);
+          const custom =
+            preset === "custom" && s.preset !== "custom" ? { focus: String(cur.focus), short: String(cur.short) } : s.custom;
+          useUi.getState().leaveFocus();
+          set({ preset, custom, ...fresh });
+        },
         setCustom: (key, value) =>
           set((s) => ({ custom: { ...s.custom, [key]: value }, remain: s.running ? s.remain : null })),
         toggle: () => {
           const s = get();
           const now = Date.now();
           if (s.running) set({ running: false, remain: pomodoroRemaining(s, now) });
-          else set({ running: true, started: true, endAt: now + pomodoroRemaining(s, now), remain: null });
+          else {
+            set({ running: true, started: true, endAt: now + pomodoroRemaining(s, now), remain: null });
+            // Starting or resuming restarts the 10 s countdown to the big clock (and lifts a snooze).
+            useUi.getState().markFocusStart();
+          }
         },
-        reset: () => set({ ...fresh }),
+        reset: () => {
+          useUi.getState().leaveFocus();
+          set({ ...fresh });
+        },
         tick: () => {
           const s = get();
           if (s.running && Date.now() >= s.endAt) advance();

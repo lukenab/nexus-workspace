@@ -6,6 +6,7 @@ import { TIMER_ICONS } from "@/config/pomodoro";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { usePomodoroView } from "@/hooks/use-pomodoro-view";
 import { usePomodoro } from "@/stores/pomodoro-store";
+import { useUi } from "@/stores/ui-store";
 
 /** Top-bar Pomodoro chip (every page, once the timer has been started). SPEC 6.4. */
 export function PomodoroChip() {
@@ -23,6 +24,8 @@ export function PomodoroChip() {
         aria-label={`${phaseLabel}, còn ${time}. Mở hẹn giờ`}
         title="Mở hẹn giờ ở Relax"
         onClick={() => {
+          // Running: Relax opens on the big clock (AppShell does the same on arrival).
+          if (p.running) useUi.getState().enterFocus();
           router.push("/relax");
         }}
         className="flex min-h-11 items-center gap-2 border-0 bg-transparent pr-1 pl-3.5 text-sm font-bold text-ink"

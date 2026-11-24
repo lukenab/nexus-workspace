@@ -66,6 +66,7 @@
   --phase-short: #3f8a6a;
   --phase-focus-ink: #1f6f78;
   --phase-short-ink: #2b6e51;
+  --clock-scrim: rgba(8, 18, 36, 0.32); /* soft disc behind the big clock */
   /* Spotify */
   --spotify: #1ed760;
   --spotify-ink: #08130b;
@@ -111,6 +112,7 @@
 
   --phase-focus-ink: #8fd6de;
   --phase-short-ink: #8fd9b4;
+  --clock-scrim: rgba(8, 18, 36, 0.5);
   --live: #5fd38d;
 
   --preview-sky: linear-gradient(#0e1a30, #3a3f5c);

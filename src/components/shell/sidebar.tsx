@@ -14,7 +14,7 @@ import { useUi } from "@/stores/ui-store";
  */
 export function Sidebar() {
   const page = useCurrentPage();
-  const scenic = useUi((s) => s.scenic) && page === "relax";
+  const scenic = useUi((s) => s.scenic || s.focusView) && page === "relax";
   const collapsed = useUi((s) => s.collapsed) && !scenic;
   const toggleCollapsed = useUi((s) => s.toggleCollapsed);
   const setEdge = useUi((s) => s.setEdge);
