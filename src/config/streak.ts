@@ -8,6 +8,8 @@ export const DAY_START_HOUR = 4;
 export const SAIGON_UTC_OFFSET_HOURS = 7;
 /** Days of history kept (and the most that is walked after a long absence). */
 export const HISTORY_DAYS = 35;
+/** Toasts about the streak stay a little longer than the default. */
+export const STREAK_TOAST_MS = 4000;
 /** Streak lengths that get the "Mốc …" toast. */
 export const STREAK_MILESTONES = [7, 30, 100];
 

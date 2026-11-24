@@ -4,6 +4,7 @@ import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAG
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
 import { STORAGE_KEYS } from "@/lib/storage";
+import { useStreak } from "@/stores/streak-store";
 import type { PlanFilter, PlanStatus, PlanTask, Quote } from "@/types/nexus";
 
 type PlanState = {
@@ -92,7 +93,14 @@ export const usePlan = create<PlanState & PlanActions>()(
         },
         updateTask: (id, p) => patch(id, () => p),
         removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
-        setStatus: (id, status) => patch(id, () => ({ status })),
+        setStatus: (id, status) => {
+          const before = get().tasks.find((t) => t.id === id)?.status;
+          if (before === undefined) return;
+          patch(id, () => ({ status }));
+          // The streak counts a day when a task becomes Xong; leaving Xong never takes a counted day back.
+          if (status === "done" && before !== "done") useStreak.getState().recordTaskDone(id);
+          else if (status !== "done" && before === "done") useStreak.getState().unrecordTask(id);
+        },
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
         addCourse: (name) => {
           const clean = name.trim().replace(/\s+/g, " ").toUpperCase().slice(0, COURSE_NAME_MAX);

@@ -6,4 +6,5 @@ export const STORAGE_KEYS = {
   notes: "nexus-notes",
   pomodoro: "nexus-pomodoro",
   music: "nexus-music",
+  streak: "nexus-streak",
 } as const;
