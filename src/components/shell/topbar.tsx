@@ -3,6 +3,7 @@
 import { LiveDate } from "@/components/live-date";
 import { AvatarMenu } from "@/components/shell/avatar-menu";
 import { PomodoroChip } from "@/components/shell/pomodoro-chip";
+import { StreakButton } from "@/components/shell/streak-button";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NAV_BY_ID } from "@/config/navigation";
@@ -35,6 +36,7 @@ export function Topbar() {
           </Button>
         )}
         <PomodoroChip />
+        <StreakButton />
         <ThemeToggle />
         <AvatarMenu />
       </div>

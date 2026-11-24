@@ -197,6 +197,20 @@
   background: color-mix(in srgb, var(--cat) 20%, transparent);
 }
 
+/* Streak flame: [data-streak] sets the flame, core and count colors; "off" is the dimmed gray flame. */
+[data-streak="on"] {
+  --flame: var(--streak-on);
+  --flame-core: var(--streak-on-core);
+  --flame-num: var(--streak-num-on);
+  --flame-op: 1;
+}
+[data-streak="off"] {
+  --flame: var(--streak-off);
+  --flame-core: var(--streak-off-core);
+  --flame-num: var(--muted);
+  --flame-op: 0.55;
+}
+
 /* Pomodoro phase colors: [data-phase] sets --phase (ring, dots) and --phase-ink (text). */
 [data-phase="focus"] { --phase: var(--phase-focus); --phase-ink: var(--phase-focus-ink); }
 [data-phase="short"] { --phase: var(--phase-short); --phase-ink: var(--phase-short-ink); }
