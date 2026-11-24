@@ -29,6 +29,8 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
   const edge = useUi((s) => s.edge);
   const enterScenic = useUi((s) => s.enterScenic);
   const exitScenic = useUi((s) => s.exitScenic);
+  const enterFocus = useUi((s) => s.enterFocus);
+  const exitFocus = useUi((s) => s.exitFocus);
 
   // Leaving Relax (or any navigation) ends scenic mode and the big clock.
   useEffect(() => {
@@ -49,10 +51,13 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
     return () => window.removeEventListener("keydown", onKey);
   }, [scenic, exitScenic]);
 
-  // Clicking empty background toggles scenic mode on Relax.
+  // Clicking empty background on Relax (mouse shortcut): leaves scenic mode / the big clock; otherwise
+  // opens the big clock if the Pomodoro was started (running or paused mid-way), else scenic mode.
   const onBackgroundClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).dataset.bg !== "1") return;
     if (scenic) exitScenic();
+    else if (focusOn) exitFocus();
+    else if (isRelax && usePomodoro.getState().started) enterFocus(true);
     else if (isRelax) enterScenic();
   };
 
@@ -73,7 +78,8 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       {scene}
       <div aria-hidden="true" className="nx-veil absolute inset-0 compact:fixed" />
 
-      {/* Background click is a mouse shortcut; keyboard users have the "Ngắm cảnh" button and Esc. */}
+      {/* Background click is a mouse shortcut. Keyboard users reach the big clock through "Bắt đầu"
+          (Esc leaves it); scenic mode is a view-only mode with no keyboard entry. */}
       <div
         data-bg="1"
         onClick={onBackgroundClick}
