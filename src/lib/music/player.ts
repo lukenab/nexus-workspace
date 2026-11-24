@@ -14,6 +14,9 @@ export type MusicTrack = {
 
 export type MusicPlaylist = { id: string; name: string; uri?: string };
 
+/** One row of the track list of the selected playlist. `id` is the track URI for Spotify. */
+export type MusicQueueItem = { id: string; title: string; artist: string; durationMs: number };
+
 export type MusicStatus = "disconnected" | "connecting" | "ready" | "error";
 
 export type MusicState = {
@@ -25,8 +28,16 @@ export type MusicState = {
   /** Position at `positionAt` (epoch ms); the UI interpolates while playing. */
   positionMs: number;
   positionAt: number;
+  /** Id of the track being played (matches MusicQueueItem.id), for highlighting in the list. */
+  trackId: string | null;
   playlists: MusicPlaylist[];
   playlistId: string | null;
+  /** Track list of `queueFor`; empty until loaded. */
+  queue: MusicQueueItem[];
+  queueFor: string | null;
+  queueLoading: boolean;
+  /** Why the list is unavailable (shown instead of the list), or null. */
+  queueError: string | null;
 };
 
 export const DISCONNECTED_STATE: MusicState = {
@@ -36,8 +47,13 @@ export const DISCONNECTED_STATE: MusicState = {
   playing: false,
   positionMs: 0,
   positionAt: 0,
+  trackId: null,
   playlists: [],
   playlistId: null,
+  queue: [],
+  queueFor: null,
+  queueLoading: false,
+  queueError: null,
 };
 
 export interface MusicPlayer {
@@ -57,6 +73,10 @@ export interface MusicPlayer {
   /** 0–100 */
   setVolume(volume: number): Promise<void>;
   playPlaylist(id: string): Promise<void>;
+  /** Load the track list of a playlist into state.queue. */
+  loadQueue(playlistId: string): Promise<void>;
+  /** Play one track of a playlist (and continue with the rest of it). */
+  playTrack(playlistId: string, trackId: string): Promise<void>;
 }
 
 /** Current position, interpolated while playing. */

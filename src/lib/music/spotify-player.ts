@@ -1,5 +1,11 @@
 import { MUSIC_MESSAGES, SPOTIFY_PLAYER_NAME } from "@/config/music";
-import { DISCONNECTED_STATE, type MusicPlayer, type MusicPlaylist, type MusicState } from "@/lib/music/player";
+import {
+  DISCONNECTED_STATE,
+  type MusicPlayer,
+  type MusicPlaylist,
+  type MusicQueueItem,
+  type MusicState,
+} from "@/lib/music/player";
 
 const SDK_URL = "https://sdk.scdn.co/spotify-player.js";
 const API = "https://api.spotify.com/v1";
@@ -26,6 +32,15 @@ function loadSdk(): Promise<void> {
 
 class NotConnected extends Error {}
 
+type RawTrack = {
+  uri: string;
+  name: string;
+  type?: string;
+  is_local?: boolean;
+  duration_ms?: number;
+  artists?: { name: string }[];
+};
+
 /**
  * Real Spotify player: Web Playback SDK device "Nexus" + Web API for playlists and transfer.
  * Access tokens come from /api/spotify/token (refresh token stays in an httpOnly cookie).
@@ -40,6 +55,7 @@ export class SpotifyPlayer implements MusicPlayer {
   private active = false;
   private token: { value: string; exp: number } | null = null;
   private volume = 0.7;
+  private queues = new Map<string, MusicQueueItem[]>();
 
   constructor(private notify: (message: string) => void) {}
 
@@ -82,6 +98,7 @@ export class SpotifyPlayer implements MusicPlayer {
     this.deviceId = null;
     this.active = false;
     this.token = null;
+    this.queues.clear();
     this.set(DISCONNECTED_STATE);
     await fetch("/api/spotify/logout", { method: "POST" }).catch(() => undefined);
   }
@@ -120,6 +137,50 @@ export class SpotifyPlayer implements MusicPlayer {
     await this.sdk?.activateElement().catch(() => undefined);
     this.set({ playlistId: id });
     await this.api("PUT", `/me/player/play?device_id=${encodeURIComponent(this.deviceId!)}`, { context_uri: playlist.uri });
+  }
+
+  /** Track list of a playlist: GET /playlists/{id}/items (owned or collaborative playlists only). */
+  async loadQueue(playlistId: string) {
+    if (!this.ready()) return;
+    const cached = this.queues.get(playlistId);
+    if (cached) return void this.set({ queue: cached, queueFor: playlistId, queueLoading: false, queueError: null });
+
+    this.set({ queue: [], queueFor: playlistId, queueLoading: true, queueError: null });
+    try {
+      const res = await this.request("GET", `/playlists/${encodeURIComponent(playlistId)}/items?limit=50&additional_types=track`);
+      if (this.state.queueFor !== playlistId) return; // user picked another playlist meanwhile
+      if (res.status === 403 || res.status === 404) {
+        return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueForbidden });
+      }
+      if (!res.ok) return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueFailed });
+      type Entry = { item?: RawTrack | null; track?: RawTrack | null };
+      const data = (await res.json()) as { items?: Entry[] };
+      const queue: MusicQueueItem[] = (data.items ?? [])
+        .map((e) => e?.item ?? e?.track)
+        .filter((t): t is RawTrack => !!t && t.type !== "episode" && !!t.uri && !t.is_local)
+        .map((t) => ({
+          id: t.uri,
+          title: t.name,
+          artist: (t.artists ?? []).map((a) => a.name).join(", "),
+          durationMs: t.duration_ms ?? 0,
+        }));
+      this.queues.set(playlistId, queue);
+      this.set({ queue, queueLoading: false, queueError: null });
+    } catch {
+      if (this.state.queueFor === playlistId) this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueFailed });
+    }
+  }
+
+  async playTrack(playlistId: string, trackId: string) {
+    if (!this.ready()) return;
+    const playlist = this.state.playlists.find((p) => p.id === playlistId);
+    if (!playlist?.uri) return;
+    await this.sdk?.activateElement().catch(() => undefined);
+    this.set({ playlistId });
+    await this.api("PUT", `/me/player/play?device_id=${encodeURIComponent(this.deviceId!)}`, {
+      context_uri: playlist.uri,
+      offset: { uri: trackId },
+    });
   }
 
   /* ---------- internals ---------- */
@@ -184,6 +245,7 @@ export class SpotifyPlayer implements MusicPlayer {
         durationMs: t.duration_ms,
         cover: image ? { kind: "image", url: image.url } : { kind: "gradient", from: "#1db954", to: "#191414" },
       },
+      trackId: t.uri,
       playing: !s.paused,
       positionMs: s.position,
       positionAt: Date.now(),
@@ -193,7 +255,7 @@ export class SpotifyPlayer implements MusicPlayer {
 
   private async loadPlaylists() {
     try {
-      const res = await this.api("GET", "/me/playlists?limit=20");
+      const res = await this.api("GET", "/me/playlists?limit=50");
       const data = (await res?.json()) as { items?: { id: string; name: string; uri: string }[] } | undefined;
       const playlists: MusicPlaylist[] = (data?.items ?? []).filter(Boolean).map((p) => ({ id: p.id, name: p.name, uri: p.uri }));
       this.set({ playlists });
@@ -202,8 +264,8 @@ export class SpotifyPlayer implements MusicPlayer {
     }
   }
 
-  /** Web API call with one retry after a 401 (fresh token). */
-  private async api(method: string, path: string, body?: unknown, retried = false): Promise<Response | undefined> {
+  /** Raw Web API call with one retry after a 401 (fresh token). Network/auth failures are reported and rethrown. */
+  private async request(method: string, path: string, body?: unknown, retried = false): Promise<Response> {
     let res: Response;
     try {
       const token = await this.getToken();
@@ -219,8 +281,14 @@ export class SpotifyPlayer implements MusicPlayer {
     }
     if (res.status === 401 && !retried) {
       this.token = null;
-      return this.api(method, path, body, true);
+      return this.request(method, path, body, true);
     }
+    return res;
+  }
+
+  /** Web API call that reports HTTP errors to the user; returns the response only when it succeeded. */
+  private async api(method: string, path: string, body?: unknown): Promise<Response | undefined> {
+    const res = await this.request(method, path, body);
     if (res.ok) return res;
     if (res.status === 403) this.notify(MUSIC_MESSAGES.needPremium);
     else if (res.status === 404) this.notify(MUSIC_MESSAGES.noDevice);

@@ -40,6 +40,8 @@ export const MUSIC_MESSAGES = {
   denied: "Bạn đã hủy kết nối Spotify.",
   connectFailed: "Không kết nối được Spotify. Thử lại nhé.",
   unconfigured: "Spotify chưa được cấu hình trên máy chủ.",
+  queueForbidden: "Spotify chỉ cho xem danh sách bài của playlist do bạn tạo hoặc cộng tác. Bạn vẫn có thể bấm Phát playlist này.",
+  queueFailed: "Không tải được danh sách bài. Thử lại sau nhé.",
   idle: "Chọn một playlist hoặc bấm Phát để nghe trên Nexus.",
 } as const;
 
@@ -47,5 +49,6 @@ export const MUSIC_ICONS = {
   note: "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   prev: "M19 20L9 12l10-8zM5 19V5",
   next: "M5 4l10 8-10 8zM19 5v14",
+  chevron: "M6 9l6 6 6-6",
   volume: "M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14",
 } as const;

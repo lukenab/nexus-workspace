@@ -1,5 +1,13 @@
 import { MOCK_PLAYLISTS, MOCK_TRACKS } from "@/config/music";
-import { DISCONNECTED_STATE, type MusicPlayer, type MusicState } from "@/lib/music/player";
+import { DISCONNECTED_STATE, type MusicPlayer, type MusicQueueItem, type MusicState } from "@/lib/music/player";
+
+const trackId = (i: number) => `mock-t${i % MOCK_TRACKS.length}`;
+const MOCK_QUEUE: MusicQueueItem[] = MOCK_TRACKS.map((t, i) => ({
+  id: trackId(i),
+  title: t.title,
+  artist: t.artist,
+  durationMs: t.durationMs,
+}));
 
 /**
  * Preview player: no audio, simulates a playlist of MOCK_TRACKS in time.
@@ -27,6 +35,7 @@ export class MockPlayer implements MusicPlayer {
       ...DISCONNECTED_STATE,
       status: "ready",
       track: MOCK_TRACKS[0],
+      trackId: trackId(0),
       positionAt: Date.now(),
       playlists: MOCK_PLAYLISTS,
       playlistId: MOCK_PLAYLISTS[0].id,
@@ -73,9 +82,26 @@ export class MockPlayer implements MusicPlayer {
     this.goTo(i);
   }
 
+  async loadQueue(playlistId: string) {
+    this.set({ queue: MOCK_QUEUE, queueFor: playlistId, queueLoading: false, queueError: null });
+  }
+
+  async playTrack(playlistId: string, id: string) {
+    const i = MOCK_QUEUE.findIndex((t) => t.id === id);
+    if (i < 0) return;
+    this.state = { ...this.state, playlistId };
+    this.goTo(i);
+    this.set({ playing: true });
+  }
+
   private goTo(index: number) {
     this.index = index;
-    this.set({ track: MOCK_TRACKS[index % MOCK_TRACKS.length], positionMs: 0, positionAt: Date.now() });
+    this.set({
+      track: MOCK_TRACKS[index % MOCK_TRACKS.length],
+      trackId: trackId(index),
+      positionMs: 0,
+      positionAt: Date.now(),
+    });
   }
 
   private rollOver() {
@@ -89,7 +115,13 @@ export class MockPlayer implements MusicPlayer {
       changed = true;
     }
     if (changed) {
-      this.state = { ...s, track: MOCK_TRACKS[this.index % MOCK_TRACKS.length], positionMs: pos, positionAt: Date.now() };
+      this.state = {
+        ...s,
+        track: MOCK_TRACKS[this.index % MOCK_TRACKS.length],
+        trackId: trackId(this.index),
+        positionMs: pos,
+        positionAt: Date.now(),
+      };
       this.emit();
     }
   }
