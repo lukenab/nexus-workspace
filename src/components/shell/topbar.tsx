@@ -17,7 +17,7 @@ export function Topbar() {
   const addSample = useTasks((s) => s.addSample);
   const enterScenic = useUi((s) => s.enterScenic);
   const isRelax = page === "relax";
-  const showAdd = !isRelax && page !== "settings";
+  const showAdd = !isRelax && page !== "settings" && page !== "plan";
 
   return (
     <header className="glass relative z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[22px] py-4">
