@@ -50,5 +50,9 @@ export const MUSIC_ICONS = {
   prev: "M19 20L9 12l10-8zM5 19V5",
   next: "M5 4l10 8-10 8zM19 5v14",
   chevron: "M6 9l6 6 6-6",
+  library: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  back: "M15 18l-6-6 6-6",
+  search: "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z",
+  bars: "M6 20V10M12 20V4M18 20v-8",
   volume: "M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14",
 } as const;
