@@ -1,8 +1,8 @@
-import { ComingSoon } from "@/components/pages/coming-soon";
+import { PlanBoard } from "@/components/plan/plan-board";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata("today");
 
 export default function TodayPage() {
-  return <ComingSoon page="today" />;
+  return <PlanBoard />;
 }

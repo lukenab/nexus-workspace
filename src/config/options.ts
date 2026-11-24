@@ -1,12 +1,13 @@
 import type { SettingsTab, SoundId, TagName, TaskGroup, ThemeMode } from "@/types/nexus";
 
-export const TASK_GROUPS: { k: TaskGroup; t: string; dotVar: string }[] = [
-  { k: "over", t: "Quá hạn", dotVar: "--dot-overdue" },
-  { k: "today", t: "Hôm nay", dotVar: "--dot-today" },
-  { k: "soon", t: "Sắp tới", dotVar: "--dot-soon" },
+/** Dot colors come from --dot-* tokens via [data-dot] (globals.css). */
+export const TASK_GROUPS: { k: TaskGroup; t: string }[] = [
+  { k: "over", t: "Quá hạn" },
+  { k: "today", t: "Hôm nay" },
+  { k: "soon", t: "Sắp tới" },
 ];
 
-/** tag -> CSS variable prefix in tokens (--tag-{x}-bg / --tag-{x}-fg) */
+/** tag -> token prefix (--tag-{x}-bg / --tag-{x}-fg), applied via [data-tag] */
 export const TAG_VARS: Record<TagName, string> = {
   "Thiết kế": "design",
   "Dự án": "project",
