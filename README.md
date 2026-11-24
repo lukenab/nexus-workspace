@@ -30,6 +30,8 @@ Cách hoạt động:
 - `/api/spotify/login` tạo PKCE verifier + state, lưu trong cookie mã hóa rồi chuyển sang Spotify; `/api/spotify/callback` đổi code lấy token và **chỉ lưu refresh token** trong cookie `httpOnly`, `SameSite=Lax`, mã hóa AES-GCM, giới hạn path `/api/spotify` (thêm `Secure` khi chạy HTTPS).
 - `/api/spotify/token` dùng refresh token để cấp access token ngắn hạn cho Web Playback SDK (trả 204 khi chưa kết nối); `/api/spotify/logout` (POST) xóa cookie.
 - SDK `sdk.scdn.co/spotify-player.js` chỉ được tải khi đã có phiên. Nexus xuất hiện như một thiết bị Spotify Connect tên "Nexus"; Nexus không tự giành phát nhạc từ thiết bị khác cho tới khi bạn bấm Phát hoặc chọn playlist.
+- **Chọn nhạc**: nút "Chọn nhạc" mở hộp thoại lớn (`components/relax/music-picker.tsx`): playlist bên trái, bài hát bên phải (tìm không dấu, "Tải thêm" mỗi 50 bài, phím mũi tên). Bấm một bài hoặc "Phát tất cả" thì phát và đóng. Spotify chỉ cho xem danh sách bài của playlist do bạn tạo hoặc cộng tác (`GET /playlists/{id}/items`); các playlist khác vẫn phát cả playlist được.
+- **Nhạc và Pomodoro** (luôn bật, không có công tắc): sang giờ nghỉ thì nhạc dừng rồi mới phát tiếng chuông; hết giờ nghỉ thì chuông kêu xong nhạc mới phát lại, và chỉ khi chính Pomodoro đã dừng nhạc. Nexus chỉ điều khiển được nhạc đang phát trên thiết bị "Nexus". Tiếng chuông bật/tắt ở Cài đặt → Nhắc việc → Âm báo.
 - Lỗi được báo bằng tiếng Việt: thiếu Premium (`account_error`), phiên hết hạn (`authentication_error`), trình duyệt không hỗ trợ DRM, mất mạng, giới hạn tốc độ.
 
 ## Công nghệ
