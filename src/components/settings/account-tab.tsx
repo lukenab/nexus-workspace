@@ -1,0 +1,57 @@
+"use client";
+
+import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
+import { Button } from "@/components/ui/button";
+import { MESSAGES, PROFILE } from "@/config/options";
+import { cn } from "@/lib/utils";
+import { useTasks } from "@/stores/tasks-store";
+import { useUi } from "@/stores/ui-store";
+
+export function AccountTab() {
+  const notify = useUi((s) => s.notify);
+  const clearTasks = useTasks((s) => s.clear);
+
+  return (
+    <>
+      <div className="flex items-center gap-3.5 pt-1.5 pb-4">
+        <span
+          aria-hidden="true"
+          className="grid size-[52px] place-items-center rounded-full bg-accent text-xl font-extrabold text-accent-ink"
+        >
+          {PROFILE.initial}
+        </span>
+        <span className="flex flex-col">
+          <span className="text-base font-bold">{PROFILE.name}</span>
+          <span className="text-[13px] text-muted">{PROFILE.provider}</span>
+        </span>
+      </div>
+
+      <div className={cn(settingRowsClass, "border-t border-card-line")}>
+        <SettingRow id="nx-r-exp" title="Xuất dữ liệu" description="Tải toàn bộ việc, ghi chú và thói quen dưới dạng file JSON.">
+          <Button aria-describedby="nx-r-exp-desc" onClick={() => notify(MESSAGES.export)}>
+            Xuất JSON
+          </Button>
+        </SettingRow>
+        <SettingRow id="nx-r-clr" title="Xóa dữ liệu mẫu" description="Xóa các việc mẫu để bắt đầu với danh sách của bạn.">
+          <Button
+            aria-describedby="nx-r-clr-desc"
+            onClick={() => {
+              clearTasks();
+              notify(MESSAGES.cleared);
+            }}
+          >
+            Xóa dữ liệu mẫu
+          </Button>
+        </SettingRow>
+      </div>
+
+      <div className="mt-[18px] rounded-card border border-danger-line px-4 py-3.5">
+        <SettingRow id="nx-r-out" title="Đăng xuất" description="Thoát tài khoản trên thiết bị này." className="py-0">
+          <Button variant="danger" aria-describedby="nx-r-out-desc" onClick={() => notify(MESSAGES.signOut)}>
+            Đăng xuất
+          </Button>
+        </SettingRow>
+      </div>
+    </>
+  );
+}

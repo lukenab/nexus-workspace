@@ -1,8 +1,8 @@
-import { ComingSoon } from "@/components/pages/coming-soon";
+import { SettingsPanel } from "@/components/settings/settings-panel";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata("settings");
 
 export default function SettingsPage() {
-  return <ComingSoon page="settings" />;
+  return <SettingsPanel />;
 }
