@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { DateCell } from "@/components/plan-table/date-cell";
+import { NoteCell } from "@/components/plan-table/note-cell";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
 import { PLAN_MESSAGES } from "@/config/plan";
@@ -99,8 +100,8 @@ function PlanRow({ task, now, late, onOpen }: { task: PlanTask; now: Date; late:
       >
         <DateCell task={task} now={now} />
       </div>
-      <div role="cell" title={task.note} className={`${CELL} min-w-0 text-muted`}>
-        <span className="truncate">{task.note}</span>
+      <div role="cell" className={`${CELL} min-w-0`}>
+        <NoteCell task={task} />
       </div>
     </div>
   );
