@@ -78,3 +78,11 @@ export type Note = {
   blocks: NoteBlock[];
 };
 export type NoteTemplateId = "blank" | "lesson" | "meet";
+
+/* ===== Relax: Pomodoro ===== */
+export type PomodoroPhase = "focus" | "short" | "long";
+/** Minutes; `every` = focus sessions before a long break. */
+export type PomodoroConfig = { focus: number; short: number; long: number; every: number };
+export type PomodoroPreset = "50" | "25" | "custom";
+export type TimerTab = "pomo" | "break";
+export type MusicTab = "spotify" | "ambient";

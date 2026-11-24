@@ -48,6 +48,9 @@
   --color-thead: var(--thead);
   --color-code-bg: var(--code-bg);
   --color-late: var(--late);
+  --color-spotify: var(--spotify);
+  --color-spotify-ink: var(--spotify-ink);
+  --color-live: var(--live);
 
   --radius-panel: var(--radius-panel);
   --radius-card: var(--radius-card);
@@ -185,6 +188,11 @@
 .cat-pill {
   background: color-mix(in srgb, var(--cat) 20%, transparent);
 }
+
+/* Pomodoro phase colors: [data-phase] sets --phase (ring, dots) and --phase-ink (text). */
+[data-phase="focus"] { --phase: var(--phase-focus); --phase-ink: var(--phase-focus-ink); }
+[data-phase="short"] { --phase: var(--phase-short); --phase-ink: var(--phase-short-ink); }
+[data-phase="long"] { --phase: var(--phase-long); --phase-ink: var(--phase-long-ink); }
 
 /* Relax: clicking empty background enters scenic mode. */
 [data-page="relax"]:not([data-scenic]) [data-bg] {

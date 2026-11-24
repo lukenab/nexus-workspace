@@ -4,12 +4,15 @@ import { MotionLevelSlider } from "@/components/motion-level-slider";
 import { RelaxPanel } from "@/components/relax/relax-panel";
 import { Switch } from "@/components/ui/switch";
 import { LEVEL_DESCRIPTIONS, LEVEL_LABELS } from "@/config/motion";
+import { POMODORO_MESSAGES } from "@/config/pomodoro";
+import { selectFocusing, usePomodoro } from "@/stores/pomodoro-store";
 import { useSettings } from "@/stores/settings-store";
 
 export function MotionPanel() {
   const level = useSettings((s) => s.level);
   const calmAtWork = useSettings((s) => s.calmAtWork);
   const setSetting = useSettings((s) => s.set);
+  const focusing = usePomodoro(selectFocusing);
 
   return (
     <RelaxPanel aria-labelledby="nx-h-rx">
@@ -26,6 +29,7 @@ export function MotionPanel() {
         ))}
       </div>
       <p className="m-0 text-sm leading-normal text-muted">{LEVEL_DESCRIPTIONS[level]}</p>
+      {focusing && <p className="m-0 text-[13px] font-semibold text-focus">{POMODORO_MESSAGES.focusStill}</p>}
       <Switch
         checked={calmAtWork}
         onCheckedChange={(v) => setSetting("calmAtWork", v)}

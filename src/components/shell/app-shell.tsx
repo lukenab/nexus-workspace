@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { PomodoroDriver } from "@/components/providers/pomodoro-driver";
 import { ScenicOverlay } from "@/components/shell/scenic-overlay";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Toaster } from "@/components/shell/toaster";
@@ -78,6 +79,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
 
       {isRelax && <ScenicOverlay active={scenic} />}
       <Toaster />
+      <PomodoroDriver />
     </div>
   );
 }

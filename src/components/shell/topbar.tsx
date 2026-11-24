@@ -3,6 +3,7 @@
 import { Icon } from "@/components/icon";
 import { LiveDate } from "@/components/live-date";
 import { AvatarMenu } from "@/components/shell/avatar-menu";
+import { PomodoroChip } from "@/components/shell/pomodoro-chip";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
@@ -43,6 +44,7 @@ export function Topbar() {
             {isNotes ? "+ Ghi chú mới" : "+ Thêm việc"}
           </Button>
         )}
+        <PomodoroChip />
         <ThemeToggle />
         <AvatarMenu />
       </div>

@@ -1,0 +1,40 @@
+import type { MusicPlaylist, MusicTrack } from "@/lib/music/player";
+
+/** Scopes for the Web Playback SDK flow (checked against Spotify docs, Nov 2026). */
+export const SPOTIFY_SCOPES = [
+  "streaming",
+  "user-read-email",
+  "user-read-private",
+  "user-read-playback-state",
+  "user-modify-playback-state",
+  "playlist-read-private",
+];
+/** Spotify Connect device name. */
+export const SPOTIFY_PLAYER_NAME = "Nexus";
+
+/** Preview-only data used by the mock player when no Spotify account is connected. */
+export const MOCK_TRACKS: MusicTrack[] = [
+  { title: "Mưa trên phố cổ", artist: "Lo-fi Sài Gòn", durationMs: 184_000, cover: { kind: "gradient", from: "#1f6f78", to: "#9fd0c9" } },
+  { title: "Bến cảng lúc sáu giờ", artist: "Chill Beats", durationMs: 203_000, cover: { kind: "gradient", from: "#3c4f86", to: "#c9a3f0" } },
+  { title: "Đèn đường", artist: "Night Study", durationMs: 176_000, cover: { kind: "gradient", from: "#2b2f3a", to: "#e0a02f" } },
+  { title: "Gió sông", artist: "Piano Mộc", durationMs: 221_000, cover: { kind: "gradient", from: "#2f6b3a", to: "#dcefd9" } },
+];
+export const MOCK_PLAYLISTS: MusicPlaylist[] = [
+  { id: "mock-0", name: "Tập trung sâu" },
+  { id: "mock-1", name: "Lo-fi học bài" },
+  { id: "mock-2", name: "Piano nhẹ" },
+  { id: "mock-3", name: "Nhạc không lời" },
+];
+
+export const MUSIC_MESSAGES = {
+  mockConnected: "Bản xem trước: mô phỏng đã kết nối Spotify.",
+  needPremium: "Cần Spotify Premium để phát trong Nexus",
+  network: "Mất kết nối tới Spotify. Thử lại sau nhé.",
+} as const;
+
+export const MUSIC_ICONS = {
+  note: "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  prev: "M19 20L9 12l10-8zM5 19V5",
+  next: "M5 4l10 8-10 8zM19 5v14",
+  volume: "M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14",
+} as const;

@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { NAV_BY_ID } from "@/config/navigation";
+import { PHASE_LABEL, POMODORO_TOAST_MS } from "@/config/pomodoro";
+import { useCurrentPage } from "@/hooks/use-current-page";
+import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useSecond } from "@/hooks/use-second";
+import { playChime } from "@/lib/chime";
+import { formatCountdown } from "@/lib/format-date";
+import { pomodoroRemaining } from "@/lib/pomodoro";
+import { useMusic } from "@/stores/music-store";
+import { usePomodoro } from "@/stores/pomodoro-store";
+import { useSettings } from "@/stores/settings-store";
+import { useUi } from "@/stores/ui-store";
+
+/**
+ * Runs the Pomodoro app-wide (mounted once in AppShell): on the shared 1 s ticker it
+ * advances finished phases, then reacts to phase changes (toast, chime, music) and
+ * keeps the browser tab title as "mm:ss · Tập trung · Nexus" while running.
+ */
+export function PomodoroDriver() {
+  const hydrated = usePersistedHydrated();
+  const running = usePomodoro((s) => s.running);
+  const phase = usePomodoro((s) => s.phase);
+  const page = useCurrentPage();
+  const second = useSecond(hydrated && running);
+  const titled = useRef(false);
+
+  // Advance when the phase has run out (also catches up after a reload or a sleeping tab).
+  useEffect(() => {
+    if (hydrated && running) usePomodoro.getState().tick();
+  }, [hydrated, running, second]);
+
+  // Side effects of every phase change (completed or skipped).
+  useEffect(
+    () =>
+      usePomodoro.subscribe((s, prev) => {
+        const ev = s.lastEvent;
+        if (!ev || ev === prev.lastEvent) return;
+        if (ev.completed) {
+          useUi.getState().notify(ev.message, POMODORO_TOAST_MS);
+          if (useSettings.getState().chime) playChime();
+        }
+        useMusic.getState().onPomodoroPhase(s.phase === "focus", s.running);
+      }),
+    [],
+  );
+
+  // Tab title while running; restore the page title once it stops.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (running) {
+      const left = pomodoroRemaining(usePomodoro.getState(), Date.now());
+      document.title = `${formatCountdown(Math.ceil(left / 1000))} · ${PHASE_LABEL[phase]} · Nexus`;
+      titled.current = true;
+    } else if (titled.current) {
+      document.title = `${NAV_BY_ID[page].label} · Nexus`;
+      titled.current = false;
+    }
+  }, [hydrated, running, phase, page, second]);
+
+  return null;
+}

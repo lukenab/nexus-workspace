@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { RelaxPanel } from "@/components/relax/relax-panel";
 import { Button } from "@/components/ui/button";
 import { BREAK_MAX, BREAK_MIN, BREAK_PRESETS, MESSAGES } from "@/config/options";
 import { useCountdown } from "@/hooks/use-countdown";
@@ -10,7 +9,8 @@ import { formatCountdown } from "@/lib/format-date";
 import { useBreakTimer } from "@/stores/break-timer-store";
 import { useUi } from "@/stores/ui-store";
 
-export function BreakTimerPanel() {
+/** "Nghỉ nhanh" tab: 5/10/15 min or custom 1–180, unchanged from the first Relax design. */
+export function BreakTimer() {
   const { endAt, duration, done, customMin, start, stop, finish, reset, setCustomMin } = useBreakTimer();
   const notify = useUi((s) => s.notify);
   const router = useRouter();
@@ -29,11 +29,7 @@ export function BreakTimerPanel() {
   };
 
   return (
-    <RelaxPanel aria-labelledby="nx-h-tm">
-      <h2 id="nx-h-tm" className="m-0 text-lg font-extrabold">
-        Hẹn giờ nghỉ
-      </h2>
-
+    <>
       {endAt === null && !done && (
         <>
           <div role="group" aria-label="Chọn thời gian nghỉ" className="flex flex-wrap gap-2">
@@ -108,6 +104,6 @@ export function BreakTimerPanel() {
           </div>
         </>
       )}
-    </RelaxPanel>
+    </>
   );
 }

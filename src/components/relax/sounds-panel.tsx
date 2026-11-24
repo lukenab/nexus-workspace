@@ -1,22 +1,18 @@
 "use client";
 
 import { Icon } from "@/components/icon";
-import { RelaxPanel } from "@/components/relax/relax-panel";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { SOUNDS } from "@/config/options";
 import { useSettings } from "@/stores/settings-store";
 
-/** Ambient sound toggles + volume (UI only: no audio yet). */
-export function SoundsPanel() {
+/** Ambient sound toggles + volume (UI only: no audio yet). Content of the "Âm thanh nền" tab. */
+export function SoundsList() {
   const sounds = useSettings((s) => s.sounds);
   const setSound = useSettings((s) => s.setSound);
 
   return (
-    <RelaxPanel aria-labelledby="nx-h-snd" className="gap-2">
-      <h2 id="nx-h-snd" className="m-0 text-lg font-extrabold">
-        Âm thanh nền
-      </h2>
+    <>
       {SOUNDS.map(({ id, label, icon }) => {
         const { on, vol } = sounds[id];
         return (
@@ -44,6 +40,6 @@ export function SoundsPanel() {
         );
       })}
       <p className="m-0 text-xs text-muted">Bản xem trước chưa phát âm thanh.</p>
-    </RelaxPanel>
+    </>
   );
 }
