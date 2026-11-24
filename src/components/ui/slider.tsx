@@ -1,51 +1,63 @@
-import { Slider as SliderPrimitive } from "@base-ui/react/slider"
-import { cn } from "cn"
+"use client";
 
+import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+import { cn } from "@/lib/utils";
+
+type SliderProps = {
+  value: number;
+  onValueChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  disabled?: boolean;
+  className?: string;
+  /** Accessible name: one of these is required. */
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  /** Spoken value, e.g. the motion level name. */
+  getAriaValueText?: (value: number) => string;
+};
+
+/** Single-value range slider (Base UI) styled like the preview's accent range input. */
 function Slider({
-  className,
-  defaultValue,
   value,
+  onValueChange,
   min = 0,
   max = 100,
-  ...props
-}: SliderPrimitive.Root.Props) {
-  const _values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max]
-
+  step = 1,
+  disabled,
+  className,
+  getAriaValueText,
+  ...aria
+}: SliderProps) {
   return (
     <SliderPrimitive.Root
-      className={cn("data-horizontal:w-full data-vertical:h-full", className)}
       data-slot="slider"
-      defaultValue={defaultValue}
       value={value}
+      onValueChange={(v) => onValueChange(Array.isArray(v) ? v[0] : v)}
       min={min}
       max={max}
+      step={step}
+      disabled={disabled}
       thumbAlignment="edge"
-      {...props}
+      className={cn("w-full data-disabled:opacity-40", className)}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
-        <SliderPrimitive.Track
-          data-slot="slider-track"
-          className="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
-        >
-          <SliderPrimitive.Indicator
-            data-slot="slider-range"
-            className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
+      <SliderPrimitive.Control className="relative flex h-7 w-full touch-none items-center select-none data-disabled:cursor-not-allowed">
+        <SliderPrimitive.Track className="relative h-1.5 w-full rounded-full bg-track">
+          <SliderPrimitive.Indicator className="rounded-full bg-accent" />
+          <SliderPrimitive.Thumb
+            {...aria}
+            getAriaValueText={getAriaValueText ? (_f, v) => getAriaValueText(v) : undefined}
+            className={cn(
+              "block size-[18px] rounded-full border-2 border-white bg-accent shadow-[0_1px_3px_rgba(0,0,0,.3)] outline-none",
+              "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-focus",
+              "after:absolute after:-inset-3 after:content-['']",
+            )}
           />
         </SliderPrimitive.Track>
-        {Array.from({ length: _values.length }, (_, index) => (
-          <SliderPrimitive.Thumb
-            data-slot="slider-thumb"
-            key={index}
-            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
-          />
-        ))}
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>
-  )
+  );
 }
 
-export { Slider }
+export { Slider };

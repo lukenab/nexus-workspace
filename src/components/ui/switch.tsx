@@ -1,31 +1,40 @@
-"use client"
+"use client";
 
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch"
-import { cn } from "cn"
+import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
-function Switch({
-  className,
-  size = "default",
-  ...props
-}: SwitchPrimitive.Root.Props & {
-  size?: "sm" | "default"
-}) {
+type SwitchProps = {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  className?: string;
+  "aria-labelledby"?: string;
+  "aria-label"?: string;
+  /** Optional label content rendered before the track (makes the whole row the switch). */
+  children?: ReactNode;
+};
+
+/** A real <button role="switch" aria-checked> with the preview's 44×26 track. */
+function Switch({ checked, onCheckedChange, className, children, ...aria }: SwitchProps) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
-      data-size={size}
-      className={cn(
-        "peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-[18.4px] data-[size=default]:w-[32px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        className
-      )}
-      {...props}
+      checked={checked}
+      onCheckedChange={(v) => onCheckedChange(v)}
+      nativeButton
+      render={<button type="button" />}
+      className={cn("group/switch flex min-h-11 items-center border-0 bg-transparent p-0 text-left text-ink", className)}
+      {...aria}
     >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className="pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] dark:data-checked:bg-primary-foreground group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-unchecked:bg-foreground"
-      />
+      {children}
+      <span
+        aria-hidden="true"
+        className="block h-[26px] w-11 shrink-0 rounded-[13px] bg-switch-off p-[3px] transition-colors duration-200 group-data-checked/switch:bg-accent motion-reduce:transition-none"
+      >
+        <SwitchPrimitive.Thumb className="block size-5 rounded-full bg-white transition-transform duration-200 data-checked:translate-x-[18px] motion-reduce:transition-none" />
+      </span>
     </SwitchPrimitive.Root>
-  )
+  );
 }
 
-export { Switch }
+export { Switch };
