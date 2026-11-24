@@ -55,12 +55,14 @@ export function NoteCell({ task, onEditingChange }: Props) {
     el.setSelectionRange(el.value.length, el.value.length);
   }, [editing]);
 
-  // Grow with the text, up to MAX_HEIGHT_PX.
+  // Grow with the text, up to MAX_HEIGHT_PX, then scroll.
   useEffect(() => {
     const el = area.current;
     if (!editing || !el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
+    // A scrollbar (with its arrow buttons) only appears once the text is taller than the cap.
+    el.style.overflowY = el.scrollHeight > MAX_HEIGHT_PX ? "auto" : "hidden";
   }, [editing, draft]);
 
   if (editing) {
