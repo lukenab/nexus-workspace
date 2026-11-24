@@ -28,13 +28,14 @@ export function Sidebar() {
       className={cn(
         "nx-ui glass nx-scroll relative z-[3] flex max-h-full max-w-full flex-[1_1_232px] flex-col gap-[18px] overflow-x-hidden overflow-y-auto px-3.5 py-5",
         "collapsed:flex-[0_0_76px]",
+        // The width animation comes from .nx-ui (globals.css); the main column follows because it takes the rest.
         "scenic-hidden:pointer-events-none scenic-hidden:-translate-x-6 scenic-hidden:opacity-0",
         "compact:max-h-none compact:overflow-visible",
       )}
     >
       <div className="flex items-center justify-center gap-2.5 px-1 collapsed:flex-col">
         <Icon d={LOGO_PATH} size={30} strokeWidth={2} className="shrink-0" />
-        <span className="flex-auto text-[26px] leading-normal font-extrabold tracking-[-0.03em] collapsed:hidden">
+        <span className="max-w-[140px] flex-auto overflow-hidden text-[26px] leading-normal font-extrabold tracking-[-0.03em] whitespace-nowrap transition-[max-width,opacity] duration-300 ease-out motion-reduce:transition-none collapsed:max-w-0 collapsed:opacity-0">
           Nexus
         </span>
         <button
@@ -63,18 +64,22 @@ export function Sidebar() {
               className={cn(
                 "flex min-h-11 w-full items-center gap-3 rounded-nav px-3 text-left text-sm font-semibold text-ink no-underline",
                 "hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:text-selected-ink",
-                "collapsed:justify-center collapsed:p-0",
+                // The icon sits at the same x in both states (12px padding inside a 48px column), so only the label and gap animate.
+                "transition-[gap] duration-300 ease-out motion-reduce:transition-none collapsed:gap-0",
                 item.groupStart && "mt-4",
               )}
             >
               <Icon d={item.icon} className="shrink-0" />
-              <span className="collapsed:hidden">{item.label}</span>
+              <span className="max-w-[160px] overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300 ease-out motion-reduce:transition-none collapsed:max-w-0 collapsed:opacity-0">
+                {item.label}
+              </span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-1.5 px-1 collapsed:hidden">
+      {/* Fades and folds away (invisible = out of the tab order once the fade ends). */}
+      <div className="mt-auto flex max-h-[220px] flex-col gap-1.5 px-1 transition-[max-height,opacity,visibility] duration-300 ease-out motion-reduce:transition-none collapsed:invisible collapsed:max-h-0 collapsed:overflow-hidden collapsed:opacity-0">
         <label htmlFor="nx-quick-note" className="text-xs font-bold tracking-[.08em] text-muted">
           GHI NHANH
         </label>

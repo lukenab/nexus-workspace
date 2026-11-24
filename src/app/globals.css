@@ -209,11 +209,14 @@
   cursor: auto;
 }
 
-/* Panels fade/slide when entering scenic mode. */
+/* Panels fade/slide when entering scenic mode; the sidebar also animates its width when it collapses or expands. */
 .nx-ui {
   transition:
     opacity 0.4s ease,
-    transform 0.4s ease;
+    transform 0.4s ease,
+    flex-basis 0.3s ease-out,
+    flex-grow 0.3s ease-out,
+    flex-shrink 0.3s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .nx-ui {
