@@ -13,6 +13,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 - Notes: categories, block-based notes, and two-way links with tasks
 - Relax: animated city scene with adjustable motion, plus ambient sounds
 - Pomodoro (50/10, 25/5, or custom) with a top bar chip and a full-screen big clock
+- Daily streak: finish at least one task a day to keep a flame lit in the top bar (days start at 04:00, Asia/Saigon)
 - Spotify: play your own playlists inside Nexus (Web Playback SDK)
 - Light and dark themes, adjustable scene veil and blur, WCAG AA accessibility
 
@@ -41,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback IP redirect URIs, and the Spotify session cookie belongs to that exact host. Other commands: `npm run lint`, `npm run build`, `npm start` (also port 3100).
+Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback IP redirect URIs, and the Spotify session cookie belongs to that exact host. Other commands: `npm run lint`, `npm test`, `npm run build`, `npm start` (also port 3100).
 
 ### Spotify (optional)
 

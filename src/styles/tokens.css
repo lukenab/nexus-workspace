@@ -67,6 +67,18 @@
   --phase-focus-ink: #1f6f78;
   --phase-short-ink: #2b6e51;
   --clock-scrim: rgba(8, 18, 36, 0.32); /* soft disc behind the big clock */
+
+  /* Streak flame (top bar) */
+  --streak-on: #f59e0b;
+  --streak-on-core: #fde68a;
+  --streak-off: #888780;
+  --streak-off-core: #b4b2a9;
+  --streak-restored: #fac775;
+  --streak-num-on: #a85a05; /* count next to a lit flame */
+  --streak-halo: #f1f6f5; /* top bar color: the outline that keeps the count readable over the flame */
+  --streak-dim: rgba(20, 32, 31, 0.12); /* empty day circle */
+  --streak-week-bg: rgba(20, 32, 31, 0.05);
+  --streak-hover: rgba(127, 127, 127, 0.16);
   /* Spotify */
   --spotify: #1ed760;
   --spotify-ink: #08130b;
@@ -113,6 +125,10 @@
   --phase-focus-ink: #8fd6de;
   --phase-short-ink: #8fd9b4;
   --clock-scrim: rgba(8, 18, 36, 0.5);
+  --streak-num-on: #ffd27a;
+  --streak-halo: #16212f;
+  --streak-dim: rgba(255, 255, 255, 0.14);
+  --streak-week-bg: rgba(255, 255, 255, 0.06);
   --live: #5fd38d;
 
   --preview-sky: linear-gradient(#0e1a30, #3a3f5c);

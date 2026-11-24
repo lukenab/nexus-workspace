@@ -3,9 +3,11 @@
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { MusicDriver } from "@/components/providers/music-driver";
 import { PomodoroDriver } from "@/components/providers/pomodoro-driver";
+import { StreakDriver } from "@/components/providers/streak-driver";
 import { FocusView } from "@/components/relax/focus-view";
 import { ScenicOverlay } from "@/components/shell/scenic-overlay";
 import { Sidebar } from "@/components/shell/sidebar";
+import { StreakBreakDialog } from "@/components/shell/streak-break-dialog";
 import { Toaster } from "@/components/shell/toaster";
 import { Topbar } from "@/components/shell/topbar";
 import { useCurrentPage } from "@/hooks/use-current-page";
@@ -102,6 +104,8 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       {isRelax && <FocusView />}
       <Toaster />
       <PomodoroDriver />
+      <StreakDriver />
+      <StreakBreakDialog />
       <MusicDriver />
     </div>
   );
