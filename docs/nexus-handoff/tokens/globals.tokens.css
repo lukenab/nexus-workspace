@@ -1,0 +1,91 @@
+/* Nexus design tokens. Merge into src/app/globals.css.
+   Light is the default; dark applies with <html data-theme="dark">.
+   Tailwind v4: expose them with @theme inline (example at the bottom). */
+
+:root {
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;   /* set by next/font: variable "--font-sans" */
+
+  --bg: #cfe0dc;                 /* fallback behind the scene */
+  --ink: #14201f;                /* main text */
+  --ink-inv: #ffffff;
+  --muted: #3b4947;              /* secondary text, 4.5:1 on panels */
+  --soft: #56655f;               /* unchecked rings, idle star */
+
+  --panel: rgba(255, 255, 255, .82);       /* glass panels (with backdrop-filter: blur(16px)) */
+  --panel-line: rgba(255, 255, 255, .85);
+  --card: rgba(255, 255, 255, .9);          /* cards inside panels, inputs, pills */
+  --card-line: rgba(20, 32, 31, .14);
+  --track: rgba(20, 32, 31, .12);           /* progress tracks */
+  --menu: #ffffff;                          /* dropdowns, toasts */
+  --tab-rail: rgba(255, 255, 255, .4);
+  --hover: rgba(255, 255, 255, .65);
+  --selected: #14201f;                      /* active nav item, pressed segment */
+  --selected-ink: #ffffff;
+
+  --accent: #1f6f78;                        /* primary buttons, sliders, checks, progress */
+  --accent-ink: #ffffff;
+  --focus: #1f6f78;
+  --danger: #b3261e;
+  --danger-line: rgba(179, 38, 30, .25);
+  --switch-off: rgba(20, 32, 31, .25);
+
+  --dot-overdue: #c24d44;
+  --dot-today: #2f6f9c;
+  --dot-soon: #3f8a6a;
+  --star: #e0a02f;
+  --star-line: #a9700a;
+
+  /* tag pills: background / text */
+  --tag-design-bg: #f6dbe9;   --tag-design-fg: #8a2f5c;   /* Thiết kế */
+  --tag-project-bg: #d6ece9;  --tag-project-fg: #1f5f68;  /* Dự án */
+  --tag-gym-bg: #f6e3c6;      --tag-gym-fg: #8a4b12;      /* Gym */
+  --tag-english-bg: #e4e0f6;  --tag-english-fg: #4b3f8f;  /* Tiếng Anh */
+  --tag-habit-bg: #dcefd9;    --tag-habit-fg: #2f6b3a;    /* Thói quen */
+  --tag-study-bg: #dde5f7;    --tag-study-fg: #3c4f86;    /* Học tập */
+
+  /* scene overlay: rgba(255,255,255, veil) by day, rgba(8,18,36, veil*0.8) by night; veil default .10, 0 on Relax */
+  --veil: .10;
+  --scene-blur: 0px;
+
+  --radius-panel: 24px;
+  --radius-card: 16px;
+  --radius-pill: 22px;
+  --radius-nav: 14px;
+  --gap: 16px;
+  --page-pad: 20px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #eef3f1;
+  --ink-inv: #0f1a1c;
+  --muted: #b6c4c0;
+  --soft: #a9b8b3;
+  --panel: rgba(14, 24, 38, .8);
+  --panel-line: rgba(255, 255, 255, .12);
+  --card: rgba(255, 255, 255, .07);
+  --card-line: rgba(255, 255, 255, .14);
+  --track: rgba(255, 255, 255, .16);
+  --menu: #16212f;
+  --tab-rail: rgba(255, 255, 255, .03);
+  --hover: rgba(255, 255, 255, .08);
+  --selected: #e6efeb;
+  --selected-ink: #0f1a1c;
+  --focus: #8fd6de;
+  --danger: #ff8a80;
+  --danger-line: rgba(255, 138, 128, .35);
+  --switch-off: rgba(255, 255, 255, .25);
+}
+
+/* Tailwind v4 example:
+@theme inline {
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --radius-panel: var(--radius-panel);
+  --font-sans: var(--font-sans);
+}
+*/

@@ -1,0 +1,61 @@
+/* Nexus city scene: animations, motion levels (0-4) and day/night.
+   Import once globally (e.g. in src/app/layout.tsx): the SVG uses plain class names.
+   Wrapper markup:
+   <div class="nx-scene nx-lv{0-4}" data-theme="light|dark"> <svg ...city-scene.svg...> </div> */
+
+.nx-scene { position: absolute; inset: -16px; pointer-events: none; }
+.nx-scene-svg { display: block; width: 100%; height: 100%; }
+
+/* ---- day / night (driven by data-theme on .nx-scene or any ancestor) ---- */
+.nx-day   { opacity: 1; transition: opacity 1.2s ease; }
+.nx-night { opacity: 0; transition: opacity 1.2s ease; }
+.nx-ov    { opacity: 0; transition: opacity 1.2s ease; }
+[data-theme="dark"] .nx-day   { opacity: 0; }
+[data-theme="dark"] .nx-night { opacity: 1; }
+[data-theme="dark"] .nx-ov    { opacity: .5; }
+
+/* ---- keyframes ---- */
+@keyframes nx-dr  { from { transform: translateX(-340px); } to { transform: translateX(1940px); } }
+@keyframes nx-dl  { from { transform: translateX(1940px); } to { transform: translateX(-340px); } }
+@keyframes nx-tw  { from { opacity: .45; } to { opacity: 1; } }
+@keyframes nx-rp  { from { transform: translateX(0); opacity: .45; } to { transform: translateX(-40px); opacity: 1; } }
+@keyframes nx-led { to { transform: translateY(-560px); } }
+@keyframes nx-bob { from { transform: translateY(0) rotate(-.5deg); } to { transform: translateY(-3px) rotate(.7deg); } }
+@keyframes nx-yd  { from { transform: translateX(-90px); } to { transform: translateX(70px); } }
+@keyframes nx-yx  { from { transform: translateX(-1500px); } to { transform: translateX(700px); } }
+
+/* ---- animated parts ---- */
+.nx-d1  { animation: nx-dr 95s linear infinite; }            /* clouds */
+.nx-d2  { animation: nx-dr 130s linear infinite; }
+.nx-d3  { animation: nx-dr 110s linear infinite; }
+.nx-tw  { animation: nx-tw 3.8s ease-in-out infinite alternate; } /* stars */
+.nx-rp  { animation: nx-rp 5s ease-in-out infinite alternate; }   /* river ripples */
+.nx-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: nx-bob 3.6s ease-in-out infinite alternate; } /* yacht rocking */
+.nx-sp  { animation: nx-dl 600s linear -200s infinite; }      /* rowing boat */
+.nx-b1  { animation: nx-dr 95s linear -20s infinite; }        /* e-scooters */
+.nx-b2  { animation: nx-dr 130s linear -80s infinite; }
+.nx-led { animation: nx-led 18s linear infinite; }            /* LED text "SÀI GÒN · VIỆT NAM" */
+.nx-wk  { display: none; }                                    /* yacht wake */
+
+/* ---- motion levels ----
+   0 Tĩnh: nothing moves
+   1 Rất nhẹ: clouds + stars
+   2 Nhẹ: + ripples, yacht rocks in place
+   3 Vừa: + rowing boat, yacht drifts with wake
+   4 Sống động: + e-scooters, yacht cruises across, LED text scrolls */
+.nx-lv0 * { animation-play-state: paused !important; }
+.nx-lv1 .nx-bob, .nx-lv1 .nx-rp, .nx-lv1 .nx-sp, .nx-lv1 .nx-led,
+.nx-lv2 .nx-sp, .nx-lv2 .nx-led,
+.nx-lv3 .nx-led { animation-play-state: paused !important; }
+.nx-lv0 .nx-veh, .nx-lv1 .nx-veh, .nx-lv2 .nx-veh, .nx-lv3 .nx-veh,
+.nx-lv0 .nx-veh3, .nx-lv1 .nx-veh3, .nx-lv2 .nx-veh3 { display: none; }
+.nx-lv3 .nx-wk, .nx-lv4 .nx-wk { display: inline; }
+.nx-lv3 .nx-yc { animation: nx-yd 45s ease-in-out infinite alternate; }
+.nx-lv4 .nx-yc { animation: nx-yx 160s linear -110s infinite; }
+
+/* pause when the tab is hidden (toggle this class from document.visibilitychange) */
+.nx-scene.nx-paused * { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-scene * { animation: none !important; }
+}

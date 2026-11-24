@@ -1,0 +1,578 @@
+<!-- Reference only: the Design-canvas source of the approved preview. Not runnable outside the canvas.
+     Markup between <x-dc>…</x-dc> uses {{holes}} filled by renderVals() at the bottom; <sc-for> = map, <sc-if> = conditional.
+     The scene SVG is replaced by <!--SCENE--> (see ../scene/city-scene.svg). -->
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nexus: Kế hoạch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}button{font-family:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:2px solid #1f6f78;outline-offset:2px}
+.nx-nav:hover,.nx-row:hover{background:rgba(255,255,255,.65)!important}
+.nx-nav.nx-on{background:#14201f!important;color:#fff!important}
+.nx-p[aria-pressed="true"]{background:#14201f!important;color:#fff!important;border-color:#14201f!important}
+@keyframes nx-dr{from{transform:translateX(-340px)}to{transform:translateX(1940px)}}
+@keyframes nx-dl{from{transform:translateX(1940px)}to{transform:translateX(-340px)}}
+@keyframes nx-tw{from{opacity:.45}to{opacity:1}}.nx-d1{animation:nx-dr 95s linear infinite}.nx-d2{animation:nx-dr 130s linear infinite}.nx-d3{animation:nx-dr 110s linear infinite}
+@keyframes nx-rp{from{transform:translateX(0);opacity:.45}to{transform:translateX(-40px);opacity:1}}.nx-rp{animation:nx-rp 5s ease-in-out infinite alternate}
+.nx-b1{animation:nx-dr 95s linear -20s infinite}.nx-b2{animation:nx-dr 130s linear -80s infinite}
+@keyframes nx-led{to{transform:translateY(-560px)}}.nx-led{animation:nx-led 18s linear infinite}
+.nx-tw{animation:nx-tw 3.8s ease-in-out infinite alternate}
+@keyframes nx-bob{from{transform:translateY(0) rotate(-.5deg)}to{transform:translateY(-3px) rotate(.7deg)}}.nx-bob{transform-box:fill-box;transform-origin:50% 100%;animation:nx-bob 3.6s ease-in-out infinite alternate}
+@keyframes nx-yd{from{transform:translateX(-90px)}to{transform:translateX(70px)}}@keyframes nx-yx{from{transform:translateX(-1500px)}to{transform:translateX(700px)}}
+.nx-wk{display:none}.nx-lv3 .nx-wk,.nx-lv4 .nx-wk{display:inline}.nx-lv3 .nx-yc{animation:nx-yd 45s ease-in-out infinite alternate}.nx-lv4 .nx-yc{animation:nx-yx 160s linear -110s infinite}.nx-sp{animation:nx-dl 600s linear -200s infinite}
+.nx-hy{animation:nx-dl 520s linear infinite}.nx-scroll{scrollbar-width:thin;scrollbar-color:rgba(127,140,140,.5) transparent}@media (max-width:760px){.nx-root{height:auto!important}.nx-root main,.nx-root aside,.nx-root section,.nx-root ol{max-height:none!important;overflow:visible!important}}.nx-lv0 *{animation-play-state:paused!important}
+.nx-lv1 .nx-bob,.nx-lv1 .nx-rp,.nx-lv1 .nx-hy,.nx-lv1 .nx-sp,.nx-lv1 .nx-led,.nx-lv2 .nx-sp,.nx-lv2 .nx-led,.nx-lv3 .nx-led{animation-play-state:paused!important}
+.nx-lv0 .nx-veh,.nx-lv1 .nx-veh,.nx-lv2 .nx-veh,.nx-lv3 .nx-veh,.nx-lv0 .nx-veh3,.nx-lv1 .nx-veh3,.nx-lv2 .nx-veh3{display:none}
+input[type=range]:focus-visible{outline:2px solid #1f6f78;outline-offset:4px}
+.nx-dark .nx-nav:hover,.nx-dark .nx-row:hover{background:rgba(255,255,255,.08)!important}.nx-dark .nx-nav.nx-on,.nx-dark .nx-p[aria-pressed="true"]{background:#e6efeb!important;color:#0f1a1c!important;border-color:#e6efeb!important}
+.nx-dark button:focus-visible,.nx-dark textarea:focus-visible{outline-color:#8fd6de}.nx-dark textarea::placeholder{color:#9fb0ab}
+.nx-col .nx-lbl{display:none!important}.nx-col .nx-brand{flex-direction:column}.nx-col .nx-nav{justify-content:center;padding:0!important}.nx-ui{transition:opacity .4s ease,transform .4s ease}
+@media (prefers-reduced-motion:reduce){.nx-scene *{animation:none!important}.nx-ui{transition:none}}
+</style>
+</helmet>
+<div class="nx-root {{rootCls}}" onKeyDown="{{onKey}}" style="position:relative; height:100vh; min-height:640px; overflow:hidden; background:#cfe0dc; font-family:'Be Vietnam Pro',system-ui,sans-serif; color:{{ink}}">
+<div class="nx-scene {{motionCls}}" aria-hidden="true" style="position:absolute; inset:-16px; filter:blur({{blurPx}})">
+<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="presentation" style="display:block; width:100%; height:100%"><!--SCENE--></svg>
+</div>
+<div style="position:absolute; inset:0; background:{{veilBg}}"></div>
+<div data-bg="1" onClick="{{onBgClick}}" style="position:relative; display:flex; flex-wrap:wrap; align-items:stretch; gap:20px; padding:20px; box-sizing:border-box; height:100%; cursor:{{bgCursor}}">
+
+<aside class="nx-ui {{asideCls}}" onMouseLeave="{{hideEdge}}" style="flex:{{asideFlex}}; max-width:100%; max-height:100%; overflow-y:auto; overflow-x:hidden; box-sizing:border-box; display:flex; flex-direction:column; gap:18px; padding:20px 14px; opacity:{{asideOp}}; transform:translateX({{asideX}}); pointer-events:{{asidePe}}; position:relative; z-index:3; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div class="nx-brand" style="display:flex; align-items:center; justify-content:center; gap:10px; padding:0 4px">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{logoFrame}}" fill="{{logoFill}}"></path><path d="{{logoMark}}" stroke="{{logoMarkStroke}}"></path></svg>
+<span class="nx-lbl" style="flex:1 1 auto; font-size:26px; font-weight:800; letter-spacing:-.03em">Nexus</span>
+<button class="nx-nav" onClick="{{toggleSide}}" aria-label="{{sideLabel}}" title="{{sideLabel}}" aria-expanded="{{sideExpanded}}" style="width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; border-radius:14px; background:transparent; color:{{ink}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sideIcon}}"></path></svg>
+</button>
+</div>
+<nav aria-label="Điều hướng chính" style="display:flex; flex-direction:column; gap:4px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="9">
+<button class="{{n.cls}}" onClick="{{n.select}}" aria-current="{{n.current}}" aria-label="{{n.label}}" title="{{n.label}}" style="display:flex; align-items:center; gap:12px; width:100%; min-height:44px; margin-top:{{n.mt}}; padding:0 12px; border:0; border-radius:14px; background:transparent; color:{{ink}}; text-align:left; font-size:14px; font-weight:600">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+<span class="nx-lbl">{{n.label}}</span>
+</button>
+</sc-for>
+</nav>
+<div class="nx-lbl" style="margin-top:auto; display:flex; flex-direction:column; gap:6px; padding:0 4px">
+<label for="nx-qn" style="font-size:12px; font-weight:700; letter-spacing:.08em; color:{{muted}}">GHI NHANH</label>
+<textarea id="nx-qn" rows="4" placeholder="Đang nghĩ gì? Gõ ở đây…" style="box-sizing:border-box; width:100%; resize:vertical; padding:10px 12px; border-radius:14px; border:1px solid {{cardLine}}; background:{{cardBg}}; font-family:inherit; font-size:14px; color:{{ink}}"></textarea>
+</div>
+</aside>
+
+<main class="nx-ui nx-scroll" data-bg="1" style="flex:999 1 560px; min-width:0; max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:16px; opacity:{{mainOp}}; transform:translateY({{mainY}}); pointer-events:{{mainPe}}">
+
+<header style="position:relative; z-index:5; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 16px; padding:16px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div>
+<h1 style="margin:0; font-size:30px; font-weight:800; letter-spacing:-.02em">{{title}}</h1>
+<p style="margin:2px 0 0; font-size:14px; color:{{muted}}">{{dateText}} · {{leftText}}</p>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px">
+<sc-if value="{{isRelax}}" hint-placeholder-val="{{ false }}">
+<button onClick="{{enterScenic}}" style="min-height:44px; padding:0 18px; display:flex; align-items:center; gap:8px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z"></path></svg>
+Ngắm cảnh</button>
+</sc-if>
+<sc-if value="{{showAdd}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{addTask}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">+ Thêm việc</button>
+</sc-if>
+<button onClick="{{toggleNight}}" aria-label="{{themeLabel}}" title="{{themeLabel}}" style="width:44px; height:44px; padding:0; display:grid; place-items:center; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg>
+</button>
+<div style="position:relative">
+<button onClick="{{toggleMenu}}" aria-label="Tài khoản" aria-haspopup="menu" aria-expanded="{{menuExpanded}}" style="width:44px; height:44px; padding:0; border-radius:22px; border:2px solid {{cardBg}}; background:#1f6f78; color:#fff; font-size:17px; font-weight:800">L</button>
+<sc-if value="{{menuOn}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="Tài khoản" style="position:absolute; right:0; top:52px; z-index:20; min-width:220px; padding:6px; display:flex; flex-direction:column; gap:2px; border-radius:16px; background:{{menuBg}}; border:1px solid {{cardLine}}; box-shadow:0 14px 36px rgba(0,0,0,.2)">
+<div style="padding:8px 12px 10px; margin-bottom:4px; border-bottom:1px solid {{cardLine}}">
+<div style="font-size:14px; font-weight:700">Luke</div>
+<div style="font-size:12px; color:{{muted}}">Đăng nhập bằng Google</div>
+</div>
+<button role="menuitem" class="nx-nav" onClick="{{goAccount}}" style="min-height:40px; padding:0 12px; border:0; border-radius:10px; background:transparent; color:{{ink}}; text-align:left; font-size:14px; font-weight:600">Tài khoản và dữ liệu</button>
+<button role="menuitem" class="nx-nav" onClick="{{goSettings}}" style="min-height:40px; padding:0 12px; border:0; border-radius:10px; background:transparent; color:{{ink}}; text-align:left; font-size:14px; font-weight:600">Cài đặt</button>
+<button role="menuitem" class="nx-nav" onClick="{{signOut}}" style="min-height:40px; padding:0 12px; border:0; border-radius:10px; background:transparent; color:{{danger}}; text-align:left; font-size:14px; font-weight:600">Đăng xuất</button>
+</div>
+</sc-if>
+</div>
+</div>
+</header>
+
+<sc-if value="{{isPlan}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:16px">
+
+<section aria-labelledby="nx-h-rem" style="flex:1 1 340px; max-width:480px; min-width:0; max-height:calc(100vh - 170px); display:flex; flex-direction:column; box-sizing:border-box; padding:18px 12px 12px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<h2 id="nx-h-rem" style="margin:0 0 6px; padding:0 10px; font-size:20px; font-weight:800">Nhắc việc</h2>
+<ul class="nx-scroll" style="list-style:none; margin:0; padding:0 4px 0 0; flex:1 1 auto; min-height:0; overflow-y:auto">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}">
+<li style="display:flex; align-items:center; gap:8px; padding:12px 10px 4px; font-size:13px; font-weight:700">
+<span style="width:10px; height:10px; border-radius:50%; background:{{r.dot}}"></span>
+<span>{{r.title}}</span>
+<span style="color:{{muted}}; font-weight:600">{{r.count}}</span>
+</li>
+</sc-if>
+<sc-if value="{{r.isTask}}" hint-placeholder-val="{{ true }}">
+<li class="nx-row" style="display:flex; align-items:center; gap:2px; padding:2px 4px; border-radius:14px">
+<button onClick="{{r.toggle}}" aria-label="{{r.checkLabel}}" aria-pressed="{{r.pressed}}" style="flex:0 0 44px; width:44px; height:44px; padding:0; border:0; background:none; display:grid; place-items:center">
+<span style="width:22px; height:22px; box-sizing:border-box; border-radius:50%; border:2px solid {{r.ring}}; background:{{r.fillBg}}; display:grid; place-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:{{r.checkOp}}"><path d="M5 12l5 5 9-10"></path></svg></span>
+</button>
+<div style="flex:1 1 auto; min-width:0; opacity:{{r.op}}">
+<div style="font-size:14px; font-weight:600; line-height:1.35; text-decoration:{{r.deco}}">{{r.title}}</div>
+<div style="font-size:12px; color:{{muted}}">{{r.sub}}</div>
+</div>
+<button onClick="{{r.toggleStar}}" aria-label="{{r.starLabel}}" aria-pressed="{{r.starPressed}}" style="flex:0 0 44px; width:44px; height:44px; padding:0; border:0; background:none; display:grid; place-items:center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="{{r.starFill}}" stroke="{{r.starStroke}}" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg>
+</button>
+</li>
+</sc-if>
+</sc-for>
+</ul>
+</section>
+
+<div style="flex:1.6 1 440px; min-width:0; display:flex; flex-direction:column; gap:16px">
+
+<section aria-labelledby="nx-h-tl" style="box-sizing:border-box; padding:18px 22px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div style="display:flex; align-items:baseline; gap:12px; margin-bottom:12px">
+<span style="font-size:44px; font-weight:800; line-height:1; letter-spacing:-.03em">24</span>
+<h2 id="nx-h-tl" style="margin:0; font-size:20px; font-weight:800">Dòng thời gian hôm nay</h2>
+</div>
+<ol class="nx-scroll" style="list-style:none; margin:0; padding:0 4px 0 0; display:flex; flex-direction:column; gap:10px; max-height:calc(100vh - 470px); min-height:160px; overflow-y:auto">
+<sc-for list="{{timeline}}" as="t" hint-placeholder-count="4">
+<li style="display:flex; align-items:flex-start; gap:14px">
+<span style="flex:0 0 52px; padding-top:12px; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums">{{t.time}}</span>
+<div style="flex:1 1 auto; min-width:0; box-sizing:border-box; padding:12px 16px; border-radius:16px; background:{{cardBg}}; border:1px solid {{cardLine}}; opacity:{{t.op}}">
+<div style="font-size:15px; font-weight:700; line-height:1.35; text-decoration:{{t.deco}}">{{t.title}}</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px">
+<span style="padding:2px 10px; border-radius:10px; font-size:12px; font-weight:700; background:{{t.tagBg}}; color:{{t.tagFg}}">{{t.tag}}</span>
+<span style="font-size:13px; color:{{muted}}">{{t.sub}}</span>
+</div>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<section aria-labelledby="nx-h-hb" style="box-sizing:border-box; padding:18px 22px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<h2 id="nx-h-hb" style="margin:0 0 12px; font-size:20px; font-weight:800">Thói quen tuần này</h2>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px">
+<sc-for list="{{habits}}" as="h" hint-placeholder-count="3">
+<div style="box-sizing:border-box; padding:14px 16px; border-radius:16px; background:{{cardBg}}; border:1px solid {{cardLine}}">
+<div style="font-size:14px; font-weight:700">{{h.name}}</div>
+<div style="margin:2px 0 10px; font-size:13px; color:{{muted}}">{{h.count}}</div>
+<div role="progressbar" aria-label="{{h.name}}" aria-valuemin="0" aria-valuemax="{{h.max}}" aria-valuenow="{{h.now}}" style="height:8px; border-radius:4px; background:{{track}}; overflow:hidden"><div style="height:100%; width:{{h.w}}; border-radius:4px; background:#1f6f78"></div></div>
+</div>
+</sc-for>
+</div>
+</section>
+
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSoon}}" hint-placeholder-val="{{ false }}">
+<section style="box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:12px; padding:56px 24px; text-align:center; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1f6f78" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{soonIcon}}"></path></svg>
+<h2 style="margin:0; font-size:24px; font-weight:800">{{soonTitle}} sắp có</h2>
+<p style="margin:0; max-width:420px; font-size:15px; line-height:1.5; color:{{muted}}">Màn hình này sẽ được dựng ở bước tiếp theo của lộ trình. Bây giờ bạn có thể xem Kế hoạch và Hôm nay.</p>
+<button onClick="{{backToPlan}}" style="min-height:44px; padding:0 20px; border-radius:22px; border:0; background:{{ink}}; color:{{inkInv}}; font-size:14px; font-weight:700">Về Kế hoạch</button>
+</section>
+</sc-if>
+
+<sc-if value="{{isRelax}}" hint-placeholder-val="{{ false }}">
+<div style="align-self:flex-start; width:100%; max-width:440px; display:flex; flex-direction:column; gap:14px">
+
+<section aria-label="Đồng hồ" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}; gap:6px">
+<div style="font-size:64px; font-weight:300; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums">{{clock}}</div>
+<div style="font-size:15px; color:{{muted}}">{{dateText}}</div>
+</section>
+
+<section aria-labelledby="nx-h-rx" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<h2 id="nx-h-rx" style="margin:0; font-size:18px; font-weight:800">Chuyển động nền</h2>
+<label for="nx-rx-lv" style="font-size:14px; font-weight:700">Mức: {{levelLabel}}</label>
+<input id="nx-rx-lv" type="range" min="0" max="4" step="1" value="{{level}}" onChange="{{setLevel}}" aria-valuetext="{{levelLabel}}" style="width:100%; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer">
+<div aria-hidden="true" style="display:flex; justify-content:space-between; margin-top:-6px; font-size:12px; color:{{muted}}"><span>Tĩnh</span><span>Rất nhẹ</span><span>Nhẹ</span><span>Vừa</span><span>Sống động</span></div>
+<p style="margin:0; font-size:14px; line-height:1.5; color:{{muted}}">{{levelDesc}}</p>
+<button role="switch" aria-checked="{{calm}}" onClick="{{toggleCalm}}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:0; border:0; background:none; color:{{ink}}; text-align:left">
+<span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:700">Giảm chuyển động khi làm việc</span><span style="font-size:13px; color:{{muted}}">Các trang làm việc tối đa mức Nhẹ</span></span>
+<span aria-hidden="true" style="flex:0 0 44px; width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{calmTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{calmKnob}}); transition:transform .2s"></span></span>
+</button>
+</section>
+
+<section aria-labelledby="nx-h-snd" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}; gap:8px">
+<h2 id="nx-h-snd" style="margin:0; font-size:18px; font-weight:800">Âm thanh nền</h2>
+<sc-for list="{{sounds}}" as="sd" hint-placeholder-count="4">
+<div style="display:flex; align-items:center; gap:12px">
+<button class="nx-p" onClick="{{sd.toggle}}" aria-pressed="{{sd.pressed}}" style="flex:0 0 132px; min-height:44px; padding:0 12px; display:flex; align-items:center; gap:8px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sd.icon}}"></path></svg>
+<span>{{sd.label}}</span>
+</button>
+<input id="{{sd.volId}}" type="range" min="0" max="100" step="5" value="{{sd.vol}}" onChange="{{sd.setVol}}" disabled="{{sd.off}}" aria-label="{{sd.volLabel}}" style="flex:1 1 auto; min-width:0; height:28px; margin:0; accent-color:#1f6f78; opacity:{{sd.volOp}}">
+</div>
+</sc-for>
+<p style="margin:0; font-size:12px; color:{{muted}}">Bản xem trước chưa phát âm thanh.</p>
+</section>
+
+<section aria-labelledby="nx-h-tm" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<h2 id="nx-h-tm" style="margin:0; font-size:18px; font-weight:800">Hẹn giờ nghỉ</h2>
+<sc-if value="{{timerIdle}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Chọn thời gian nghỉ" style="display:flex; flex-wrap:wrap; gap:8px">
+<sc-for list="{{timerOpts}}" as="to" hint-placeholder-count="3">
+<button onClick="{{to.start}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">{{to.label}}</button>
+</sc-for>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px">
+<label for="nx-tm-min" style="font-size:14px; font-weight:700">Tùy chỉnh</label>
+<input id="nx-tm-min" type="number" inputmode="numeric" min="1" max="180" step="1" value="{{customMin}}" onChange="{{setCustomMin}}" style="width:84px; min-height:44px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:15px; font-variant-numeric:tabular-nums">
+<span style="font-size:14px; color:{{muted}}">phút</span>
+<button onClick="{{startCustom}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Bắt đầu</button>
+</div>
+</sc-if>
+<sc-if value="{{timerRunning}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px">
+<span role="timer" aria-live="off" style="font-size:40px; font-weight:300; letter-spacing:-.03em; font-variant-numeric:tabular-nums">{{timerText}}</span>
+<button onClick="{{stopTimer}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Dừng</button>
+</div>
+</sc-if>
+<sc-if value="{{timerDone}}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin:0; font-size:15px; font-weight:600">Hết giờ nghỉ. Quay lại làm việc nhé.</p>
+<div style="display:flex; flex-wrap:wrap; gap:8px">
+<button onClick="{{goToday}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Về Hôm nay</button>
+<button onClick="{{resetTimer}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Nghỉ thêm</button>
+</div>
+</sc-if>
+</section>
+
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<section aria-label="Cài đặt" style="width:100%; max-width:940px; box-sizing:border-box; display:flex; flex-wrap:wrap; border-radius:24px; overflow:hidden; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" style="flex:1 1 200px; max-width:100%; box-sizing:border-box; display:flex; flex-direction:column; gap:4px; padding:16px 12px; border-right:1px solid {{cardLine}}; background:{{tabRail}}">
+<sc-for list="{{stabs}}" as="st" hint-placeholder-count="3">
+<button role="tab" id="{{st.tabId}}" class="{{st.cls}}" aria-selected="{{st.sel}}" aria-controls="nx-st-panel" onClick="{{st.pick}}" style="display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:0 12px; border:0; border-radius:12px; background:transparent; color:{{ink}}; text-align:left; font-size:14px; font-weight:600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{st.icon}}"></path></svg>
+<span>{{st.label}}</span>
+</button>
+</sc-for>
+</div>
+<div id="nx-st-panel" role="tabpanel" aria-labelledby="{{stActiveId}}" style="flex:999 1 440px; min-width:0; box-sizing:border-box; padding:20px 26px 22px">
+<h2 style="margin:0 0 4px; font-size:20px; font-weight:800">{{stTitle}}</h2>
+<p style="margin:0 0 14px; font-size:14px; color:{{muted}}">{{stDesc}}</p>
+<sc-if value="{{tabUi}}" hint-placeholder-val="{{ true }}">
+<div aria-hidden="true" style="position:relative; height:120px; margin-bottom:6px; border-radius:16px; overflow:hidden; background:{{previewBg}}">
+<div style="position:absolute; inset:0; filter:blur({{previewBlur}})">
+<span style="position:absolute; right:12%; top:20px; width:26px; height:26px; border-radius:50%; background:{{previewOrb}}"></span>
+<span style="position:absolute; left:14%; bottom:14px; width:16px; height:72px; background:{{previewCity}}"></span>
+<span style="position:absolute; left:20%; bottom:14px; width:26px; height:46px; background:{{previewCity}}"></span>
+<span style="position:absolute; left:31%; bottom:14px; width:14px; height:84px; background:{{previewCity}}"></span>
+<span style="position:absolute; left:38%; bottom:14px; width:30px; height:38px; background:{{previewCity}}"></span>
+<span style="position:absolute; left:52%; bottom:14px; width:18px; height:60px; background:{{previewCity}}"></span>
+<span style="position:absolute; left:0; right:0; bottom:0; height:14px; background:{{previewWater}}"></span>
+</div>
+<div style="position:absolute; inset:0; background:{{previewVeil}}"></div>
+<span style="position:absolute; left:12px; top:10px; padding:3px 10px; border-radius:10px; background:{{panelBg}}; font-size:12px; font-weight:700; color:{{ink}}">Xem trước</span>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0;">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-theme" style="font-size:14px; font-weight:700">Chủ đề</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Tự động: giao diện tối từ 18:00 đến 6:00.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><div role="group" aria-labelledby="nx-r-theme" style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px"><sc-for list="{{themeOpts}}" as="m" hint-placeholder-count="3"><button class="nx-p" onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">{{m.label}}</button></sc-for></div></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-veil" style="font-size:14px; font-weight:700">Độ đục lớp phủ</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Lớp màu phủ lên nền giúp chữ dễ đọc hơn.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><input id="nx-veil" type="range" min="0" max="70" step="5" value="{{veilPct}}" onChange="{{setVeil}}" aria-labelledby="nx-r-veil" style="flex:1 1 auto; min-width:120px; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer"><span style="flex:0 0 74px; text-align:right; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums">{{veilPct}}%</span></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-blur" style="font-size:14px; font-weight:700">Độ nhòe nền</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Làm mờ cảnh nền để nội dung nổi bật.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><input id="nx-blur" type="range" min="0" max="12" step="1" value="{{blurVal}}" onChange="{{setBlur}}" aria-labelledby="nx-r-blur" style="flex:1 1 auto; min-width:120px; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer"><span style="flex:0 0 74px; text-align:right; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums">{{blurVal}} px</span></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-lv" style="font-size:14px; font-weight:700">Chuyển động nền</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">{{levelDesc}}</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><input id="nx-st-lv" type="range" min="0" max="4" step="1" value="{{level}}" onChange="{{setLevel}}" aria-labelledby="nx-r-lv" aria-valuetext="{{levelLabel}}" style="flex:1 1 auto; min-width:120px; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer"><span style="flex:0 0 74px; text-align:right; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums">{{levelLabel}}</span></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-calm" style="font-size:14px; font-weight:700">Giảm chuyển động khi làm việc</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Các trang làm việc tối đa mức Nhẹ. Relax luôn dùng đúng mức đã chọn.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><button role="switch" aria-checked="{{calm}}" aria-labelledby="nx-r-calm" onClick="{{toggleCalm}}" style="width:52px; height:44px; padding:0; border:0; background:none; display:grid; place-items:center"><span aria-hidden="true" style="width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{calmTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{calmKnob}}); transition:transform .2s"></span></span></button></div>
+</div>
+</sc-if>
+<sc-if value="{{tabRemind}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0;">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-at" style="font-size:14px; font-weight:700">Giờ nhắc mặc định</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Giờ nhắc cho việc chưa đặt giờ cụ thể.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><select id="nx-rm-at" aria-labelledby="nx-r-at" value="{{remindAt}}" onChange="{{setRemindAt}}" style="min-height:44px; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<option value="06:30">06:30</option>
+<option value="07:00">07:00</option>
+<option value="08:00">08:00</option>
+<option value="09:00">09:00</option>
+</select></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-bf" style="font-size:14px; font-weight:700">Nhắc trước</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Báo trước khi đến giờ của một việc.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><div role="group" aria-labelledby="nx-r-bf" style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px"><sc-for list="{{beforeOpts}}" as="m" hint-placeholder-count="3"><button class="nx-p" onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">{{m.label}}</button></sc-for></div></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-chime" style="font-size:14px; font-weight:700">Âm báo</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Phát tiếng chuông khi đến giờ nhắc.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><button role="switch" aria-checked="{{chime}}" aria-labelledby="nx-r-chime" onClick="{{toggleChime}}" style="width:52px; height:44px; padding:0; border:0; background:none; display:grid; place-items:center"><span aria-hidden="true" style="width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{chimeTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{chimeKnob}}); transition:transform .2s"></span></span></button></div>
+</div>
+</sc-if>
+<sc-if value="{{tabAccount}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; align-items:center; gap:14px; padding:6px 0 16px">
+<span aria-hidden="true" style="width:52px; height:52px; border-radius:26px; display:grid; place-items:center; background:#1f6f78; color:#fff; font-size:20px; font-weight:800">L</span>
+<span style="display:flex; flex-direction:column"><span style="font-size:16px; font-weight:700">Luke</span><span style="font-size:13px; color:{{muted}}">Đăng nhập bằng Google</span></span>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-exp" style="font-size:14px; font-weight:700">Xuất dữ liệu</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Tải toàn bộ việc, ghi chú và thói quen dưới dạng file JSON.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><button onClick="{{exportData}}" aria-describedby="nx-r-exp" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Xuất JSON</button></div>
+</div><div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:14px 0; border-top:1px solid {{cardLine}};">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-clr" style="font-size:14px; font-weight:700">Xóa dữ liệu mẫu</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Xóa các việc mẫu để bắt đầu với danh sách của bạn.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><button onClick="{{clearSample}}" aria-describedby="nx-r-clr" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Xóa dữ liệu mẫu</button></div>
+</div><div style="margin-top:18px; padding:14px 16px; border-radius:16px; border:1px solid {{dangerLine}}">
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px; padding:0;">
+<div style="flex:1 1 200px; min-width:0"><div id="nx-r-out" style="font-size:14px; font-weight:700">Đăng xuất</div><div style="margin-top:2px; font-size:13px; line-height:1.45; color:{{muted}}">Thoát tài khoản trên thiết bị này.</div></div>
+<div style="flex:0 1 300px; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px"><button onClick="{{signOut}}" aria-describedby="nx-r-out" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{dangerLine}}; background:{{cardBg}}; color:{{danger}}; font-size:14px; font-weight:600">Đăng xuất</button></div>
+</div>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+</main>
+</div>
+<sc-if value="{{scenic}}" hint-placeholder-val="{{ false }}">
+<div onMouseEnter="{{showEdge}}" aria-hidden="true" style="position:absolute; left:0; top:0; bottom:0; width:18px; z-index:2"></div>
+<div onMouseEnter="{{showBottom}}" aria-hidden="true" style="position:absolute; left:0; right:0; bottom:0; height:28px; z-index:2"></div>
+<sc-if value="{{bottomOn}}" hint-placeholder-val="{{ false }}">
+<div onMouseLeave="{{hideBottom}}" style="position:absolute; left:50%; bottom:20px; transform:translateX(-50%); width:min(460px, calc(100% - 40px)); box-sizing:border-box; z-index:4; display:flex; flex-direction:column; gap:8px; padding:14px 18px; border-radius:20px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<label for="nx-rx-lv2" style="font-size:14px; font-weight:700">Mức chuyển động: {{levelLabel}}</label>
+<input id="nx-rx-lv2" type="range" min="0" max="4" step="1" value="{{level}}" onChange="{{setLevel}}" aria-valuetext="{{levelLabel}}" style="width:100%; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer">
+</div>
+</sc-if>
+<button onClick="{{exitScenic}}" style="position:absolute; right:20px; bottom:20px; z-index:3; min-height:44px; padding:0 16px; display:flex; align-items:center; gap:8px; border-radius:22px; border:1px solid {{panelLine}}; background:{{panelBg}}; backdrop-filter:blur(16px); color:{{ink}}; font-size:13px; font-weight:600; opacity:.75">Hiện giao diện</button>
+<sc-if value="{{hintOn}}" hint-placeholder-val="{{ false }}">
+<p role="status" style="position:absolute; left:50%; top:24px; transform:translateX(-50%); z-index:3; margin:0; padding:10px 18px; border-radius:18px; background:{{panelBg}}; backdrop-filter:blur(16px); font-size:14px; color:{{ink}}; text-align:center">Rê chuột sang mép trái, nhấn Esc hoặc chạm màn hình để hiện lại</p>
+</sc-if>
+</sc-if>
+<sc-if value="{{noticeOn}}" hint-placeholder-val="{{ false }}">
+<p role="status" style="position:absolute; left:50%; bottom:24px; transform:translateX(-50%); z-index:30; max-width:calc(100% - 40px); box-sizing:border-box; margin:0; padding:12px 20px; border-radius:18px; background:{{menuBg}}; border:1px solid {{cardLine}}; box-shadow:0 10px 30px rgba(0,0,0,.18); font-size:14px; color:{{ink}}">{{notice}}</p>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"veil":{"editor":"range","default":0.1,"min":0,"max":0.7,"step":0.05,"section":"Nền"},"blur":{"editor":"range","default":0,"min":0,"max":12,"step":1,"unit":"px","section":"Nền"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {
+themeMode: 'light', level: 4, calm: true, veil: null, blur: null, active: 'plan', n: 0,
+remindAt: '07:00', remindBefore: 15, chime: true, menu: false, notice: '', timerEnd: 0, timerDone: false,
+logo: 'cityN', customMin: '20', settingsTab: 'ui',
+sounds: { rain: [false, 60], river: [false, 50], street: [false, 40], lofi: [false, 50] },
+scenic: false, edge: false, bottom: false, hint: false, collapsed: false,
+tasks: [
+{ id: 'a', g: 'over', when: '22/11 · 18:00', title: 'Viết wireframe 5 màn hình', tag: 'Thiết kế', done: false, star: false },
+{ id: 'b', g: 'over', when: '23/11 · 20:00', title: 'Tạo repo Nexus trên GitHub', tag: 'Dự án', done: false, star: false },
+{ id: 'c', g: 'today', when: '07:30', title: 'Tập Push day: ngực, vai, tay sau', tag: 'Gym', done: false, star: false },
+{ id: 'd', g: 'today', when: '09:00', title: 'Dựng appshell Nexus bằng Next.js', tag: 'Dự án', done: false, star: true },
+{ id: 'e', g: 'today', when: '14:00', title: 'IELTS Listening: 30 phút', tag: 'Tiếng Anh', done: true, star: false },
+{ id: 'f', g: 'today', when: '21:00', title: 'Ghi lại thói quen trong ngày', tag: 'Thói quen', done: false, star: false },
+{ id: 'g', g: 'soon', when: '25/11 · 10:00', title: 'Deploy bản xem trước lên Vercel', tag: 'Dự án', done: false, star: true },
+{ id: 'h', g: 'soon', when: '27/11 · 19:30', title: 'Ôn roadmap React: hooks nâng cao', tag: 'Học tập', done: false, star: false }
+]
+};
+}
+componentDidMount() {
+this.lastMin = -1;
+this.tick = setInterval(() => {
+  const st = this.state;
+  if (st.timerEnd && Date.now() >= st.timerEnd) { this.setState({ timerEnd: 0, timerDone: true }); return; }
+  const m = new Date().getMinutes();
+  if (st.timerEnd || (st.active === 'relax' && m !== this.lastMin)) { this.lastMin = m; this.forceUpdate(); }
+}, 1000);
+}
+componentWillUnmount() { clearInterval(this.tick); clearTimeout(this.hintTimer); clearTimeout(this.noticeTimer); }
+renderVals() {
+const s = this.state;
+const now = new Date();
+const hr = now.getHours();
+const night = s.themeMode === 'dark' || (s.themeMode === 'auto' && (hr >= 18 || hr < 6));
+const TAG = {
+'Thiết kế': ['#f6dbe9', '#8a2f5c'], 'Dự án': ['#d6ece9', '#1f5f68'], 'Gym': ['#f6e3c6', '#8a4b12'],
+'Tiếng Anh': ['#e4e0f6', '#4b3f8f'], 'Thói quen': ['#dcefd9', '#2f6b3a'], 'Học tập': ['#dde5f7', '#3c4f86']
+};
+const NAV = [
+{ id: 'today', label: 'Hôm nay', icon: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z' },
+{ id: 'plan', label: 'Kế hoạch', icon: 'M8 3v3M16 3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM9 14l2 2 4-4' },
+{ id: 'note', label: 'Ghi chú', icon: 'M6 3h9l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 13h8M8 17h5' },
+{ id: 'habit', label: 'Thói quen', icon: 'M12 3c1 3 4 4.5 4 8.5a4 4 0 11-8 0c0-1.7.7-2.8 1.5-3.8.3 1.2 1 1.8 1.7 2C11.2 8 11 5.5 12 3z' },
+{ id: 'learn', label: 'Học tập', icon: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13' },
+{ id: 'gym', label: 'Gym', icon: 'M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12' },
+{ id: 'relax', label: 'Relax', icon: 'M12 21v-5M12 3l5 7h-3l4 6H6l4-6H7l5-7z' },
+{ id: 'archive', label: 'Lưu trữ', icon: 'M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4', mt: '16px' },
+{ id: 'settings', label: 'Cài đặt', icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' }
+];
+const act = NAV.filter((n) => n.id === s.active)[0];
+const isPlan = s.active === 'plan' || s.active === 'today';
+const isRelax = s.active === 'relax';
+const scenicOn = isRelax && s.scenic;
+const collapsed = s.collapsed && !scenicOn;
+const enter = () => {
+  this.setState({ scenic: true, edge: false, bottom: false, hint: true });
+  clearTimeout(this.hintTimer);
+  this.hintTimer = setTimeout(() => this.setState({ hint: false }), 3000);
+};
+const exit = () => this.setState({ scenic: false, edge: false, bottom: false, hint: false });
+const isSettings = s.active === 'settings';
+const level = isRelax || !s.calm ? s.level : Math.min(s.level, 2);
+const LV = ['Tĩnh', 'Rất nhẹ', 'Nhẹ', 'Vừa', 'Sống động'];
+const LVD = ['Cảnh đứng yên hoàn toàn.', 'Mây trôi, sao lấp lánh khi trời tối.', 'Thêm mặt sông gợn sóng và du thuyền bập bềnh.', 'Thêm ghe chèo qua sông.', 'Thêm xe máy và bảng LED chạy chữ khi trời tối.'];
+const MOT = [['still', 'Tĩnh'], ['soft', 'Nhẹ'], ['live', 'Sống động']];
+const soft = night ? '#a9b8b3' : '#56655f';
+const set = (id, patch) => this.setState({ tasks: this.state.tasks.map((t) => (t.id === id ? Object.assign({}, t, patch) : t)) });
+const groups = [
+{ k: 'over', t: 'Quá hạn', dot: '#c24d44' },
+{ k: 'today', t: 'Hôm nay', dot: '#2f6f9c' },
+{ k: 'soon', t: 'Sắp tới', dot: '#3f8a6a' }
+];
+const rows = [];
+groups.forEach((g) => {
+const items = s.tasks.filter((t) => t.g === g.k);
+rows.push({ isHead: true, isTask: false, id: 'h-' + g.k, title: g.t, count: String(items.length), dot: g.dot });
+items.forEach((t) => {
+rows.push({
+isHead: false, isTask: true, id: t.id, title: t.title, sub: t.when,
+deco: t.done ? 'line-through' : 'none', op: t.done ? '0.6' : '1',
+ring: t.done ? '#1f6f78' : soft, fillBg: t.done ? '#1f6f78' : 'transparent', checkOp: t.done ? '1' : '0',
+checkLabel: (t.done ? 'Bỏ hoàn thành: ' : 'Hoàn thành: ') + t.title, pressed: t.done ? 'true' : 'false',
+starFill: t.star ? '#e0a02f' : 'none', starStroke: t.star ? '#a9700a' : soft,
+starLabel: (t.star ? 'Bỏ đánh dấu quan trọng: ' : 'Đánh dấu quan trọng: ') + t.title, starPressed: t.star ? 'true' : 'false',
+toggle: () => set(t.id, { done: !t.done }),
+toggleStar: () => set(t.id, { star: !t.star })
+});
+});
+});
+const today = s.tasks.filter((t) => t.g === 'today').sort((a, b) => (a.when < b.when ? -1 : 1));
+const timeline = today.map((t) => ({
+time: t.when, title: t.title, tag: t.tag, tagBg: TAG[t.tag][0], tagFg: TAG[t.tag][1],
+sub: t.done ? 'Đã xong' : 'Chưa làm', deco: t.done ? 'line-through' : 'none', op: t.done ? '0.65' : '1'
+}));
+const left = today.filter((t) => !t.done).length;
+const hb = [
+{ name: 'Tiếng Anh 30 phút', now: 5, max: 7 },
+{ name: 'Tập gym', now: 3, max: 4 },
+{ name: 'Ngủ trước 23:30', now: 4, max: 7 }
+];
+const baseVeil = s.veil != null ? s.veil : (this.props.veil == null ? 0.1 : this.props.veil);
+const veil = isRelax ? 0 : baseVeil;
+const blur = s.blur != null ? s.blur : (this.props.blur == null ? 0 : this.props.blur);
+const notify = (msg) => { this.setState({ notice: msg }); clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => this.setState({ notice: '' }), 3200); };
+const pad = (x) => (x < 10 ? '0' : '') + x;
+const DAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const remain = s.timerEnd ? Math.max(0, Math.ceil((s.timerEnd - now.getTime()) / 1000)) : 0;
+const SOUNDS = [
+['rain', 'Mưa', 'M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M8 19v2M8 13v2M16 19v2M16 13v2M12 21v2M12 15v2'],
+['river', 'Sóng sông', 'M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0'],
+['street', 'Phố đêm', 'M3 21h18M5 21V8l5-3v16M14 21V10h5v11'],
+['lofi', 'Lo-fi', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H3zM18 14h3v6h-3z']
+];
+const setSound = (id, patch) => { const cur = this.state.sounds[id]; const nx = Object.assign({}, this.state.sounds); nx[id] = [patch.on == null ? cur[0] : patch.on, patch.vol == null ? cur[1] : patch.vol]; this.setState({ sounds: nx }); };
+const SQ = 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z';
+const NN = 'M8 17V7l8 10V7';
+const LOGOS = [
+['l81', 'Landmark', '', 'M9.5 21V9h1.5V5.5h2V9h1.5v12M7 21v-8h2.5M14.5 13H17v8M12 5.5V2M4 21h16', false],
+['bitexco', 'Búp sen', '', 'M10.2 21c-1-4.2-1-9.4.8-14.2L12.5 3l1.6 4.1c1.6 4.4 1.6 9.6.6 13.9M6.5 12.5H11M8.5 12.5l2.4 1.6M6 21h12', false],
+['skyline', 'Ba tòa', '', 'M3 21h18M5 21v-8h3v8M10.5 21c-.6-3.6-.6-8 .9-12.2L12.5 6l1.1 2.8c1.5 4.2 1.5 8.6.9 12.2M16.5 21V7h1.5V4.5M16.5 7H19v14', false],
+['benthanh', 'Bến Thành', '', 'M4 21v-7h16v7M9.5 14V7.5h5V14M9.5 7.5L12 4l2.5 3.5M12 4V2.5M13 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM2 21h20M7.5 17.5v3.5M16.5 17.5v3.5', false],
+['church', 'Nhà thờ', '', 'M5.5 21V10.5l2-6.5 2 6.5V21M14.5 21V10.5l2-6.5 2 6.5V21M9.5 13h5M10.5 21v-3a1.5 1.5 0 0 1 3 0v3M3 21h18', false],
+['cityN', 'Phố chữ N', '', 'M6 21V8.5l2.5-2V21M15.5 21V8c0-1.6.7-3 1.5-4.5.8 1.5 1.5 2.9 1.5 4.5v13M8.5 8.5l7 10M3 21h18', false],
+['led', 'Tháp LED', '', 'M8 21V3.5h8V21M12 6.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 8.3l2-.3zM8 14.5h8M8 17.5h8', false]
+];
+const curLogo = LOGOS.filter((l) => l[0] === s.logo)[0] || LOGOS[0];
+const startBreak = (m) => this.setState({ timerEnd: Date.now() + m * 60000, timerDone: false });
+const STABS = [
+['ui', 'Giao diện', 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-7.8-9-7.8zM7.5 11.5h.01M10.5 7.5h.01M15.5 8.5h.01', 'Chủ đề, cảnh nền và chuyển động. Áp dụng cho mọi trang.'],
+['remind', 'Nhắc việc', 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', 'Giờ nhắc mặc định và cách Nexus báo cho bạn.'],
+['account', 'Tài khoản', 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'Thông tin đăng nhập và dữ liệu của bạn.']
+];
+const curTab = STABS.filter((x) => x[0] === s.settingsTab)[0] || STABS[0];
+const sw = (on) => (on ? '#1f6f78' : (night ? 'rgba(255,255,255,.25)' : 'rgba(20,32,31,.25)'));
+return {
+title: act.label,
+leftText: left + ' việc hôm nay còn lại',
+isPlan: isPlan, isRelax: isRelax, isSettings: isSettings, isSoon: !isPlan && !isRelax && !isSettings, showAdd: !isRelax && !isSettings,
+level: s.level, levelLabel: LV[s.level], levelDesc: LVD[s.level],
+setLevel: (e) => this.setState({ level: Number(e.target.value) }),
+calm: s.calm ? 'true' : 'false', calmTrack: sw(s.calm), calmKnob: s.calm ? '18px' : '0px', toggleCalm: () => this.setState({ calm: !this.state.calm }),
+levelLabelAll: LV[s.level], calmNote: s.calm && s.level > 2 ? ' (trang làm việc: Nhẹ)' : '',
+goRelax: () => this.setState({ active: 'relax' }), goToday: () => this.setState({ active: 'today', timerDone: false }),
+clock: pad(hr) + ':' + pad(now.getMinutes()), dateText: DAYS[now.getDay()] + ', ' + now.getDate() + ' tháng ' + (now.getMonth() + 1) + ', ' + now.getFullYear(),
+sounds: SOUNDS.map((x) => ({ id: x[0], label: x[1], icon: x[2], pressed: s.sounds[x[0]][0] ? 'true' : 'false', off: !s.sounds[x[0]][0],
+  vol: s.sounds[x[0]][1], volId: 'nx-vol-' + x[0], volLabel: 'Âm lượng ' + x[1], volOp: s.sounds[x[0]][0] ? '1' : '0.4',
+  toggle: () => setSound(x[0], { on: !this.state.sounds[x[0]][0] }), setVol: (e) => setSound(x[0], { vol: Number(e.target.value) }) })),
+timerIdle: !s.timerEnd && !s.timerDone, timerRunning: !!s.timerEnd, timerDone: !!s.timerDone,
+timerText: pad(Math.floor(remain / 60)) + ':' + pad(remain % 60),
+timerOpts: [5, 10, 15].map((m) => ({ label: m + ' phút', start: () => startBreak(m) })),
+customMin: s.customMin, setCustomMin: (e) => this.setState({ customMin: e.target.value }),
+startCustom: () => { const m = Math.round(Number(this.state.customMin)); if (!(m >= 1 && m <= 180)) { notify('Nhập thời gian nghỉ từ 1 đến 180 phút.'); return; } startBreak(m); },
+logoFrame: curLogo[2], logoMark: curLogo[3], logoFill: curLogo[4] ? 'currentColor' : 'none', logoMarkStroke: curLogo[4] ? (night ? '#0f1a1c' : '#ffffff') : 'currentColor', logoName: curLogo[1],
+logos: LOGOS.map((l) => ({ id: l[0], name: l[1], frame: l[2], mark: l[3], fill: l[4] ? 'currentColor' : 'none', markStroke: l[4] ? (night ? '#0f1a1c' : '#ffffff') : 'currentColor', pressed: s.logo === l[0] ? 'true' : 'false', pick: () => this.setState({ logo: l[0] }) })),
+stopTimer: () => this.setState({ timerEnd: 0 }), resetTimer: () => this.setState({ timerDone: false }),
+veilPct: Math.round(baseVeil * 100), setVeil: (e) => this.setState({ veil: Number(e.target.value) / 100 }),
+blurVal: blur, setBlur: (e) => this.setState({ blur: Number(e.target.value) }),
+remindAt: s.remindAt, setRemindAt: (e) => this.setState({ remindAt: e.target.value }),
+beforeOpts: [5, 15, 30].map((m) => ({ label: m + ' phút', pressed: s.remindBefore === m ? 'true' : 'false', pick: () => this.setState({ remindBefore: m }) })),
+chime: s.chime ? 'true' : 'false', chimeTrack: sw(s.chime), chimeKnob: s.chime ? '18px' : '0px', toggleChime: () => this.setState({ chime: !this.state.chime }),
+stabs: STABS.map((x) => ({ label: x[1], icon: x[2], tabId: 'nx-tab-' + x[0], sel: s.settingsTab === x[0] ? 'true' : 'false', cls: 'nx-nav' + (s.settingsTab === x[0] ? ' nx-on' : ''), pick: () => this.setState({ settingsTab: x[0] }) })),
+stActiveId: 'nx-tab-' + s.settingsTab, stTitle: curTab[1], stDesc: curTab[3],
+tabUi: s.settingsTab === 'ui', tabRemind: s.settingsTab === 'remind', tabAccount: s.settingsTab === 'account',
+tabRail: night ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.4)', dangerLine: night ? 'rgba(255,138,128,.35)' : 'rgba(179,38,30,.25)',
+previewVeil: night ? 'rgba(8,18,36,' + (baseVeil * 0.8).toFixed(2) + ')' : 'rgba(255,255,255,' + baseVeil + ')', previewBlur: (blur / 3).toFixed(1) + 'px',
+menuOn: s.menu, menuExpanded: s.menu ? 'true' : 'false', toggleMenu: () => this.setState({ menu: !this.state.menu }),
+goSettings: () => this.setState({ active: 'settings', menu: false, scenic: false, settingsTab: 'ui' }),
+goAccount: () => this.setState({ active: 'settings', menu: false, scenic: false, settingsTab: 'account' }),
+signOut: () => { this.setState({ menu: false }); notify('Bản xem trước chưa có đăng nhập thật.'); },
+exportData: () => notify('Khi code thật, nút này sẽ tải về file nexus-data.json.'),
+clearSample: () => { this.setState({ tasks: [] }); notify('Đã xóa dữ liệu mẫu.'); },
+noticeOn: !!s.notice, notice: s.notice,
+menuBg: night ? '#16212f' : '#ffffff', danger: night ? '#ff8a80' : '#b3261e',
+previewBg: night ? 'linear-gradient(#0e1a30, #3a3f5c)' : 'linear-gradient(#b3d4d6, #f6e4c0)', previewOrb: night ? '#f3f0dc' : '#fff0c6',
+previewCity: night ? '#3c4b63' : '#86a3a1', previewWater: night ? '#2a4a5a' : '#7fb0ad',
+themeOpts: [['light', 'Sáng'], ['dark', 'Tối'], ['auto', 'Tự động']].map((m) => ({ label: m[1], pressed: s.themeMode === m[0] ? 'true' : 'false', pick: () => this.setState({ themeMode: m[0] }) })),
+rootCls: night ? 'nx-dark' : '',
+ink: night ? '#eef3f1' : '#14201f', inkInv: night ? '#0f1a1c' : '#ffffff', muted: night ? '#b6c4c0' : '#3b4947',
+panelBg: night ? 'rgba(14,24,38,.8)' : 'rgba(255,255,255,.82)', panelLine: night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.85)',
+cardBg: night ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.9)', cardLine: night ? 'rgba(255,255,255,.14)' : 'rgba(20,32,31,.14)',
+track: night ? 'rgba(255,255,255,.16)' : 'rgba(20,32,31,.12)',
+themeLabel: night ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối',
+themeIcon: night ? 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41' : 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z', soonTitle: act.label, soonIcon: act.icon,
+backToPlan: () => this.setState({ active: 'plan' }),
+scenic: scenicOn, bottomOn: scenicOn && s.bottom, hintOn: scenicOn && s.hint,
+enterScenic: enter, exitScenic: exit,
+onBgClick: (e) => { const el = e.target; if (!el || !el.getAttribute || el.getAttribute('data-bg') !== '1') return; if (scenicOn) exit(); else if (isRelax) enter(); },
+onKey: (e) => { if (e.key !== 'Escape') return; if (this.state.menu) this.setState({ menu: false }); else if (scenicOn) exit(); },
+showEdge: () => this.setState({ edge: true }), hideEdge: () => { if (this.state.edge) this.setState({ edge: false }); },
+showBottom: () => this.setState({ bottom: true }), hideBottom: () => this.setState({ bottom: false }),
+bgCursor: isRelax && !scenicOn ? 'zoom-in' : 'auto',
+asideOp: scenicOn && !s.edge ? '0' : '1', asideX: scenicOn && !s.edge ? '-24px' : '0px', asidePe: scenicOn && !s.edge ? 'none' : 'auto',
+mainOp: scenicOn ? '0' : '1', mainY: scenicOn ? '12px' : '0px', mainPe: scenicOn ? 'none' : 'auto',
+asideCls: collapsed ? 'nx-col' : '', asideFlex: collapsed ? '0 0 76px' : '1 1 232px',
+toggleSide: () => this.setState({ collapsed: !this.state.collapsed }),
+sideLabel: collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên', sideExpanded: collapsed ? 'false' : 'true',
+sideIcon: collapsed ? 'M4 4h16v16H4zM9 4v16M13 10l2 2-2 2' : 'M4 4h16v16H4zM9 4v16M16 10l-2 2 2 2',
+nav: NAV.map((n) => ({
+label: n.label, icon: n.icon, mt: n.mt || '0px',
+cls: 'nx-nav' + (s.active === n.id ? ' nx-on' : ''),
+current: s.active === n.id ? 'page' : 'false',
+select: () => this.setState({ active: n.id, scenic: false, edge: false, menu: false })
+})),
+rows: rows, timeline: timeline,
+habits: hb.map((h) => ({ name: h.name, now: h.now, max: h.max, count: h.now + '/' + h.max + ' ngày', w: Math.round((h.now / h.max) * 100) + '%' })),
+toggleNight: () => this.setState({ themeMode: night ? 'light' : 'dark' }),
+addTask: () => this.setState({ n: this.state.n + 1, tasks: this.state.tasks.concat([{ id: 'n' + (this.state.n + 1), g: 'today', when: '20:30', title: 'Việc mới số ' + (this.state.n + 1), tag: 'Dự án', done: false, star: false }]) }),
+
+nightOp: night ? '1' : '0', dayOp: night ? '0' : '1', ovOp: night ? '0.5' : '0',
+motionCls: 'nx-lv' + level,
+blurPx: blur + 'px',
+veilBg: night ? 'rgba(8,18,36,' + (veil * 0.8).toFixed(2) + ')' : 'rgba(255,255,255,' + veil + ')'
+};
+}
+}
+</script>
+</body>
+</html>
