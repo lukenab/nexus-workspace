@@ -16,7 +16,7 @@ import { useUi } from "@/stores/ui-store";
 
 /**
  * Runs the Pomodoro app-wide (mounted once in AppShell): on the shared 1 s ticker it
- * advances finished phases, then reacts to phase changes (toast, chime, music) and
+ * advances finished phases (focus ↔ nghỉ, always running on), then reacts to phase changes (toast, chime, music) and
  * keeps the browser tab title as "mm:ss · Tập trung · Nexus" while running.
  */
 export function PomodoroDriver() {
@@ -32,16 +32,14 @@ export function PomodoroDriver() {
     if (hydrated && running) usePomodoro.getState().tick();
   }, [hydrated, running, second]);
 
-  // Side effects of every phase change (completed or skipped).
+  // Side effects of every phase change.
   useEffect(
     () =>
       usePomodoro.subscribe((s, prev) => {
         const ev = s.lastEvent;
         if (!ev || ev === prev.lastEvent) return;
-        if (ev.completed) {
-          useUi.getState().notify(ev.message, POMODORO_TOAST_MS);
-          if (useSettings.getState().chime) playChime();
-        }
+        useUi.getState().notify(ev.message, POMODORO_TOAST_MS);
+        if (useSettings.getState().chime) playChime();
         useMusic.getState().onPomodoroPhase(s.phase === "focus", s.running);
       }),
     [],

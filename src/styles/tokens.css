@@ -64,10 +64,8 @@
   /* Pomodoro phases: ring/dots color + text color (4.5:1 on panels) */
   --phase-focus: #1f6f78;
   --phase-short: #3f8a6a;
-  --phase-long: #2f6f9c;
   --phase-focus-ink: #1f6f78;
   --phase-short-ink: #2b6e51;
-  --phase-long-ink: #2a6590;
   /* Spotify */
   --spotify: #1ed760;
   --spotify-ink: #08130b;
@@ -113,7 +111,6 @@
 
   --phase-focus-ink: #8fd6de;
   --phase-short-ink: #8fd9b4;
-  --phase-long-ink: #9cc4ee;
   --live: #5fd38d;
 
   --preview-sky: linear-gradient(#0e1a30, #3a3f5c);

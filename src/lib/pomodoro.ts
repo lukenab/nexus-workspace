@@ -8,8 +8,6 @@ export type PomodoroTimer = {
   preset: PomodoroPreset;
   custom: PomodoroCustom;
   phase: PomodoroPhase;
-  /** 1-based focus session within the current cycle. */
-  session: number;
   running: boolean;
   /** Epoch ms when the phase ends (while running). */
   endAt: number;
@@ -17,8 +15,6 @@ export type PomodoroTimer = {
   remain: number | null;
   /** Shows the top-bar chip once the timer has been used. */
   started: boolean;
-  /** Auto-start the next phase. */
-  auto: boolean;
 };
 
 const clamp = (v: string, fallback: number, max: number) => {
@@ -32,8 +28,6 @@ export function pomodoroConfig(p: Pick<PomodoroTimer, "preset" | "custom">): Pom
   return {
     focus: clamp(p.custom.focus, d.focus, POMODORO_LIMITS.focus),
     short: clamp(p.custom.short, d.short, POMODORO_LIMITS.short),
-    long: clamp(p.custom.long, d.long, POMODORO_LIMITS.long),
-    every: clamp(p.custom.every, d.every, POMODORO_LIMITS.every),
   };
 }
 
@@ -45,38 +39,18 @@ export function pomodoroRemaining(p: PomodoroTimer, now: number): number {
   return p.remain ?? phaseMs(p);
 }
 
-/**
- * Next phase. `completed` = the phase ran out (vs "Bỏ qua").
- * Returns the new timer and the toast message for a completed phase.
- */
-export function advancePomodoro(p: PomodoroTimer, completed: boolean, now: number) {
+/** The phase ran out: switch focus ↔ short and keep running. Returns the new timer and the toast text. */
+export function advancePomodoro(p: PomodoroTimer, now: number) {
   const cfg = pomodoroConfig(p);
-  let phase: PomodoroPhase;
-  let session = p.session;
-  if (p.phase === "focus") {
-    phase = p.session % cfg.every === 0 ? "long" : "short";
-  } else {
-    phase = "focus";
-    session = p.phase === "long" ? 1 : p.session + 1;
-  }
-  const running = completed ? p.auto : p.running;
+  const phase: PomodoroPhase = p.phase === "focus" ? "short" : "focus";
   const next: PomodoroTimer = {
     ...p,
     phase,
-    session,
     remain: null,
-    running,
-    endAt: running ? now + cfg[phase] * 60_000 : 0,
+    running: true,
+    endAt: now + cfg[phase] * 60_000,
     started: true,
   };
-  const message =
-    phase === "focus"
-      ? POMODORO_MESSAGES.toFocus(session)
-      : phase === "long"
-        ? POMODORO_MESSAGES.toLong(cfg.every, cfg.long)
-        : POMODORO_MESSAGES.toShort(cfg.short);
-  return { next, message, focusCompleted: completed && p.phase === "focus" };
+  const message = phase === "short" ? POMODORO_MESSAGES.toShort(cfg.short) : POMODORO_MESSAGES.toFocus;
+  return { next, message };
 }
-
-/** Focus sessions finished in the current cycle (for the dots). */
-export const sessionsDone = (p: PomodoroTimer) => p.session - (p.phase === "focus" ? 1 : 0);

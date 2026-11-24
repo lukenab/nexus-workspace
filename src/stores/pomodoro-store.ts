@@ -1,18 +1,20 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { POMODORO_PRESETS } from "@/config/pomodoro";
-import { advancePomodoro, pomodoroRemaining, type PomodoroCustom, type PomodoroTimer } from "@/lib/pomodoro";
+import {
+  advancePomodoro,
+  pomodoroConfig,
+  pomodoroRemaining,
+  type PomodoroCustom,
+  type PomodoroTimer,
+} from "@/lib/pomodoro";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { PomodoroConfig, PomodoroPreset } from "@/types/nexus";
+import type { PomodoroConfig, PomodoroPhase, PomodoroPreset } from "@/types/nexus";
 
 /** Last phase change, consumed by PomodoroDriver for toast / chime / music. */
-export type PomodoroEvent = { id: number; completed: boolean; message: string };
+export type PomodoroEvent = { id: number; message: string };
 
 type PomodoroState = PomodoroTimer & {
-  /** Plan task the sessions count towards ('' = none). */
-  taskId: string;
-  /** Completed focus sessions per plan task. */
-  counts: Record<string, number>;
   lastEvent: PomodoroEvent | null;
 };
 
@@ -20,39 +22,64 @@ type PomodoroActions = {
   setPreset: (preset: PomodoroPreset) => void;
   setCustom: (key: keyof PomodoroConfig, value: string) => void;
   toggle: () => void;
-  skip: () => void;
   reset: () => void;
-  /** Called by the shared ticker; advances when the phase has run out. */
+  /** Called by the shared ticker; advances (and keeps running) when the phase has run out. */
   tick: () => void;
-  setAuto: (auto: boolean) => void;
-  setTaskId: (taskId: string) => void;
 };
 
-const fresh = { phase: "focus" as const, session: 1, running: false, endAt: 0, remain: null, started: false };
+const fresh = { phase: "focus" as const, running: false, endAt: 0, remain: null, started: false };
 const d = POMODORO_PRESETS["50"];
-const DEFAULT_CUSTOM: PomodoroCustom = { focus: String(d.focus), short: String(d.short), long: String(d.long), every: String(d.every) };
+const DEFAULT_CUSTOM: PomodoroCustom = { focus: String(d.focus), short: String(d.short) };
+
+/** Persisted shape (v2). v1 also had long/every/session/auto/taskId/counts. */
+type Persisted = Pick<PomodoroTimer, "preset" | "custom" | "phase" | "running" | "endAt" | "remain" | "started">;
+
+/** v1 → v2: drop the long-break/session/task fields; a saved "long" phase goes back to focus. */
+function migrate(persisted: unknown, version: number): Persisted {
+  const old = (persisted ?? {}) as Partial<Record<string, unknown>>;
+  if (version >= 2) return old as unknown as Persisted;
+  const custom = (old.custom ?? {}) as Partial<Record<string, string>>;
+  const preset = old.preset === "25" || old.preset === "custom" ? old.preset : "50";
+  const phase = old.phase === "short" ? "short" : "focus";
+  const lost = old.phase === "long";
+  return {
+    preset,
+    custom: { focus: custom.focus ?? DEFAULT_CUSTOM.focus, short: custom.short ?? DEFAULT_CUSTOM.short },
+    phase: lost ? "focus" : (phase as PomodoroPhase),
+    // The saved long break no longer exists: restart at the top of a focus phase, stopped.
+    running: lost ? false : old.running === true,
+    endAt: lost ? 0 : typeof old.endAt === "number" ? old.endAt : 0,
+    remain: lost ? null : typeof old.remain === "number" ? old.remain : null,
+    started: old.started === true,
+  };
+}
 
 export const usePomodoro = create<PomodoroState & PomodoroActions>()(
   persist(
     (set, get) => {
-      const advance = (completed: boolean) => {
-        const s = get();
-        const { next, message, focusCompleted } = advancePomodoro(s, completed, Date.now());
-        const counts =
-          focusCompleted && s.taskId ? { ...s.counts, [s.taskId]: (s.counts[s.taskId] ?? 0) + 1 } : s.counts;
-        set({ ...next, counts, lastEvent: { id: Date.now(), completed, message } });
+      const advance = () => {
+        const { next, message } = advancePomodoro(get(), Date.now());
+        set({ ...next, lastEvent: { id: Date.now(), message } });
       };
 
       return {
         preset: "50",
         custom: DEFAULT_CUSTOM,
         ...fresh,
-        auto: true,
-        taskId: "p1",
-        counts: { p1: 2 },
         lastEvent: null,
 
-        setPreset: (preset) => set({ preset, ...fresh }),
+        // Changing the method stops the clock and returns to the start of a focus phase.
+        // Leaving a fixed method for "Tùy chỉnh" pre-fills the inputs with that method's numbers.
+        setPreset: (preset) =>
+          set((s) => {
+            if (preset === s.preset) return {};
+            const cur = pomodoroConfig(s);
+            const custom =
+              preset === "custom" && s.preset !== "custom"
+                ? { focus: String(cur.focus), short: String(cur.short) }
+                : s.custom;
+            return { preset, custom, ...fresh };
+          }),
         setCustom: (key, value) =>
           set((s) => ({ custom: { ...s.custom, [key]: value }, remain: s.running ? s.remain : null })),
         toggle: () => {
@@ -61,37 +88,28 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
           if (s.running) set({ running: false, remain: pomodoroRemaining(s, now) });
           else set({ running: true, started: true, endAt: now + pomodoroRemaining(s, now), remain: null });
         },
-        skip: () => advance(false),
         reset: () => set({ ...fresh }),
         tick: () => {
           const s = get();
-          if (s.running && Date.now() >= s.endAt) advance(true);
+          if (s.running && Date.now() >= s.endAt) advance();
         },
-        setAuto: (auto) => set({ auto }),
-        setTaskId: (taskId) => set({ taskId }),
       };
     },
     {
       name: STORAGE_KEYS.pomodoro,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({
+      migrate: (persisted, version) => migrate(persisted, version),
+      partialize: (s): Persisted => ({
         preset: s.preset,
         custom: s.custom,
         phase: s.phase,
-        session: s.session,
         running: s.running,
         endAt: s.endAt,
         remain: s.remain,
         started: s.started,
-        auto: s.auto,
-        taskId: s.taskId,
-        counts: s.counts,
       }),
     },
   ),
 );
-
-/** Focus phase running: the scene goes still on every page. */
-export const selectFocusing = (s: PomodoroState) => s.running && s.phase === "focus";
