@@ -18,6 +18,7 @@ export function usePlanView() {
   const tasks = usePlan((s) => s.tasks);
   const filter = usePlan((s) => s.filter);
   const query = usePlan((s) => s.query);
+  const frozen = usePlan((s) => s.frozen);
   const minute = useNowMinute();
   // Rows wait for persisted tasks too, so sample/stale data never flashes.
   const now = usePersistedHydrated() ? minute : null;
@@ -25,14 +26,18 @@ export function usePlanView() {
   return useMemo(() => {
     if (!now) return { now, visible: [] as PlanTask[], counts: { all: 0, open: 0, late: 0 } };
     const q = query.trim().toLowerCase();
-    const visible = tasks
-      .filter((t) => FILTER_FNS[filter](t, now) && (!q || `${t.title} ${t.note}`.toLowerCase().includes(q)))
-      .sort((a, b) => comparePlanTasks(a, b, now));
+    // While a cell editor is open the rows keep their order (and stay listed) with fresh data,
+    // so an edit never moves the row from under the pointer; the sort catches up after it closes.
+    const visible = frozen
+      ? frozen.map((id) => tasks.find((t) => t.id === id)).filter((t): t is PlanTask => t !== undefined)
+      : tasks
+          .filter((t) => FILTER_FNS[filter](t, now) && (!q || `${t.title} ${t.note}`.toLowerCase().includes(q)))
+          .sort((a, b) => comparePlanTasks(a, b, now));
     const counts = {
       all: tasks.length,
       open: tasks.filter((t) => FILTER_FNS.open(t, now)).length,
       late: tasks.filter((t) => FILTER_FNS.late(t, now)).length,
     };
     return { now, visible, counts };
-  }, [tasks, filter, query, now]);
+  }, [tasks, filter, query, frozen, now]);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { pillClass } from "@/components/plan-table/pills";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -77,6 +77,8 @@ export function FieldSelect({
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
+  // Scopes initial focus to THIS popup: another one may still be fading out in the DOM.
+  const popupRef = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value) ?? options[0];
 
   const changeOpen = (next: boolean) => {
@@ -136,9 +138,9 @@ export function FieldSelect({
       </PopoverTrigger>
 
       <PopoverContent
+        ref={popupRef}
         className="min-w-[188px] gap-0.5 p-1.5"
-        initialFocus={() => document.querySelector<HTMLElement>('[data-field-popup] [aria-selected="true"]') ?? true}
-        data-field-popup=""
+        initialFocus={() => popupRef.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? true}
         onKeyDown={onMenuKeys}
       >
         {mode === "list" ? (

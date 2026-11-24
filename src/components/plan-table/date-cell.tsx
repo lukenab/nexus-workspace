@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { MiniCalendar } from "@/components/plan-table/mini-calendar";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ type Props = {
 export function DateCell({ task, now, variant = "cell", onEditingChange }: Props) {
   const [open, setOpen] = useState(false);
   const timeId = useId();
+  // Scopes initial focus to THIS popup: another one may still be fading out in the DOM.
+  const popupRef = useRef<HTMLDivElement>(null);
   const updateTask = usePlan((s) => s.updateTask);
   const when = formatWhen(task, now);
   const late = isLate(task, now);
@@ -69,9 +71,9 @@ export function DateCell({ task, now, variant = "cell", onEditingChange }: Props
       </PopoverTrigger>
 
       <PopoverContent
+        ref={popupRef}
         className="gap-2.5 p-3"
-        data-date-popup=""
-        initialFocus={() => document.querySelector<HTMLElement>('[data-date-popup] [data-ymd][tabindex="0"]') ?? true}
+        initialFocus={() => popupRef.current?.querySelector<HTMLElement>('[data-ymd][tabindex="0"]') ?? true}
       >
         <MiniCalendar value={task.date} today={today} onSelect={(date) => set({ date })} />
 

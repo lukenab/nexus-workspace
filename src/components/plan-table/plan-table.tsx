@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icon";
 import { DateCell } from "@/components/plan-table/date-cell";
 import { NoteCell } from "@/components/plan-table/note-cell";
@@ -18,7 +18,15 @@ const HEAD = "px-3 py-2.5 text-left text-[13px] font-semibold text-muted";
 
 type Props = { tasks: PlanTask[]; now: Date | null; onOpen: (id: string) => void };
 
+/** Keeps the rows where they are while a cell editor is open (see usePlan `frozen`). */
+const useRowFreeze = (ids: string[]) => (editing: boolean) => {
+  const { freezeOrder, releaseOrder } = usePlan.getState();
+  if (editing) freezeOrder(ids);
+  else releaseOrder();
+};
+
 export function PlanTable({ tasks, now, onOpen }: Props) {
+  const onEditingChange = useRowFreeze(tasks.map((t) => t.id));
   return (
     <div className="nx-scroll min-h-0 flex-auto overflow-auto">
       <div role="table" aria-label="Danh sách việc" className="min-w-[980px] text-sm">
@@ -38,7 +46,7 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
         {now && (
           <div role="rowgroup">
             {tasks.map((t) => (
-              <PlanRow key={t.id} task={t} now={now} late={isLate(t, now)} onOpen={onOpen} />
+              <PlanRow key={t.id} task={t} now={now} late={isLate(t, now)} onOpen={onOpen} onEditingChange={onEditingChange} />
             ))}
           </div>
         )}
@@ -49,7 +57,18 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
   );
 }
 
-function PlanRow({ task, now, late, onOpen }: { task: PlanTask; now: Date; late: boolean; onOpen: (id: string) => void }) {
+type RowProps = {
+  task: PlanTask;
+  now: Date;
+  late: boolean;
+  onOpen: (id: string) => void;
+  onEditingChange: (editing: boolean) => void;
+};
+
+/** Cells that edit in place: clicks inside them (and inside their menus, which bubble through portals) never open the dialog. */
+const stop = (e: MouseEvent) => e.stopPropagation();
+
+function PlanRow({ task, now, late, onOpen, onEditingChange }: RowProps) {
   const toggleDone = usePlan((s) => s.toggleDone);
   const { setStatus, updateTask } = usePlan.getState();
   const done = task.status === "done";
@@ -60,9 +79,11 @@ function PlanRow({ task, now, late, onOpen }: { task: PlanTask; now: Date; late:
       role="row"
       data-late={late}
       data-done={done}
+      // Only the title and the empty space of the row open the dialog; the editable cells stop the click.
+      onClick={() => onOpen(task.id)}
       className={`group ${GRID} border-b border-card-line hover:bg-hover data-[late=true]:shadow-[inset_3px_0_0_var(--late)]`}
     >
-      <div role="cell" className={CELL}>
+      <div role="cell" onClick={stop} className={CELL}>
         <button
           type="button"
           onClick={() => toggleDone(task.id)}
@@ -85,23 +106,24 @@ function PlanRow({ task, now, late, onOpen }: { task: PlanTask; now: Date; late:
           {title}
         </button>
       </div>
-      <div role="cell" className={CELL}>
-        <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} />
+      <div role="cell" onClick={stop} className={CELL}>
+        <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} onEditingChange={onEditingChange} />
       </div>
-      <div role="cell" className={CELL}>
-        <StatusSelect status={task.status} onChange={(status) => setStatus(task.id, status)} />
+      <div role="cell" onClick={stop} className={CELL}>
+        <StatusSelect status={task.status} onChange={(status) => setStatus(task.id, status)} onEditingChange={onEditingChange} />
       </div>
-      <div role="cell" className={CELL}>
-        <PrioritySelect prio={task.prio} onChange={(prio) => updateTask(task.id, { prio })} />
+      <div role="cell" onClick={stop} className={CELL}>
+        <PrioritySelect prio={task.prio} onChange={(prio) => updateTask(task.id, { prio })} onEditingChange={onEditingChange} />
       </div>
       <div
         role="cell"
+        onClick={stop}
         className={`${CELL} font-medium whitespace-nowrap tabular-nums group-data-[late=true]:font-bold group-data-[late=true]:text-late`}
       >
-        <DateCell task={task} now={now} />
+        <DateCell task={task} now={now} onEditingChange={onEditingChange} />
       </div>
-      <div role="cell" className={`${CELL} min-w-0`}>
-        <NoteCell task={task} />
+      <div role="cell" onClick={stop} className={`${CELL} min-w-0`}>
+        <NoteCell task={task} onEditingChange={onEditingChange} />
       </div>
     </div>
   );
