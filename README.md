@@ -9,7 +9,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 ## Core Features
 
 - Today: reminders, timeline, and daily habits
-- Plan: task table with filters, search, quick add, and a task detail dialog
+- Plan: task table you edit in place (course, status, priority, date and time, notes), with filters, search, quick add, user-added courses, and a task detail dialog
 - Notes: categories, block-based notes, and two-way links with tasks
 - Relax: animated city scene with adjustable motion, plus ambient sounds
 - Pomodoro (50/10, 25/5, or custom) with a top bar chip and a full-screen big clock
