@@ -1,0 +1,50 @@
+# Structure and conventions
+
+## Project layout
+
+```
+src/
+  app/
+    (app)/            # pages inside the app frame: today, plan, relax, settings, note, habit, learn, gym, archive
+    api/spotify/      # Route Handlers for the Spotify OAuth PKCE flow
+    layout.tsx        # font, no-flash boot script, AppStateSync
+    globals.css       # Tailwind + tokens + variants (dark, collapsed, scenic, compact)
+  assets/scene/       # city-scene.svg (rendered inline by a Server Component)
+  components/
+    shell/            # AppShell, Sidebar, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay, PomodoroChip
+    scene/            # CityScene (server) + SceneLayer (motion level, pauses when the tab is hidden)
+    plan/             # Today: reminders, timeline, habits
+    plan-table/       # Plan: task table, quote, task detail dialog
+    notes/            # Notes: categories, list, new note dialog, editor
+    relax/            # motion, music, Pomodoro, big clock (focus-view), music picker
+    settings/ pages/ providers/
+    ui/               # button, slider, switch, tabs, dropdown-menu, dialog (restyled shadcn on Base UI)
+  config/             # navigation, icons, options, motion levels, Pomodoro, music
+  data/               # sample data
+  hooks/ lib/ stores/ types/
+  styles/             # tokens.css, city-scene.css
+docs/
+  spotify.md          # Spotify setup, deployment, troubleshooting
+  nexus-handoff/      # design handoff (SPEC, reference, tokens, scene)
+```
+
+The design source of truth is [`docs/nexus-handoff/SPEC.md`](./nexus-handoff/SPEC.md).
+
+## Technical notes
+
+- **UI state through data attributes.** `<html data-theme data-sidebar data-spotify>` and `[data-shell] data-page / data-scenic / data-edge`, read by Tailwind custom variants (`dark:`, `collapsed:`, `scenic:`, `scenic-hidden:`, `compact:`). Components do not use inline `style` for UI state, only for data such as cover images and progress widths.
+- **No theme flash.** `src/lib/boot-script.ts` runs in `<head>` before the first paint and reads `localStorage` (`nexus-settings`, `nexus-ui`). Zustand stores use `skipHydration` and are restored after hydration by `AppStateSync`.
+- **Real dates.** `<LiveDate>` fills in the viewer's time with an inline script on a hard load, then refreshes every minute.
+- **Storage.** Settings, sidebar state, plan tasks, the quote, notes, categories, the Pomodoro, and music preferences live in `localStorage`. The tasks on the Today page are still in-memory sample data.
+- **Open state in the URL.** `/plan?task=<id>` opens the task dialog and `/note?note=<id>` opens a note; the Back button closes them. Task and note links are stored in `PlanTask.links` only.
+- **Pomodoro.** Two phases, focus and break (50/10, 25/5, or custom). A finished phase always switches to the other and keeps running. Time is computed from the end timestamp (`endAt`), never counted down tick by tick. State is saved as `nexus-pomodoro` (version 2, with `migrate` from the old shape). One `PomodoroDriver` on the shared 1 s ticker advances phases, shows the toast, plays the chime, pauses and resumes music, and sets the tab title.
+- **Big clock** (`components/relax/focus-view.tsx`). It opens 10 seconds after Bắt đầu or Tiếp tục, or at once when you enter Relax or click the empty background while the Pomodoro has started. It reuses `data-scenic` to hide the sidebar and main content, and the scene keeps moving. Keys: Space pauses and resumes, F toggles full screen, Esc leaves (it does not reopen until the next start or resume). Scenic mode is entered by clicking the background before the Pomodoro has started.
+- **Music.** `src/lib/music/` defines the `MusicPlayer` interface. `MockPlayer` (preview) and `SpotifyPlayer` both implement it. See [spotify.md](./spotify.md).
+
+## Conventions
+
+- **Commits.** Conventional Commits in English (`feat(relax): ...`, `fix: ...`, `docs: ...`), one logical step per commit.
+- **Before committing.** Run `npx tsc --noEmit`, `npm run lint`, and `npm run build`, and check the change in both light and dark themes.
+- **Accessibility.** Real `<button>` elements, touch targets of at least 44px, `aria-label` on icon-only buttons, visible focus, text contrast of at least 4.5:1, `role="switch"` for switches, and correct ARIA for tabs and dialogs.
+- **Secrets.** Never send secrets or tokens to the client, and never commit `.env` or `.env.local`. Only `.env.example` is committed.
+- **Branches.** Push and merge only after the maintainer approves.
