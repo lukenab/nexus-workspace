@@ -60,6 +60,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
         <Sidebar />
         <main
           data-bg="1"
+          inert={scenic}
           className="nx-ui nx-scroll flex max-h-full min-w-0 flex-[999_1_560px] flex-col gap-4 overflow-y-auto scenic:pointer-events-none scenic:translate-y-3 scenic:opacity-0 compact:max-h-none compact:overflow-visible"
         >
           <Topbar />

@@ -18,11 +18,13 @@ export function Sidebar() {
   const collapsed = useUi((s) => s.collapsed) && !scenic;
   const toggleCollapsed = useUi((s) => s.toggleCollapsed);
   const setEdge = useUi((s) => s.setEdge);
+  const edge = useUi((s) => s.edge);
   const toggleLabel = collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên";
 
   return (
     <aside
       onMouseLeave={() => scenic && setEdge(false)}
+      inert={scenic && !edge}
       className={cn(
         "nx-ui glass nx-scroll relative z-[3] flex max-h-full max-w-full flex-[1_1_232px] flex-col gap-[18px] overflow-x-hidden overflow-y-auto px-3.5 py-5",
         "collapsed:flex-[0_0_76px]",
