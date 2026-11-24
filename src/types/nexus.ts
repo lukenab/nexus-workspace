@@ -81,7 +81,7 @@ export type NoteTemplateId = "blank" | "lesson" | "meet";
 
 /* ===== Relax: Pomodoro ===== */
 export type PomodoroPhase = "focus" | "short";
-/** Minutes; `every` = focus sessions before a long break. */
+/** Minutes per phase: focus and (short) break. */
 export type PomodoroConfig = { focus: number; short: number };
 export type PomodoroPreset = "50" | "25" | "custom";
 export type MusicTab = "spotify" | "ambient";
