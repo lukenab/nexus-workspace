@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { DateCell } from "@/components/plan-table/date-cell";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
-import { PLAN_ICONS, PLAN_MESSAGES } from "@/config/plan";
-import { formatWhen, isLate } from "@/lib/plan-date";
+import { PLAN_MESSAGES } from "@/config/plan";
+import { isLate } from "@/lib/plan-date";
 import { usePlan } from "@/stores/plan-store";
 import type { PlanTask } from "@/types/nexus";
 
@@ -36,7 +37,7 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
         {now && (
           <div role="rowgroup">
             {tasks.map((t) => (
-              <PlanRow key={t.id} task={t} late={isLate(t, now)} when={formatWhen(t, now)} onOpen={onOpen} />
+              <PlanRow key={t.id} task={t} now={now} late={isLate(t, now)} onOpen={onOpen} />
             ))}
           </div>
         )}
@@ -47,7 +48,7 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
   );
 }
 
-function PlanRow({ task, late, when, onOpen }: { task: PlanTask; late: boolean; when: string; onOpen: (id: string) => void }) {
+function PlanRow({ task, now, late, onOpen }: { task: PlanTask; now: Date; late: boolean; onOpen: (id: string) => void }) {
   const toggleDone = usePlan((s) => s.toggleDone);
   const { setStatus, updateTask } = usePlan.getState();
   const done = task.status === "done";
@@ -96,10 +97,7 @@ function PlanRow({ task, late, when, onOpen }: { task: PlanTask; late: boolean; 
         role="cell"
         className={`${CELL} font-medium whitespace-nowrap tabular-nums group-data-[late=true]:font-bold group-data-[late=true]:text-late`}
       >
-        <span className="inline-flex items-center gap-1.5">
-          {when}
-          {late && <Icon d={PLAN_ICONS.alarm} size={15} aria-label="Quá hạn" />}
-        </span>
+        <DateCell task={task} now={now} />
       </div>
       <div role="cell" title={task.note} className={`${CELL} min-w-0 text-muted`}>
         <span className="truncate">{task.note}</span>
