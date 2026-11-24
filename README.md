@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nexus
 
-## Getting Started
+Web quản lý lịch trình cá nhân: nhắc việc, dòng thời gian, thói quen, góc Relax với cảnh Sài Gòn động.
+Hiện là **bản UI với dữ liệu mẫu** (chưa có backend, chưa đăng nhập thật).
 
-First, run the development server:
+## Chạy
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000 (chuyển tới /today)
+npm run lint
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Công nghệ
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript strict · Tailwind CSS 4 · shadcn/ui trên Base UI (Slider, Switch, Tabs, Menu) · Zustand · Be Vietnam Pro (`next/font`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Cấu trúc
 
-## Learn More
+```
+src/
+  app/
+    (app)/            # các trang trong khung app: today, plan, relax, settings, note, habit, learn, gym, archive
+    layout.tsx        # font, boot script chống nháy theme, AppStateSync
+    globals.css       # Tailwind + token + variant (dark, collapsed, scenic, compact)
+  assets/scene/       # city-scene.svg (render inline bằng Server Component)
+  components/
+    shell/            # AppShell, Sidebar, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay
+    scene/            # CityScene (server) + SceneLayer (mức chuyển động, tạm dừng khi ẩn tab)
+    plan/ relax/ settings/ pages/
+    ui/               # button, slider, switch, tabs, dropdown-menu (shadcn đã chỉnh style)
+  config/             # điều hướng, icon, tùy chọn, mức chuyển động
+  data/sample.ts      # dữ liệu mẫu
+  hooks/ lib/ stores/ types/
+  styles/             # tokens.css, city-scene.css
+docs/nexus-handoff/   # gói bàn giao thiết kế (SPEC, reference, tokens, scene)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Ghi chú kỹ thuật
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Trạng thái giao diện bằng data-attribute**: `<html data-theme data-sidebar>`, `[data-shell] data-page / data-scenic / data-edge`, với các custom variant Tailwind (`dark:`, `collapsed:`, `scenic:`, `scenic-hidden:`, `compact:`).
+- **Không nháy theme**: `src/lib/boot-script.ts` chạy trong `<head>` trước lần vẽ đầu, đọc `localStorage` (`nexus-settings`, `nexus-ui`). Store Zustand dùng `skipHydration` và được khôi phục sau hydrate trong `AppStateSync`.
+- **Ngày giờ thật**: `<LiveDate>` điền giờ của người xem bằng inline script khi tải trang, sau đó tự cập nhật mỗi phút.
+- **Lưu trữ**: settings và trạng thái thu gọn sidebar được lưu; danh sách việc chỉ ở bộ nhớ (tải lại là về dữ liệu mẫu).

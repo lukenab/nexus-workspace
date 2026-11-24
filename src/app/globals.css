@@ -98,6 +98,9 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  main:focus {
+    outline: none;
+  }
   textarea::placeholder,
   input::placeholder {
     color: var(--muted);
@@ -117,6 +120,12 @@
 }
 .nx-scene {
   filter: blur(var(--scene-blur));
+}
+/* Narrow screens scroll the page: keep the skyline pinned to the viewport. */
+@media (max-width: 760px) {
+  [data-shell] > .nx-scene {
+    position: fixed;
+  }
 }
 
 /* Tag pills and group dots read their colors from tokens via data-attributes. */
