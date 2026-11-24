@@ -33,6 +33,10 @@ export class MockPlayer implements MusicPlayer {
     });
   }
 
+  async restore() {
+    // The preview always starts disconnected.
+  }
+
   async disconnect() {
     this.set(DISCONNECTED_STATE);
   }

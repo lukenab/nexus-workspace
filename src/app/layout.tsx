@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { AppStateSync } from "@/components/providers/app-state-sync";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
+import { spotifyConfigured } from "@/lib/spotify/server";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       data-theme="light"
       data-sidebar="expanded"
+      data-spotify={spotifyConfigured() ? "on" : "preview"}
       className={beVietnamPro.variable}
       suppressHydrationWarning
     >

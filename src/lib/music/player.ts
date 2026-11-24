@@ -1,6 +1,6 @@
 /**
  * Music player abstraction used by the Relax "Âm nhạc" block and the Pomodoro bridge.
- * Stage A: MockPlayer. Stage B: SpotifyPlayer (Web Playback SDK) implements the same interface.
+ * MockPlayer is the preview (no Spotify app configured); SpotifyPlayer uses the Web Playback SDK.
  */
 
 export type MusicCover = { kind: "gradient"; from: string; to: string } | { kind: "image"; url: string };
@@ -45,7 +45,10 @@ export interface MusicPlayer {
   readonly kind: "mock" | "spotify";
   getState(): MusicState;
   subscribe(listener: (state: MusicState) => void): () => void;
+  /** Start a session (Spotify: redirect to the login flow). */
   connect(): Promise<void>;
+  /** Silently resume an existing session after page load (no-op for the preview). */
+  restore(): Promise<void>;
   disconnect(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;

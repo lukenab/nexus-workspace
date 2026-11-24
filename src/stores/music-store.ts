@@ -18,6 +18,8 @@ type MusicStoreState = {
 
 type MusicActions = {
   connect: () => Promise<void>;
+  /** Resume an existing Spotify session after hydration (no-op for the preview). */
+  restore: () => Promise<void>;
   disconnect: () => Promise<void>;
   togglePlay: () => Promise<void>;
   next: () => Promise<void>;
@@ -46,6 +48,10 @@ export const useMusic = create<MusicStoreState & MusicActions>()(
           await p().connect();
           await p().setVolume(get().volume);
           if (p().kind === "mock") useUi.getState().notify(MUSIC_MESSAGES.mockConnected);
+        },
+        restore: async () => {
+          await p().setVolume(get().volume);
+          await p().restore();
         },
         disconnect: async () => {
           set({ pausedByPomo: false });

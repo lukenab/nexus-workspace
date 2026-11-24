@@ -30,6 +30,17 @@ export const MUSIC_MESSAGES = {
   mockConnected: "Bản xem trước: mô phỏng đã kết nối Spotify.",
   needPremium: "Cần Spotify Premium để phát trong Nexus",
   network: "Mất kết nối tới Spotify. Thử lại sau nhé.",
+  expired: "Phiên Spotify đã hết hạn. Kết nối lại để tiếp tục.",
+  unsupported: "Trình duyệt này chưa phát được Spotify (cần hỗ trợ nội dung có bản quyền).",
+  playback: "Spotify không phát được bài này. Thử bài hoặc playlist khác nhé.",
+  autoplay: "Trình duyệt chặn tự phát. Bấm Phát để tiếp tục.",
+  rateLimited: "Spotify đang bận, thử lại sau ít phút.",
+  noDevice: "Chưa thấy thiết bị Nexus trên Spotify. Đợi vài giây rồi thử lại.",
+  connected: "Đã kết nối Spotify.",
+  denied: "Bạn đã hủy kết nối Spotify.",
+  connectFailed: "Không kết nối được Spotify. Thử lại nhé.",
+  unconfigured: "Spotify chưa được cấu hình trên máy chủ.",
+  idle: "Chọn một playlist hoặc bấm Phát để nghe trên Nexus.",
 } as const;
 
 export const MUSIC_ICONS = {

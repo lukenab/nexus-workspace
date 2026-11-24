@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { MUSIC_ICONS } from "@/config/music";
+import { MUSIC_ICONS, MUSIC_MESSAGES } from "@/config/music";
 import { TIMER_ICONS } from "@/config/pomodoro";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useSecond } from "@/hooks/use-second";
@@ -32,6 +32,7 @@ export function SpotifyPanel() {
   const disconnect = useMusic((s) => s.disconnect);
 
   if (!hydrated) return null;
+  const preview = getMusicPlayer().kind === "mock";
 
   if (state.status === "disconnected" || state.status === "connecting") {
     return (
@@ -45,9 +46,11 @@ export function SpotifyPanel() {
           className="self-start border-0 bg-spotify px-5 font-extrabold text-spotify-ink hover:bg-spotify hover:brightness-105"
         >
           <Icon d={MUSIC_ICONS.note} size={18} strokeWidth={2} />
-          Kết nối Spotify
+          {state.status === "connecting" ? "Đang kết nối…" : "Kết nối Spotify"}
         </Button>
-        <p className="m-0 text-xs text-muted">Yêu cầu Spotify Premium. Bản xem trước chỉ mô phỏng, chưa phát nhạc thật.</p>
+        <p className="m-0 text-xs text-muted">
+          {preview ? "Yêu cầu Spotify Premium. Bản xem trước chỉ mô phỏng, chưa phát nhạc thật." : "Yêu cầu Spotify Premium."}
+        </p>
       </>
     );
   }
@@ -58,6 +61,11 @@ export function SpotifyPanel() {
         <p role="alert" className="m-0 text-sm font-semibold text-danger">
           {state.error}
         </p>
+        {!preview && (
+          <Button onClick={() => void connect()} className="self-start">
+            Kết nối lại
+          </Button>
+        )}
         <DisconnectLink onClick={() => void disconnect()} />
       </>
     );
@@ -89,12 +97,18 @@ function ConnectedPlayer() {
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="size-14 shrink-0 rounded-xl bg-track" style={track ? coverStyle(track.cover) : undefined} />
         <div className="min-w-0 flex-auto">
-          <div className="truncate text-[15px] font-extrabold">{track?.title ?? "—"}</div>
-          <div className="truncate text-[13px] text-muted">
-            {track?.artist}
-            {playlist && ` · ${playlist.name}`}
-          </div>
-          <div className="mt-0.5 text-xs font-bold text-live">Đang phát trên Nexus</div>
+          {track ? (
+            <>
+              <div className="truncate text-[15px] font-extrabold">{track.title}</div>
+              <div className="truncate text-[13px] text-muted">
+                {track.artist}
+                {playlist && ` · ${playlist.name}`}
+              </div>
+              <div className="mt-0.5 text-xs font-bold text-live">{state.playing ? "Đang phát trên Nexus" : "Tạm dừng trên Nexus"}</div>
+            </>
+          ) : (
+            <div className="text-[13px] text-muted">{MUSIC_MESSAGES.idle}</div>
+          )}
         </div>
       </div>
 
@@ -142,6 +156,7 @@ function ConnectedPlayer() {
         Playlist
       </span>
       <div role="group" aria-labelledby="nx-sp-pl" className="flex flex-wrap gap-1.5">
+        {state.playlists.length === 0 && <span className="text-[13px] text-muted">Chưa có playlist nào trong thư viện.</span>}
         {state.playlists.map((p) => (
           <Button
             key={p.id}

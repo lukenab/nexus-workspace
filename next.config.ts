@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // Spotify only accepts loopback IP redirect URIs, so dev runs on http://127.0.0.1:3100.
+  allowedDevOrigins: ["127.0.0.1"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
