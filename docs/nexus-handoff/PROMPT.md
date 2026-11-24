@@ -8,7 +8,7 @@ Bạn sẽ dựng toàn bộ giao diện cho dự án **Nexus**, một web quả
 
 ## Bối cảnh
 - Repo git ở `D:\10_Workspace\Work\Nexus`. App Next.js nằm trong thư mục con `nexus/` (App Router, TypeScript, Tailwind, ESLint, `src/`, đã chạy `shadcn init`).
-- Gói bàn giao ở `docs/handoff/` gồm:
+- Gói bàn giao ở `docs/nexus-handoff/` gồm:
   - `SPEC.md`: đặc tả chi tiết, đọc kỹ trước khi làm.
   - `reference/artifact-source.html`: markup + logic của bản xem trước. Đây là nguồn sự thật về bố cục, kích thước, câu chữ.
   - `reference/data.ts`: dữ liệu mẫu, icon, nhãn, kiểu dữ liệu. Dùng lại nguyên văn.

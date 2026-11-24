@@ -28,7 +28,7 @@ button:focus-visible,textarea:focus-visible{outline:2px solid #1f6f78;outline-of
 @keyframes nx-bob{from{transform:translateY(0) rotate(-.5deg)}to{transform:translateY(-3px) rotate(.7deg)}}.nx-bob{transform-box:fill-box;transform-origin:50% 100%;animation:nx-bob 3.6s ease-in-out infinite alternate}
 @keyframes nx-yd{from{transform:translateX(-90px)}to{transform:translateX(70px)}}@keyframes nx-yx{from{transform:translateX(-1500px)}to{transform:translateX(700px)}}
 .nx-wk{display:none}.nx-lv3 .nx-wk,.nx-lv4 .nx-wk{display:inline}.nx-lv3 .nx-yc{animation:nx-yd 45s ease-in-out infinite alternate}.nx-lv4 .nx-yc{animation:nx-yx 160s linear -110s infinite}.nx-sp{animation:nx-dl 600s linear -200s infinite}
-.nx-hy{animation:nx-dl 520s linear infinite}.nx-scroll{scrollbar-width:thin;scrollbar-color:rgba(127,140,140,.5) transparent}@media (max-width:760px){.nx-root{height:auto!important}.nx-root main,.nx-root aside,.nx-root section,.nx-root ol{max-height:none!important;overflow:visible!important}}.nx-lv0 *{animation-play-state:paused!important}
+.nx-hy{animation:nx-dl 520s linear infinite}.nx-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nx-scroll{scrollbar-width:thin;scrollbar-color:rgba(127,140,140,.5) transparent}@media (max-width:760px){.nx-root{height:auto!important}.nx-root main,.nx-root aside,.nx-root section,.nx-root ol{max-height:none!important;overflow:visible!important}}.nx-lv0 *{animation-play-state:paused!important}
 .nx-lv1 .nx-bob,.nx-lv1 .nx-rp,.nx-lv1 .nx-hy,.nx-lv1 .nx-sp,.nx-lv1 .nx-led,.nx-lv2 .nx-sp,.nx-lv2 .nx-led,.nx-lv3 .nx-led{animation-play-state:paused!important}
 .nx-lv0 .nx-veh,.nx-lv1 .nx-veh,.nx-lv2 .nx-veh,.nx-lv3 .nx-veh,.nx-lv0 .nx-veh3,.nx-lv1 .nx-veh3,.nx-lv2 .nx-veh3{display:none}
 input[type=range]:focus-visible{outline:2px solid #1f6f78;outline-offset:4px}
@@ -39,7 +39,7 @@ input[type=range]:focus-visible{outline:2px solid #1f6f78;outline-offset:4px}
 </style>
 </helmet>
 <div class="nx-root {{rootCls}}" onKeyDown="{{onKey}}" style="position:relative; height:100vh; min-height:640px; overflow:hidden; background:#cfe0dc; font-family:'Be Vietnam Pro',system-ui,sans-serif; color:{{ink}}">
-<div class="nx-scene {{motionCls}}" aria-hidden="true" style="position:absolute; inset:-16px; filter:blur({{blurPx}})">
+<div ref="{{sceneRef}}" class="nx-scene {{motionCls}}" aria-hidden="true" style="position:absolute; inset:-16px; filter:blur({{blurPx}})">
 <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="presentation" style="display:block; width:100%; height:100%"><!--SCENE--></svg>
 </div>
 <div style="position:absolute; inset:0; background:{{veilBg}}"></div>
@@ -81,7 +81,17 @@ input[type=range]:focus-visible{outline:2px solid #1f6f78;outline-offset:4px}
 Ngắm cảnh</button>
 </sc-if>
 <sc-if value="{{showAdd}}" hint-placeholder-val="{{ true }}">
-<button onClick="{{addTask}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">+ Thêm việc</button>
+<button onClick="{{addAction}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">{{addLabel}}</button>
+</sc-if>
+<sc-if value="{{chipOn}}" hint-placeholder-val="{{ false }}">
+<div style="display:inline-flex; align-items:center; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}">
+<button onClick="{{goRelax}}" aria-label="{{chipLabel}}" title="Mở hẹn giờ ở Relax" style="min-height:44px; padding:0 4px 0 14px; display:flex; align-items:center; gap:8px; border:0; background:none; color:{{ink}}; font-size:14px; font-weight:700">
+<span aria-hidden="true" style="width:9px; height:9px; border-radius:50%; background:{{pomColor}}"></span>
+<span style="font-variant-numeric:tabular-nums">{{pomTime}}</span>
+<span style="font-weight:600; color:{{muted}}">{{pomPhaseShort}}</span>
+</button>
+<button onClick="{{pomToggle}}" aria-label="{{pomPlayLabel}}" style="width:40px; height:40px; margin-right:2px; padding:0; display:grid; place-items:center; border:0; border-radius:20px; background:none; color:{{ink}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pomPlayIcon}}"></path></svg></button>
+</div>
 </sc-if>
 <button onClick="{{toggleNight}}" aria-label="{{themeLabel}}" title="{{themeLabel}}" style="width:44px; height:44px; padding:0; display:grid; place-items:center; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg>
@@ -175,6 +185,196 @@ Ngắm cảnh</button>
 </div>
 </sc-if>
 
+<sc-if value="{{isPlanTable}}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="nx-h-pl" style="display:flex; flex-direction:column; min-height:0; max-height:calc(100vh - 150px); box-sizing:border-box; border-radius:24px; background:{{denseBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div style="padding:16px 22px 10px">
+<h2 id="nx-h-pl" style="margin:0; font-size:20px; font-weight:800">Tất cả việc</h2>
+<sc-if value="{{quoteView}}" hint-placeholder-val="{{ true }}">
+<button class="nx-row" onClick="{{editQuote}}" title="Bấm để sửa câu trích dẫn" style="display:block; max-width:780px; margin:6px 0 0 -8px; padding:6px 8px; border:0; border-radius:10px; background:transparent; color:{{muted}}; text-align:left; font-size:14px; line-height:1.5; font-style:italic">“{{quoteText}}” <span style="font-style:normal; font-weight:600">{{quoteAuthor}}</span></button>
+</sc-if>
+<sc-if value="{{quoteEditing}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; flex-direction:column; gap:8px; max-width:780px; margin-top:8px">
+<label for="nx-qt-text" class="nx-sr">Câu trích dẫn</label>
+<textarea id="nx-qt-text" rows="2" value="{{quoteDraft}}" onChange="{{setQuoteDraft}}" onKeyDown="{{quoteKey}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; padding:8px 12px; line-height:1.5; font-style:italic; resize:vertical"></textarea>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px">
+<label for="nx-qt-author" style="font-size:13px; color:{{muted}}">Tác giả</label>
+<input id="nx-qt-author" value="{{authorDraft}}" onChange="{{setAuthorDraft}}" onKeyDown="{{quoteKey}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; width:220px">
+<div style="flex:1 1 auto"></div>
+<button onClick="{{cancelQuote}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Hủy</button>
+<button onClick="{{saveQuote}}" style="min-height:40px; padding:0 16px; border-radius:20px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Lưu</button>
+</div>
+</div>
+</sc-if>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 22px 12px; border-bottom:1px solid {{cardLine}}">
+<div role="group" aria-label="Lọc việc" style="display:flex; flex-wrap:wrap; gap:6px">
+<sc-for list="{{planFilters}}" as="f" hint-placeholder-count="4">
+<button class="nx-p" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">{{f.label}} <span style="opacity:.7; font-variant-numeric:tabular-nums">{{f.count}}</span></button>
+</sc-for>
+</div>
+<div style="flex:1 1 auto"></div>
+<div style="display:flex; align-items:center; gap:6px">
+<sc-if value="{{searchOpen}}" hint-placeholder-val="{{ false }}">
+<input id="nx-pl-q" type="search" placeholder="Tìm việc" aria-label="Tìm việc" value="{{planQuery}}" onChange="{{setPlanQuery}}" onBlur="{{searchBlur}}" onKeyDown="{{searchKey}}" autoFocus="{{ true }}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; width:200px">
+</sc-if>
+<button class="nx-nav" onClick="{{toggleSearch}}" aria-label="Tìm việc" aria-expanded="{{searchExpanded}}" title="Tìm việc" style="width:40px; height:40px; padding:0; display:grid; place-items:center; border:0; border-radius:20px; background:transparent; color:{{searchColor}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg></button>
+<button onClick="{{newPlanTask}}" style="min-height:40px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:20px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700; box-shadow:0 2px 8px rgba(31,111,120,.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Việc mới</button>
+</div>
+</div>
+<div class="nx-scroll" style="flex:1 1 auto; min-height:0; overflow:auto">
+<div role="table" aria-label="Danh sách việc" style="min-width:980px; font-size:14px">
+<div role="rowgroup" style="position:sticky; top:0; z-index:1">
+<div role="row" style="display:grid; grid-template-columns:52px minmax(220px, 3fr) 104px 156px 116px 150px minmax(180px, 3fr); align-items:stretch; background:{{theadBg}}; border-bottom:1px solid {{cardLine}}">
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}"><span class="nx-sr">Xong</span></div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Tên việc</div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Môn</div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Trạng thái</div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Ưu tiên</div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Ngày giờ</div>
+<div role="columnheader" style="padding:10px 12px; text-align:left; font-size:13px; font-weight:600; color:{{muted}}">Ghi chú</div>
+</div>
+</div>
+<sc-for list="{{planGroups}}" as="g" hint-placeholder-count="2">
+<div role="rowgroup" aria-label="{{g.title}}">
+<sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{g.rows}}" as="rw" hint-placeholder-count="4">
+<div role="row" class="nx-row" style="display:grid; grid-template-columns:52px minmax(220px, 3fr) 104px 156px 116px 150px minmax(180px, 3fr); align-items:stretch; border-bottom:1px solid {{cardLine}}; box-shadow:inset 3px 0 0 {{rw.bar}}">
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center">
+<button onClick="{{rw.toggle}}" aria-label="{{rw.checkLabel}}" aria-pressed="{{rw.pressed}}" style="width:40px; height:40px; padding:0; border:0; background:none; display:grid; place-items:center">
+<span style="width:20px; height:20px; box-sizing:border-box; border-radius:6px; border:2px solid {{rw.ring}}; background:{{rw.fillBg}}; display:grid; place-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:{{rw.checkOp}}"><path d="M5 12l5 5 9-10"></path></svg></span>
+</button>
+</div>
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center; min-width:0">
+<button onClick="{{rw.open}}" title="{{rw.title}}" style="display:block; width:100%; min-height:36px; padding:0; border:0; background:none; color:{{ink}}; text-align:left; font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:{{rw.deco}}; opacity:{{rw.op}}">{{rw.title}}</button>
+</div>
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center"><span style="display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; background:{{rw.cBg}}; color:{{rw.cFg}}">{{rw.course}}</span></div>
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center"><button onClick="{{rw.cycle}}" aria-label="{{rw.statusLabel}}" title="Bấm để đổi trạng thái" style="display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; min-height:30px; border:0; cursor:pointer; background:{{rw.sBg}}; color:{{rw.sFg}}"><span style="width:8px; height:8px; border-radius:50%; background:{{rw.sDot}}"></span>{{rw.status}}</button></div>
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center"><span style="display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; background:{{rw.pBg}}; color:{{rw.pFg}}">{{rw.prio}}</span></div>
+<div role="cell" style="padding:6px 12px; display:flex; align-items:center; font-variant-numeric:tabular-nums; white-space:nowrap; color:{{rw.dateColor}}; font-weight:{{rw.dateWeight}}"><span style="display:inline-flex; align-items:center; gap:6px">{{rw.when}}<sc-if value="{{rw.late}}" hint-placeholder-val="{{ false }}"><span title="Quá hạn" style="display:grid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M5 3L2 6M22 6l-3-3"></path></svg></span></sc-if></span></div>
+<div role="cell" title="{{rw.note}}" style="padding:6px 12px; display:flex; align-items:center; min-width:0; color:{{muted}}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{rw.note}}</div>
+</div>
+</sc-for>
+<div style="padding:4px 12px 4px 64px; border-bottom:1px solid {{cardLine}}">
+<input id="{{g.addId}}" placeholder="+ Việc mới, nhấn Enter" aria-label="{{g.addLabel}}" value="{{g.addVal}}" onChange="{{g.setAdd}}" onKeyDown="{{g.addKey}}" style="width:100%; min-height:36px; box-sizing:border-box; padding:0 4px; border:0; background:transparent; color:{{ink}}; font-family:inherit; font-size:14px">
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{planEmpty}}" hint-placeholder-val="{{ false }}">
+<p style="margin:0; padding:28px 22px; font-size:14px; color:{{muted}}">Không có việc nào khớp bộ lọc.</p>
+</sc-if>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{isNotes}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; flex-wrap:wrap; gap:16px; align-items:stretch; height:calc(100vh - 150px); min-height:420px">
+
+<nav aria-label="Mục ghi chú" class="nx-scroll" style="flex:0 1 240px; min-width:200px; box-sizing:border-box; display:flex; flex-direction:column; gap:4px; padding:16px 12px; overflow-y:auto; border-radius:24px; background:{{denseBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<h2 style="margin:0 0 6px; padding:0 8px; font-size:13px; font-weight:700; letter-spacing:.06em; color:{{muted}}">MỤC</h2>
+<sc-for list="{{noteCats}}" as="c" hint-placeholder-count="8">
+<button class="{{c.cls}}" onClick="{{c.pick}}" aria-current="{{c.current}}" style="display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:0 10px; border:0; border-radius:12px; background:transparent; color:{{ink}}; text-align:left; font-size:14px; font-weight:600">
+<span style="width:10px; height:10px; border-radius:3px; background:{{c.color}}"></span>
+<span style="flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{c.name}}</span>
+<span style="font-size:12px; opacity:.7; font-variant-numeric:tabular-nums">{{c.count}}</span>
+</button>
+</sc-for>
+<input id="nx-cat-new" placeholder="+ Mục mới, nhấn Enter" aria-label="Tên mục mới" value="{{catDraft}}" onChange="{{setCatDraft}}" onKeyDown="{{catKey}}" style="margin-top:8px; min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+</nav>
+
+<section class="nx-scroll" aria-label="{{notePaneLabel}}" style="flex:999 1 480px; min-width:0; box-sizing:border-box; overflow-y:auto; border-radius:24px; background:{{denseBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+
+<sc-if value="{{noteListOn}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:18px 22px 12px; border-bottom:1px solid {{cardLine}}">
+<h2 style="margin:0; font-size:20px; font-weight:800">{{noteCatTitle}}</h2>
+<span style="font-size:14px; color:{{muted}}">{{noteCountText}}</span>
+<div style="flex:1 1 auto"></div>
+<div style="position:relative; display:flex; align-items:center">
+<span style="position:absolute; left:10px; display:grid; color:{{muted}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg></span>
+<input id="nx-nt-q" type="search" placeholder="Tìm ghi chú" aria-label="Tìm ghi chú" value="{{noteQuery}}" onChange="{{setNoteQuery}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; width:200px; padding-left:34px">
+</div>
+<button onClick="{{openNewNote}}" style="min-height:40px; padding:0 16px; border-radius:20px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">+ Ghi chú mới</button>
+</div>
+<sc-if value="{{hasPinned}}" hint-placeholder-val="{{ true }}">
+<h3 style="margin:16px 22px 8px; font-size:13px; font-weight:700; letter-spacing:.06em; color:{{muted}}">ĐÃ GHIM</h3>
+<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; padding:0 22px">
+<sc-for list="{{pinnedNotes}}" as="pn" hint-placeholder-count="2">
+<button onClick="{{pn.open}}" style="display:flex; flex-direction:column; gap:8px; min-height:120px; padding:14px 16px; border-radius:16px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; text-align:left">
+<span style="display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"></path></svg><span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{pn.title}}</span></span>
+<span style="font-size:13px; line-height:1.45; color:{{muted}}">{{pn.preview}}</span>
+<span style="margin-top:auto; display:flex; align-items:center; gap:8px; font-size:12px; color:{{muted}}"><span style="width:8px; height:8px; border-radius:2px; background:{{pn.color}}"></span>{{pn.cat}} · {{pn.edited}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<h3 style="margin:18px 22px 4px; font-size:13px; font-weight:700; letter-spacing:.06em; color:{{muted}}">TẤT CẢ</h3>
+<ul style="list-style:none; margin:0; padding:0 12px 16px">
+<sc-for list="{{noteRows}}" as="nr" hint-placeholder-count="5">
+<li>
+<button class="nx-row" onClick="{{nr.open}}" style="display:flex; align-items:center; gap:14px; width:100%; min-height:56px; padding:8px 10px; border:0; border-bottom:1px solid {{cardLine}}; border-radius:10px; background:transparent; color:{{ink}}; text-align:left">
+<span style="display:grid; color:{{nr.color}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5"></path></svg></span>
+<span style="flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px">
+<span style="font-size:14.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{nr.title}}</span>
+<span style="font-size:13px; color:{{muted}}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{nr.preview}}</span>
+</span>
+<span style="flex:0 0 auto; display:flex; align-items:center; gap:6px; font-size:12.5px; color:{{muted}}"><span style="width:8px; height:8px; border-radius:2px; background:{{nr.color}}"></span>{{nr.cat}}</span>
+<span style="flex:0 0 96px; text-align:right; font-size:12.5px; color:{{muted}}; font-variant-numeric:tabular-nums">{{nr.edited}}</span>
+</button>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{notesEmpty}}" hint-placeholder-val="{{ false }}">
+<p style="margin:0; padding:8px 22px 24px; font-size:14px; color:{{muted}}">Mục này chưa có ghi chú. Bấm “+ Ghi chú mới” để bắt đầu.</p>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{noteEditorOn}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid {{cardLine}}">
+<button onClick="{{closeNote}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px; padding-left:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>{{ed.cat}}</button>
+<span style="font-size:13px; color:{{muted}}">Ghi chú / {{ed.cat}} / {{ed.title}}</span>
+<div style="flex:1 1 auto"></div>
+<button class="nx-p" onClick="{{ed.togglePin}}" aria-pressed="{{ed.pinned}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"></path></svg>Ghim</button>
+</div>
+<article style="max-width:760px; margin:0 auto; padding:26px 28px 40px">
+<label for="nx-ed-title" class="nx-sr">Tiêu đề ghi chú</label>
+<input id="nx-ed-title" value="{{ed.title}}" onChange="{{ed.setTitle}}" style="width:100%; box-sizing:border-box; padding:0; border:0; background:transparent; color:{{ink}}; font-family:inherit; font-size:32px; font-weight:800; letter-spacing:-.02em">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 6px; font-size:13px; color:{{muted}}">
+<span style="display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; background:{{ed.catBg}}; color:{{ed.catFg}}">{{ed.cat}}</span>
+<span>Sửa lần cuối {{ed.edited}}</span>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0 18px; border-bottom:1px solid {{cardLine}}">
+<span style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:{{muted}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 1 0-5.7l3-3a4 4 0 0 1 5.7 5.7l-1.5 1.5M14 10a4 4 0 0 1 0 5.7l-3 3a4 4 0 0 1-5.7-5.7l1.5-1.5"></path></svg>Việc liên kết</span>
+<sc-for list="{{ed.tasks}}" as="lt" hint-placeholder-count="1">
+<button onClick="{{lt.open}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600; min-height:32px; font-size:13px">{{lt.title}}</button>
+</sc-for>
+<sc-if value="{{ed.noTasks}}" hint-placeholder-val="{{ false }}"><span style="font-size:13px; color:{{muted}}">Chưa có. Liên kết từ cửa sổ chi tiết của một việc.</span></sc-if>
+</div>
+<div style="display:flex; flex-direction:column; gap:12px; padding-top:18px; font-size:15.5px; line-height:1.65">
+<sc-for list="{{ed.blocks}}" as="b" hint-placeholder-count="4">
+<sc-if value="{{b.isH}}" hint-placeholder-val="{{ false }}"><h3 style="margin:10px 0 0; font-size:21px; font-weight:800">{{b.text}}</h3></sc-if>
+<sc-if value="{{b.isP}}" hint-placeholder-val="{{ true }}"><p style="margin:0">{{b.text}}</p></sc-if>
+<sc-if value="{{b.isQuote}}" hint-placeholder-val="{{ false }}"><blockquote style="margin:0; padding:4px 0 4px 16px; border-left:3px solid #1f6f78; color:{{muted}}">{{b.text}}</blockquote></sc-if>
+<sc-if value="{{b.isCode}}" hint-placeholder-val="{{ false }}"><pre style="margin:0; padding:14px 16px; border-radius:12px; background:{{codeBg}}; overflow-x:auto; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13.5px; line-height:1.55"><code>{{b.text}}</code></pre></sc-if>
+<sc-if value="{{b.isCheck}}" hint-placeholder-val="{{ false }}">
+<ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px">
+<sc-for list="{{b.items}}" as="it" hint-placeholder-count="2">
+<li><button role="checkbox" aria-checked="{{it.checked}}" onClick="{{it.toggle}}" style="display:flex; align-items:center; gap:10px; min-height:36px; padding:0; border:0; background:none; color:{{ink}}; text-align:left; font-size:15.5px">
+<span style="flex:0 0 18px; width:18px; height:18px; box-sizing:border-box; border-radius:5px; border:2px solid {{it.ring}}; background:{{it.fill}}; display:grid; place-items:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:{{it.op}}"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span style="text-decoration:{{it.deco}}; opacity:{{it.textOp}}">{{it.text}}</span>
+</button></li>
+</sc-for>
+</ul>
+</sc-if>
+</sc-for>
+<label for="nx-ed-draft" class="nx-sr">Viết tiếp</label>
+<textarea id="nx-ed-draft" rows="4" placeholder="Viết tiếp… Gõ / để chèn tiêu đề, checklist, đoạn code hoặc liên kết" value="{{ed.draft}}" onChange="{{ed.setDraft}}" style="width:100%; box-sizing:border-box; padding:10px 0; border:0; border-top:1px dashed {{cardLine}}; background:transparent; color:{{ink}}; font-family:inherit; font-size:15.5px; line-height:1.65; resize:vertical"></textarea>
+</div>
+</article>
+</sc-if>
+
+</section>
+</div>
+</sc-if>
 <sc-if value="{{isSoon}}" hint-placeholder-val="{{ false }}">
 <section style="box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:12px; padding:56px 24px; text-align:center; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1f6f78" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{soonIcon}}"></path></svg>
@@ -187,25 +387,64 @@ Ngắm cảnh</button>
 <sc-if value="{{isRelax}}" hint-placeholder-val="{{ false }}">
 <div style="align-self:flex-start; width:100%; max-width:440px; display:flex; flex-direction:column; gap:14px">
 
-<section aria-label="Đồng hồ" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}; gap:6px">
-<div style="font-size:64px; font-weight:300; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums">{{clock}}</div>
-<div style="font-size:15px; color:{{muted}}">{{dateText}}</div>
-</section>
-
 <section aria-labelledby="nx-h-rx" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
 <h2 id="nx-h-rx" style="margin:0; font-size:18px; font-weight:800">Chuyển động nền</h2>
 <label for="nx-rx-lv" style="font-size:14px; font-weight:700">Mức: {{levelLabel}}</label>
 <input id="nx-rx-lv" type="range" min="0" max="4" step="1" value="{{level}}" onChange="{{setLevel}}" aria-valuetext="{{levelLabel}}" style="width:100%; height:28px; margin:0; accent-color:#1f6f78; cursor:pointer">
 <div aria-hidden="true" style="display:flex; justify-content:space-between; margin-top:-6px; font-size:12px; color:{{muted}}"><span>Tĩnh</span><span>Rất nhẹ</span><span>Nhẹ</span><span>Vừa</span><span>Sống động</span></div>
 <p style="margin:0; font-size:14px; line-height:1.5; color:{{muted}}">{{levelDesc}}</p>
+<sc-if value="{{focusing}}" hint-placeholder-val="{{ false }}"><p style="margin:0; font-size:13px; font-weight:600; color:#1f6f78">Đang trong phiên tập trung: nền tạm đứng yên.</p></sc-if>
 <button role="switch" aria-checked="{{calm}}" onClick="{{toggleCalm}}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:0; border:0; background:none; color:{{ink}}; text-align:left">
 <span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:700">Giảm chuyển động khi làm việc</span><span style="font-size:13px; color:{{muted}}">Các trang làm việc tối đa mức Nhẹ</span></span>
 <span aria-hidden="true" style="flex:0 0 44px; width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{calmTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{calmKnob}}); transition:transform .2s"></span></span>
 </button>
 </section>
 
-<section aria-labelledby="nx-h-snd" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}; gap:8px">
-<h2 id="nx-h-snd" style="margin:0; font-size:18px; font-weight:800">Âm thanh nền</h2>
+<section aria-labelledby="nx-h-snd" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px">
+<h2 id="nx-h-snd" style="margin:0; font-size:18px; font-weight:800">Âm nhạc</h2>
+<div role="tablist" aria-label="Nguồn âm thanh" style="display:flex; gap:2px; padding:3px; border-radius:20px; background:{{track}}"><sc-for list="{{musicTabs}}" as="tb" hint-placeholder-count="2"><button role="tab" aria-selected="{{tb.sel}}" class="{{tb.cls}}" onClick="{{tb.pick}}" style="min-height:34px; padding:0 12px; border:0; border-radius:17px; background:transparent; color:{{ink}}; font-size:13px; font-weight:700">{{tb.label}}</button></sc-for></div>
+</div>
+<sc-if value="{{tabSpotify}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{spOff}}" hint-placeholder-val="{{ true }}">
+<p style="margin:0; font-size:14px; line-height:1.5; color:{{muted}}">Kết nối tài khoản Spotify Premium để phát playlist của bạn ngay trong Nexus, kèm tự tạm dừng khi nghỉ Pomodoro.</p>
+<button onClick="{{spConnect}}" style="align-self:flex-start; min-height:44px; padding:0 20px; display:inline-flex; align-items:center; gap:8px; border-radius:22px; border:0; background:#1ed760; color:#08130b; font-size:14px; font-weight:800"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"></path></svg>Kết nối Spotify</button>
+<p style="margin:0; font-size:12px; color:{{muted}}">Yêu cầu Spotify Premium. Bản xem trước chỉ mô phỏng, chưa phát nhạc thật.</p>
+</sc-if>
+<sc-if value="{{spOn}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; align-items:center; gap:12px">
+<span aria-hidden="true" style="flex:0 0 56px; width:56px; height:56px; border-radius:12px; background:{{sp.cover}}"></span>
+<div style="flex:1 1 auto; min-width:0">
+<div style="font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{sp.track}}</div>
+<div style="font-size:13px; color:{{muted}}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{sp.artist}} · {{sp.list}}</div>
+<div style="margin-top:2px; font-size:12px; font-weight:700; color:#1f9d55">Đang phát trên Nexus</div>
+</div>
+</div>
+<div>
+<div role="progressbar" aria-label="Tiến độ bài hát" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{sp.pctNum}}" style="height:6px; border-radius:3px; background:{{track}}; overflow:hidden"><div style="height:100%; width:{{sp.pct}}; border-radius:3px; background:#1f6f78"></div></div>
+<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:{{muted}}; font-variant-numeric:tabular-nums"><span>{{sp.pos}}</span><span>{{sp.len}}</span></div>
+</div>
+<div style="display:flex; align-items:center; justify-content:center; gap:12px">
+<button onClick="{{sp.prev}}" aria-label="Bài trước" style="width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; border-radius:22px; background:transparent; color:{{ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 20L9 12l10-8zM5 19V5"></path></svg></button>
+<button onClick="{{sp.toggle}}" aria-label="{{sp.playLabel}}" style="width:52px; height:52px; padding:0; display:grid; place-items:center; border:0; border-radius:26px; background:#1f6f78; color:#fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sp.playIcon}}"></path></svg></button>
+<button onClick="{{sp.next}}" aria-label="Bài tiếp theo" style="width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; border-radius:22px; background:transparent; color:{{ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l10 8-10 8zM19 5v14"></path></svg></button>
+</div>
+<div style="display:flex; align-items:center; gap:10px">
+<span style="display:grid; color:{{muted}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></svg></span>
+<input id="nx-sp-vol" type="range" min="0" max="100" step="5" value="{{sp.vol}}" onChange="{{sp.setVol}}" aria-label="Âm lượng Spotify" style="flex:1 1 auto; min-width:0; height:28px; margin:0; accent-color:#1f6f78">
+</div>
+<span id="nx-sp-pl" style="font-size:13px; font-weight:700; color:{{muted}}">Playlist</span>
+<div role="group" aria-labelledby="nx-sp-pl" style="display:flex; flex-wrap:wrap; gap:6px">
+<sc-for list="{{sp.lists}}" as="pl" hint-placeholder-count="4"><button class="nx-p" onClick="{{pl.pick}}" aria-pressed="{{pl.pressed}}" style="min-height:36px; padding:0 12px; border-radius:18px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:13px; font-weight:600">{{pl.name}}</button></sc-for>
+</div>
+<button role="switch" aria-checked="{{spAuto}}" onClick="{{toggleSpAuto}}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:0; border:0; background:none; color:{{ink}}; text-align:left">
+<span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:700">Tạm dừng nhạc khi nghỉ</span><span style="font-size:13px; color:{{muted}}">Phát lại khi vào phiên tập trung kế tiếp</span></span>
+<span aria-hidden="true" style="flex:0 0 44px; width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{spAutoTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{spAutoKnob}}); transition:transform .2s"></span></span>
+</button>
+<button onClick="{{spDisconnect}}" style="align-self:flex-start; min-height:36px; padding:0 4px; border:0; background:none; color:{{muted}}; font-size:13px; font-weight:600; text-decoration:underline">Ngắt kết nối Spotify</button>
+</sc-if>
+</sc-if>
+<sc-if value="{{tabAmbient}}" hint-placeholder-val="{{ false }}">
 <sc-for list="{{sounds}}" as="sd" hint-placeholder-count="4">
 <div style="display:flex; align-items:center; gap:12px">
 <button class="nx-p" onClick="{{sd.toggle}}" aria-pressed="{{sd.pressed}}" style="flex:0 0 132px; min-height:44px; padding:0 12px; display:flex; align-items:center; gap:8px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">
@@ -216,10 +455,55 @@ Ngắm cảnh</button>
 </div>
 </sc-for>
 <p style="margin:0; font-size:12px; color:{{muted}}">Bản xem trước chưa phát âm thanh.</p>
+</sc-if>
 </section>
 
 <section aria-labelledby="nx-h-tm" style="box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 22px; border-radius:24px; background:{{panelBg}}; backdrop-filter:blur(16px); border:1px solid {{panelLine}}">
-<h2 id="nx-h-tm" style="margin:0; font-size:18px; font-weight:800">Hẹn giờ nghỉ</h2>
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px">
+<h2 id="nx-h-tm" style="margin:0; font-size:18px; font-weight:800">Hẹn giờ</h2>
+<div role="tablist" aria-label="Chế độ hẹn giờ" style="display:flex; gap:2px; padding:3px; border-radius:20px; background:{{track}}"><sc-for list="{{timerTabs}}" as="tb" hint-placeholder-count="2"><button role="tab" aria-selected="{{tb.sel}}" class="{{tb.cls}}" onClick="{{tb.pick}}" style="min-height:34px; padding:0 12px; border:0; border-radius:17px; background:transparent; color:{{ink}}; font-size:13px; font-weight:700">{{tb.label}}</button></sc-for></div>
+</div>
+<sc-if value="{{tabPomo}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Mẫu Pomodoro" style="display:flex; flex-wrap:wrap; gap:6px">
+<sc-for list="{{pomPresets}}" as="pp" hint-placeholder-count="3"><button class="nx-p" onClick="{{pp.pick}}" aria-pressed="{{pp.pressed}}" style="min-height:36px; padding:0 12px; border-radius:18px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:13px; font-weight:600">{{pp.label}}</button></sc-for>
+</div>
+<sc-if value="{{pomCustomOn}}" hint-placeholder-val="{{ false }}">
+<div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 12px">
+<sc-for list="{{pomFields}}" as="pf" hint-placeholder-count="4">
+<label style="display:flex; flex-direction:column; gap:4px; font-size:12.5px; font-weight:600; color:{{muted}}">{{pf.label}}<input type="number" inputmode="numeric" min="1" max="{{pf.max}}" step="1" value="{{pf.value}}" onChange="{{pf.set}}" style="min-height:40px; box-sizing:border-box; padding:0 10px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; font-variant-numeric:tabular-nums"></label>
+</sc-for>
+</div>
+</sc-if>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:18px">
+<div style="position:relative; flex:0 0 132px; width:132px; height:132px">
+<svg viewBox="0 0 120 120" width="132" height="132" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="{{track}}" stroke-width="8"></circle><circle cx="60" cy="60" r="52" fill="none" stroke="{{pomColor}}" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="{{pomOffset}}" transform="rotate(-90 60 60)"></circle></svg>
+<div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center">
+<span role="timer" aria-live="off" style="font-size:30px; font-weight:400; letter-spacing:-.03em; font-variant-numeric:tabular-nums">{{pomTime}}</span>
+<span style="font-size:12px; font-weight:700; color:{{pomColor}}">{{pomPhaseShort}}</span>
+</div>
+</div>
+<div style="flex:1 1 160px; min-width:0; display:flex; flex-direction:column; gap:8px">
+<div style="font-size:15px; font-weight:800">{{pomTitle}}</div>
+<div aria-label="{{pomDotsLabel}}" role="img" style="display:flex; gap:6px"><sc-for list="{{pomDots}}" as="pd" hint-placeholder-count="4"><span style="width:10px; height:10px; border-radius:50%; box-sizing:border-box; border:2px solid {{pomColor}}; background:{{pd.fill}}"></span></sc-for></div>
+<label for="nx-pom-task" style="font-size:12.5px; font-weight:600; color:{{muted}}">Gắn với việc</label>
+<select id="nx-pom-task" value="{{pomTask}}" onChange="{{setPomTask}}" style="min-height:40px; box-sizing:border-box; padding:0 10px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; width:100%">
+<option value="">Không gắn</option>
+<sc-for list="{{pomTaskOpts}}" as="po" hint-placeholder-count="4"><option value="{{po.id}}">{{po.title}}</option></sc-for>
+</select>
+<sc-if value="{{pomHasTask}}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px; color:{{muted}}">{{pomTaskCount}}</span></sc-if>
+</div>
+</div>
+<div style="display:flex; flex-wrap:wrap; gap:8px">
+<button onClick="{{pomToggle}}" style="min-height:44px; padding:0 20px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700; display:inline-flex; align-items:center; gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pomPlayIcon}}"></path></svg>{{pomPlayLabel}}</button>
+<button onClick="{{pomSkip}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Bỏ qua</button>
+<button onClick="{{pomReset}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Đặt lại</button>
+</div>
+<button role="switch" aria-checked="{{pomAuto}}" onClick="{{togglePomAuto}}" style="display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:44px; padding:0; border:0; background:none; color:{{ink}}; text-align:left">
+<span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:700">Tự bắt đầu giai đoạn kế</span><span style="font-size:13px; color:{{muted}}">Hết giờ tập trung sẽ tự sang giờ nghỉ và ngược lại</span></span>
+<span aria-hidden="true" style="flex:0 0 44px; width:44px; height:26px; box-sizing:border-box; border-radius:13px; padding:3px; background:{{pomAutoTrack}}; transition:background .2s"><span style="display:block; width:20px; height:20px; border-radius:50%; background:#fff; transform:translateX({{pomAutoKnob}}); transition:transform .2s"></span></span>
+</button>
+</sc-if>
+<sc-if value="{{tabBreak}}" hint-placeholder-val="{{ false }}">
 <sc-if value="{{timerIdle}}" hint-placeholder-val="{{ true }}">
 <div role="group" aria-label="Chọn thời gian nghỉ" style="display:flex; flex-wrap:wrap; gap:8px">
 <sc-for list="{{timerOpts}}" as="to" hint-placeholder-count="3">
@@ -245,6 +529,7 @@ Ngắm cảnh</button>
 <button onClick="{{goToday}}" style="min-height:44px; padding:0 18px; border-radius:22px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Về Hôm nay</button>
 <button onClick="{{resetTimer}}" style="min-height:44px; padding:0 16px; border-radius:22px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Nghỉ thêm</button>
 </div>
+</sc-if>
 </sc-if>
 </section>
 
@@ -350,6 +635,89 @@ Ngắm cảnh</button>
 <p role="status" style="position:absolute; left:50%; top:24px; transform:translateX(-50%); z-index:3; margin:0; padding:10px 18px; border-radius:18px; background:{{panelBg}}; backdrop-filter:blur(16px); font-size:14px; color:{{ink}}; text-align:center">Rê chuột sang mép trái, nhấn Esc hoặc chạm màn hình để hiện lại</p>
 </sc-if>
 </sc-if>
+<sc-if value="{{taskModalOn}}" hint-placeholder-val="{{ false }}">
+<div data-ov="1" onClick="{{onOverlay}}" style="position:absolute; inset:0; z-index:40; display:grid; place-items:center; padding:24px; box-sizing:border-box; background:rgba(8,14,20,.45)">
+<div role="dialog" aria-modal="true" aria-labelledby="nx-tm-title" style="width:min(640px, 100%); max-height:100%; overflow-y:auto; box-sizing:border-box; display:flex; flex-direction:column; gap:6px; padding:20px 24px 22px; border-radius:20px; background:{{menuBg}}; color:{{ink}}; border:1px solid {{cardLine}}; box-shadow:0 24px 60px rgba(0,0,0,.3)">
+<div style="display:flex; align-items:flex-start; gap:10px">
+<label for="nx-tm-title" class="nx-sr">Tên việc</label>
+<input id="nx-tm-title" value="{{tm.title}}" onChange="{{tm.setTitle}}" placeholder="Tên việc" style="flex:1 1 auto; min-width:0; padding:4px 0; border:0; background:transparent; color:{{ink}}; font-family:inherit; font-size:24px; font-weight:800">
+<button onClick="{{closeModal}}" aria-label="Đóng" style="flex:0 0 40px; width:40px; height:40px; padding:0; display:grid; place-items:center; border:0; border-radius:20px; background:{{cardBg}}; color:{{ink}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-height:44px"><label for="nx-tm-course" style="flex:0 0 120px; font-size:13.5px; font-weight:600; color:{{muted}}">Môn</label>
+<select id="nx-tm-course" value="{{tm.course}}" onChange="{{tm.setCourse}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<option value="">Cá nhân</option><option value="SWD392">SWD392</option><option value="MMA301">MMA301</option><option value="SDN302">SDN302</option><option value="EXE101">EXE101</option>
+</select></div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-height:44px"><span id="nx-tm-st" style="flex:0 0 120px; font-size:13.5px; font-weight:600; color:{{muted}}">Trạng thái</span>
+<div role="group" aria-labelledby="nx-tm-st" style="display:flex; flex-wrap:wrap; gap:6px"><sc-for list="{{tm.statusOpts}}" as="o" hint-placeholder-count="3"><button class="nx-p" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="min-height:36px; padding:0 12px; border-radius:18px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:13.5px; font-weight:600">{{o.label}}</button></sc-for></div></div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-height:44px"><span id="nx-tm-pr" style="flex:0 0 120px; font-size:13.5px; font-weight:600; color:{{muted}}">Ưu tiên</span>
+<div role="group" aria-labelledby="nx-tm-pr" style="display:flex; flex-wrap:wrap; gap:6px"><sc-for list="{{tm.prioOpts}}" as="o" hint-placeholder-count="3"><button class="nx-p" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="min-height:36px; padding:0 12px; border-radius:18px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:13.5px; font-weight:600">{{o.label}}</button></sc-for></div></div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-height:44px"><span id="nx-tm-dt" style="flex:0 0 120px; font-size:13.5px; font-weight:600; color:{{muted}}">Ngày giờ</span>
+<input id="nx-tm-date" type="date" aria-label="Ngày" value="{{tm.date}}" onChange="{{tm.setDate}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<input id="nx-tm-time" type="time" aria-label="Giờ" value="{{tm.time}}" onChange="{{tm.setTime}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<sc-if value="{{tm.late}}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:{{lateColor}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M5 3L2 6M22 6l-3-3"></path></svg>Quá hạn</span></sc-if>
+</div>
+<div style="margin-top:8px; padding-top:12px; border-top:1px solid {{cardLine}}">
+<h3 style="margin:0 0 6px; font-size:14px; font-weight:800">Việc con <span style="font-weight:600; color:{{muted}}">{{tm.subCount}}</span></h3>
+<ul style="list-style:none; margin:0; padding:0">
+<sc-for list="{{tm.subs}}" as="sb" hint-placeholder-count="2">
+<li><button role="checkbox" aria-checked="{{sb.checked}}" onClick="{{sb.toggle}}" style="display:flex; align-items:center; gap:10px; min-height:36px; padding:0; border:0; background:none; color:{{ink}}; text-align:left; font-size:14px">
+<span style="flex:0 0 18px; width:18px; height:18px; box-sizing:border-box; border-radius:5px; border:2px solid {{sb.ring}}; background:{{sb.fill}}; display:grid; place-items:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:{{sb.op}}"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span style="text-decoration:{{sb.deco}}; opacity:{{sb.textOp}}">{{sb.text}}</span></button></li>
+</sc-for>
+</ul>
+<input id="nx-tm-sub" placeholder="+ Thêm việc con, nhấn Enter" aria-label="Thêm việc con" value="{{subDraft}}" onChange="{{setSubDraft}}" onKeyDown="{{subKey}}" style="width:100%; min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; margin-top:4px">
+</div>
+<div style="margin-top:8px; padding-top:12px; border-top:1px solid {{cardLine}}">
+<label for="nx-tm-note" style="display:block; margin-bottom:6px; font-size:14px; font-weight:800">Ghi chú</label>
+<textarea id="nx-tm-note" rows="3" value="{{tm.note}}" onChange="{{tm.setNote}}" placeholder="Thêm ghi chú ngắn" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; line-height:1.5; resize:vertical"></textarea>
+</div>
+<div style="margin-top:8px; padding-top:12px; border-top:1px solid {{cardLine}}; display:flex; flex-direction:column; gap:8px">
+<h3 style="margin:0; display:flex; align-items:center; gap:6px; font-size:14px; font-weight:800"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 1 0-5.7l3-3a4 4 0 0 1 5.7 5.7l-1.5 1.5M14 10a4 4 0 0 1 0 5.7l-3 3a4 4 0 0 1-5.7-5.7l1.5-1.5"></path></svg>Ghi chú liên kết</h3>
+<div style="display:flex; flex-wrap:wrap; gap:6px">
+<sc-for list="{{tm.links}}" as="ln" hint-placeholder-count="1">
+<span style="display:inline-flex; align-items:center; border-radius:16px; border:1px solid {{cardLine}}; background:{{cardBg}}">
+<button onClick="{{ln.open}}" style="min-height:32px; padding:0 4px 0 12px; border:0; background:none; color:{{ink}}; font-size:13px; font-weight:600">{{ln.title}}</button>
+<button onClick="{{ln.remove}}" aria-label="{{ln.removeLabel}}" style="width:32px; height:32px; padding:0; display:grid; place-items:center; border:0; background:none; color:{{muted}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+</span>
+</sc-for>
+<label for="nx-tm-link" class="nx-sr">Liên kết ghi chú</label>
+<select id="nx-tm-link" value="" onChange="{{tm.addLink}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px; min-height:32px">
+<option value="">+ Liên kết ghi chú…</option>
+<sc-for list="{{tm.linkOpts}}" as="lo" hint-placeholder-count="3"><option value="{{lo.id}}">{{lo.title}}</option></sc-for>
+</select>
+</div>
+</div>
+<div style="margin-top:8px; padding-top:12px; border-top:1px solid {{cardLine}}">
+<h3 style="margin:0 0 8px; display:flex; align-items:center; gap:6px; font-size:14px; font-weight:800"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"></path></svg>File đính kèm</h3>
+<div style="padding:14px; border-radius:12px; border:1.5px dashed {{cardLine}}; font-size:13px; color:{{muted}}; text-align:center">Kéo thả file vào đây. Bản xem trước chưa lưu file.</div>
+</div>
+<div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:12px">
+<button onClick="{{tm.remove}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600; color:{{danger}}; border-color:{{dangerLine}}">Xóa việc</button>
+<button onClick="{{closeModal}}" style="min-height:40px; padding:0 16px; border-radius:20px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Xong</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{newNoteOn}}" hint-placeholder-val="{{ false }}">
+<div data-ov="1" onClick="{{onOverlay}}" style="position:absolute; inset:0; z-index:40; display:grid; place-items:center; padding:24px; box-sizing:border-box; background:rgba(8,14,20,.45)">
+<div role="dialog" aria-modal="true" aria-labelledby="nx-nn-h" style="width:min(480px, 100%); box-sizing:border-box; display:flex; flex-direction:column; gap:14px; padding:22px 24px; border-radius:20px; background:{{menuBg}}; color:{{ink}}; border:1px solid {{cardLine}}; box-shadow:0 24px 60px rgba(0,0,0,.3)">
+<h2 id="nx-nn-h" style="margin:0; font-size:20px; font-weight:800">Ghi chú mới</h2>
+<label for="nx-nn-cat" style="font-size:14px; font-weight:700">Mục</label>
+<select id="nx-nn-cat" value="{{nn.cat}}" onChange="{{nn.setCat}}" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<sc-for list="{{nn.catOpts}}" as="co" hint-placeholder-count="6"><option value="{{co.id}}">{{co.name}}</option></sc-for>
+</select>
+<label for="nx-nn-title" style="font-size:14px; font-weight:700">Tiêu đề</label>
+<input id="nx-nn-title" value="{{nn.title}}" onChange="{{nn.setTitle}}" onKeyDown="{{nn.key}}" placeholder="Ví dụ: Bài 5: React hooks" style="min-height:40px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-family:inherit; font-size:14px">
+<span id="nx-nn-tpl" style="font-size:14px; font-weight:700">Mẫu</span>
+<div role="group" aria-labelledby="nx-nn-tpl" style="display:flex; flex-wrap:wrap; gap:6px"><sc-for list="{{nn.tplOpts}}" as="o" hint-placeholder-count="3"><button class="nx-p" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="min-height:36px; padding:0 12px; border-radius:18px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:13.5px; font-weight:600">{{o.label}}</button></sc-for></div>
+<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px">
+<button onClick="{{nn.cancel}}" style="min-height:40px; padding:0 14px; border-radius:20px; border:1px solid {{cardLine}}; background:{{cardBg}}; color:{{ink}}; font-size:14px; font-weight:600">Hủy</button>
+<button onClick="{{nn.create}}" style="min-height:40px; padding:0 16px; border-radius:20px; border:0; background:#1f6f78; color:#fff; font-size:14px; font-weight:700">Tạo ghi chú</button>
+</div>
+</div>
+</div>
+</sc-if>
 <sc-if value="{{noticeOn}}" hint-placeholder-val="{{ false }}">
 <p role="status" style="position:absolute; left:50%; bottom:24px; transform:translateX(-50%); z-index:30; max-width:calc(100% - 40px); box-sizing:border-box; margin:0; padding:12px 20px; border-radius:18px; background:{{menuBg}}; border:1px solid {{cardLine}}; box-shadow:0 10px 30px rgba(0,0,0,.18); font-size:14px; color:{{ink}}">{{notice}}</p>
 </sc-if>
@@ -359,12 +727,77 @@ Ngắm cảnh</button>
 class Component extends DCLogic {
 constructor(props) {
 super(props);
+// Keep the skyline top (Landmark 81 spire, y = 20) visible on screens wider than 16:9: crop the river instead of the sky.
+this.sceneRef = (el) => {
+  if (this.sceneRO) { this.sceneRO.disconnect(); this.sceneRO = null; }
+  if (!el) return;
+  const fit = () => {
+    const svg = el.querySelector('svg');
+    const r = el.getBoundingClientRect();
+    if (!svg || !r.width || !r.height) return;
+    const visibleH = (1600 * r.height) / r.width;
+    if (visibleH >= 900) svg.setAttribute('viewBox', '0 0 1600 900');
+    else svg.setAttribute('viewBox', '0 ' + Math.min(20, 900 - visibleH).toFixed(1) + ' 1600 ' + visibleH.toFixed(1));
+  };
+  fit();
+  if (typeof ResizeObserver !== 'undefined') { this.sceneRO = new ResizeObserver(fit); this.sceneRO.observe(el); }
+};
 this.state = {
 themeMode: 'light', level: 4, calm: true, veil: null, blur: null, active: 'plan', n: 0,
 remindAt: '07:00', remindBefore: 15, chime: true, menu: false, notice: '', timerEnd: 0, timerDone: false,
 logo: 'cityN', customMin: '20', settingsTab: 'ui',
 sounds: { rain: [false, 60], river: [false, 50], street: [false, 40], lofi: [false, 50] },
 scenic: false, edge: false, bottom: false, hint: false, collapsed: false,
+planTasks: (() => {
+  const d = (o) => { const x = new Date(); x.setDate(x.getDate() + o); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  return [
+  { id: 'p1', title: 'Hoàn thiện API', course: 'SWD392', status: 'doing', prio: 'high', date: d(0), time: '16:00', note: 'Check PR • Hoàn thiện API • Tách backlog', subs: [{ t: 'Check PR', done: true }, { t: 'Hoàn thiện API', done: false }, { t: 'Tách backlog', done: false }], links: ['n2'] },
+  { id: 'p2', title: 'Nộp CP3', course: 'EXE101', status: 'todo', prio: 'high', date: d(-2), time: '23:59', note: 'Chapter 2 (từ 2.4 đến 2.5)', subs: [], links: [] },
+  { id: 'p3', title: 'Giải đề PE', course: 'MMA301', status: 'doing', prio: 'mid', date: d(1), time: '19:30', note: 'Đã làm PE, chưa tìm hiểu Firebase', subs: [], links: ['n3'] },
+  { id: 'p4', title: 'Thi thử', course: 'SWD392', status: 'todo', prio: 'high', date: d(2), time: '08:00', note: '', subs: [], links: [] },
+  { id: 'p5', title: 'Làm assignment 5', course: 'SDN302', status: 'todo', prio: 'high', date: d(3), time: '23:00', note: 'Assignment lấy điểm bonus', subs: [], links: [] },
+  { id: 'p6', title: 'Hoàn thành MVP, soạn slide', course: 'EXE101', status: 'doing', prio: 'high', date: d(4), time: '17:00', note: 'Soạn slide và kịch bản demo', subs: [{ t: 'Slide', done: false }, { t: 'Kịch bản demo', done: false }], links: ['n6'] },
+  { id: 'p7', title: 'Báo cáo Design Pattern', course: 'SWD392', status: 'done', prio: 'mid', date: d(-3), time: '10:00', note: 'Ứng dụng liên quan tới repository, strategy', subs: [], links: ['n1'] },
+  { id: 'p8', title: 'Review assignment 3', course: 'SDN302', status: 'done', prio: 'high', date: d(-4), time: '21:00', note: 'Làm lại assignment 3 và học cách connect', subs: [], links: [] },
+  { id: 'p9', title: 'Tập Push day', course: '', status: 'done', prio: 'mid', date: d(0), time: '07:30', note: 'Ngực, vai, tay sau', subs: [], links: [] },
+  { id: 'p10', title: 'IELTS Listening 30 phút', course: '', status: 'todo', prio: 'mid', date: d(0), time: '20:00', note: 'Cambridge 18, Test 2', subs: [], links: ['n5'] },
+  { id: 'p11', title: 'Cập nhật website Gia Sư Nhà Mình', course: '', status: 'todo', prio: 'mid', date: d(1), time: '21:00', note: 'Bàn lại tagline, nội dung landing', subs: [], links: [] },
+  { id: 'p12', title: 'Đi chợ cuối tuần', course: '', status: 'todo', prio: 'low', date: d(5), time: '09:00', note: '', subs: [], links: [] }
+  ];
+})(),
+quote: 'Success isn’t always about greatness. It’s about consistency. Consistent hard work leads to success. Greatness will come.', quoteBy: 'Dwayne Johnson', quoteEdit: null, searchOpen: false,
+timerTab: 'pomo', musicTab: 'spotify', pomCounts: { p1: 2 },
+pomo: { preset: '50', custom: { focus: '50', short: '10', long: '20', every: '4' }, phase: 'focus', session: 1, running: false, endAt: 0, remain: null, auto: true, taskId: 'p1', started: false },
+sp: { on: false, playing: false, idx: 0, pos: 0, at: 0, vol: 70, list: 0, autoPause: true, pausedByPomo: false },
+planFilter: 'all', planGroup: 'type', planQuery: '', planCollapsed: {}, planAdd: {}, modalId: null, subDraft: '', pn: 12,
+noteCatList: [
+  { id: 'inbox', name: 'Hộp thư', color: '#8a9592' }, { id: 'swd', name: 'SWD392', color: '#7a56c4' }, { id: 'mma', name: 'MMA301', color: '#3a73b8' },
+  { id: 'sdn', name: 'SDN302', color: '#3a8a5a' }, { id: 'exe', name: 'EXE101', color: '#c2453c' }, { id: 'idea', name: 'Ý tưởng', color: '#d9962b' },
+  { id: 'personal', name: 'Cá nhân', color: '#a07b3c' }, { id: 'meet', name: 'Ghi chú họp', color: '#1f6f78' }
+],
+notes: [
+  { id: 'n1', cat: 'swd', title: 'Design Pattern trong dự án', edited: '3 ngày trước', pinned: true, draft: '', blocks: [
+    { k: 'p', text: 'Ghi lại các pattern nhóm đã dùng và lý do chọn, để trình bày trong buổi báo cáo.' },
+    { k: 'h', text: 'Các pattern đã dùng' },
+    { k: 'check', items: [{ t: 'Repository cho tầng truy cập dữ liệu', done: true }, { t: 'Strategy cho phần tính điểm sprint', done: true }, { t: 'Vẽ class diagram minh họa', done: false }] },
+    { k: 'code', text: 'interface ScoreStrategy {\n  score(task: Task): number;\n}' },
+    { k: 'quote', text: 'Chọn pattern vì vấn đề, không chọn vấn đề vì pattern.' } ] },
+  { id: 'n2', cat: 'meet', title: 'Họp nhóm SWD392 tuần 12', edited: 'Hôm qua', pinned: false, draft: '', blocks: [
+    { k: 'p', text: 'Thống nhất chia lại backlog và review PR trước thứ Sáu.' },
+    { k: 'check', items: [{ t: 'Luke: hoàn thiện API task', done: false }, { t: 'Cả nhóm: review PR dashboard', done: true }] } ] },
+  { id: 'n3', cat: 'mma', title: 'Firebase cơ bản', edited: '2 ngày trước', pinned: false, draft: '', blocks: [
+    { k: 'h', text: 'Cần nắm' }, { k: 'p', text: 'Authentication, Firestore, quy tắc bảo mật và cách gọi từ React Native.' } ] },
+  { id: 'n4', cat: 'idea', title: 'Ý tưởng cho Nexus', edited: 'Hôm nay', pinned: true, draft: '', blocks: [
+    { k: 'p', text: 'Bảng việc dạng dòng như Notion, ghi chú theo mục, cảnh nền Sài Gòn có chế độ đêm.' },
+    { k: 'check', items: [{ t: 'Trang Kế hoạch dạng bảng', done: true }, { t: 'Trang Ghi chú theo mục', done: true }, { t: 'Quản lý dự án môn học', done: false }] } ] },
+  { id: 'n5', cat: 'personal', title: 'Từ vựng IELTS tuần 47', edited: 'Hôm qua', pinned: false, draft: '', blocks: [
+    { k: 'p', text: 'reluctant, consistent, deadline-driven, prioritize.' } ] },
+  { id: 'n6', cat: 'exe', title: 'Tagline Gia Sư Nhà Mình', edited: '5 ngày trước', pinned: false, draft: '', blocks: [
+    { k: 'p', text: 'Ba phương án tagline để nhóm bình chọn trước buổi demo.' } ] },
+  { id: 'n7', cat: 'inbox', title: 'Xem lại bài giảng OAuth', edited: 'Hôm nay', pinned: false, draft: '', blocks: [
+    { k: 'p', text: 'Từ ô Ghi nhanh: xem lại phần refresh token.' } ] }
+],
+noteCat: 'all', noteOpen: null, noteQuery: '', catDraft: '', nn: null, nId: 7,
 tasks: [
 { id: 'a', g: 'over', when: '22/11 · 18:00', title: 'Viết wireframe 5 màn hình', tag: 'Thiết kế', done: false, star: false },
 { id: 'b', g: 'over', when: '23/11 · 20:00', title: 'Tạo repo Nexus trên GitHub', tag: 'Dự án', done: false, star: false },
@@ -377,16 +810,41 @@ tasks: [
 ]
 };
 }
+pomCfg(p) {
+  const PRE = { '50': { focus: 50, short: 10, long: 20, every: 4 }, '25': { focus: 25, short: 5, long: 15, every: 4 } };
+  if (p.preset !== 'custom') return PRE[p.preset];
+  const n = (v, d, mx) => { const x = Math.round(Number(v)); return x >= 1 && x <= mx ? x : d; };
+  return { focus: n(p.custom.focus, 50, 180), short: n(p.custom.short, 10, 60), long: n(p.custom.long, 20, 90), every: n(p.custom.every, 4, 8) };
+}
+pomRemain(p) { const cfg = this.pomCfg(p); return p.running ? Math.max(0, p.endAt - Date.now()) : (p.remain != null ? p.remain : cfg[p.phase] * 60000); }
+pomAdvance(completed) {
+  const st = this.state; const p = st.pomo; const cfg = this.pomCfg(p);
+  let phase, session = p.session; const counts = Object.assign({}, st.pomCounts);
+  if (p.phase === 'focus') { if (completed && p.taskId) counts[p.taskId] = (counts[p.taskId] || 0) + 1; phase = p.session % cfg.every === 0 ? 'long' : 'short'; }
+  else { phase = 'focus'; session = p.phase === 'long' ? 1 : p.session + 1; }
+  const run = completed ? p.auto : p.running;
+  const np = Object.assign({}, p, { phase: phase, session: session, remain: null, running: run, endAt: run ? Date.now() + cfg[phase] * 60000 : 0, started: true });
+  let sp = st.sp;
+  if (sp.on && sp.autoPause) {
+    if (phase !== 'focus' && sp.playing) sp = Object.assign({}, sp, { playing: false, pos: sp.pos + (Date.now() - sp.at) / 1000, pausedByPomo: true });
+    else if (phase === 'focus' && sp.pausedByPomo && run) sp = Object.assign({}, sp, { playing: true, at: Date.now(), pausedByPomo: false });
+  }
+  const msg = phase === 'focus' ? 'Hết giờ nghỉ. Bắt đầu phiên tập trung ' + session + '.' : (phase === 'long' ? 'Xong ' + cfg.every + ' phiên. Nghỉ dài ' + cfg.long + ' phút nhé.' : 'Xong phiên tập trung. Nghỉ ' + cfg.short + ' phút.');
+  this.setState({ pomo: np, pomCounts: counts, sp: sp, notice: completed ? msg : st.notice });
+  if (completed) { clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => this.setState({ notice: '' }), 4000); }
+}
 componentDidMount() {
 this.lastMin = -1;
 this.tick = setInterval(() => {
   const st = this.state;
   if (st.timerEnd && Date.now() >= st.timerEnd) { this.setState({ timerEnd: 0, timerDone: true }); return; }
+  if (st.pomo.running && Date.now() >= st.pomo.endAt) { this.pomAdvance(true); return; }
+  if (st.pomo.running || (st.sp.on && st.sp.playing)) { this.forceUpdate(); return; }
   const m = new Date().getMinutes();
   if (st.timerEnd || (st.active === 'relax' && m !== this.lastMin)) { this.lastMin = m; this.forceUpdate(); }
 }, 1000);
 }
-componentWillUnmount() { clearInterval(this.tick); clearTimeout(this.hintTimer); clearTimeout(this.noticeTimer); }
+componentWillUnmount() { if (this.sceneRO) this.sceneRO.disconnect(); clearInterval(this.tick); clearTimeout(this.hintTimer); clearTimeout(this.noticeTimer); }
 renderVals() {
 const s = this.state;
 const now = new Date();
@@ -408,7 +866,9 @@ const NAV = [
 { id: 'settings', label: 'Cài đặt', icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6' }
 ];
 const act = NAV.filter((n) => n.id === s.active)[0];
-const isPlan = s.active === 'plan' || s.active === 'today';
+const isPlan = s.active === 'today';
+const isPlanTable = s.active === 'plan';
+const isNotes = s.active === 'note';
 const isRelax = s.active === 'relax';
 const scenicOn = isRelax && s.scenic;
 const collapsed = s.collapsed && !scenicOn;
@@ -419,7 +879,8 @@ const enter = () => {
 };
 const exit = () => this.setState({ scenic: false, edge: false, bottom: false, hint: false });
 const isSettings = s.active === 'settings';
-const level = isRelax || !s.calm ? s.level : Math.min(s.level, 2);
+const focusing = s.pomo.running && s.pomo.phase === 'focus';
+const level = focusing ? 0 : (isRelax || !s.calm ? s.level : Math.min(s.level, 2));
 const LV = ['Tĩnh', 'Rất nhẹ', 'Nhẹ', 'Vừa', 'Sống động'];
 const LVD = ['Cảnh đứng yên hoàn toàn.', 'Mây trôi, sao lấp lánh khi trời tối.', 'Thêm mặt sông gợn sóng và du thuyền bập bềnh.', 'Thêm ghe chèo qua sông.', 'Thêm xe máy và bảng LED chạy chữ khi trời tối.'];
 const MOT = [['still', 'Tĩnh'], ['soft', 'Nhẹ'], ['live', 'Sống động']];
@@ -491,16 +952,135 @@ const STABS = [
 ['account', 'Tài khoản', 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'Thông tin đăng nhập và dữ liệu của bạn.']
 ];
 const curTab = STABS.filter((x) => x[0] === s.settingsTab)[0] || STABS[0];
+
+// ---------------- plan table
+const COURSE = { SWD392: ['#e6dcf7', '#5b3a9a'], MMA301: ['#d9e6f7', '#2c5a92'], SDN302: ['#d8efe0', '#2b6b45'], EXE101: ['#f8dcd8', '#9b2c22'], '': ['#ece6d8', '#6b5a2e'] };
+const STATUS = { todo: ['Chưa bắt đầu', '#e7e9e8', '#3f4a48', '#8a9592'], doing: ['Đang thực hiện', '#dbe8f7', '#24548a', '#2f6f9c'], done: ['Xong', '#dcefe2', '#256b40', '#3f8a6a'] };
+const PRIO = { high: ['Cao', '#f8dcd8', '#9b2c22'], mid: ['Trung bình', '#f6e8c9', '#7a5410'], low: ['Thấp', '#e7e9e8', '#3f4a48'] };
+const NEXT = { todo: 'doing', doing: 'done', done: 'todo' };
+const lateColor = night ? '#ff8a80' : '#b3261e';
+const ymd = (x) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+const todayStr = ymd(now);
+const dayDiff = (ds) => Math.round((new Date(ds + 'T00:00') - new Date(todayStr + 'T00:00')) / 86400000);
+const isLate = (tk) => tk.status !== 'done' && !!tk.date && new Date(tk.date + 'T' + (tk.time || '23:59')) < now;
+const fmtWhen = (tk) => { if (!tk.date) return 'Chưa đặt'; const dd = dayDiff(tk.date); const p = tk.date.split('-'); const day = dd === 0 ? 'Hôm nay' : dd === 1 ? 'Ngày mai' : dd === -1 ? 'Hôm qua' : p[2] + '/' + p[1]; return day + (tk.time ? ' · ' + tk.time : ''); };
+const setTask = (id, patch) => this.setState({ planTasks: this.state.planTasks.map((x) => (x.id === id ? Object.assign({}, x, patch) : x)) });
+const newTask = (course, title) => { const id = 'p' + (this.state.pn + 1); const tk = { id: id, title: title || '', course: course, status: 'todo', prio: 'mid', date: todayStr, time: '20:00', note: '', subs: [], links: [] }; this.setState({ pn: this.state.pn + 1, planTasks: this.state.planTasks.concat([tk]), modalId: id, subDraft: '' }); };
+const inFilter = (tk) => {
+  if (s.planFilter === 'open' && tk.status === 'done') return false;
+  if (s.planFilter === 'late' && !isLate(tk)) return false;
+  if (s.planFilter === 'week') { if (!tk.date) return false; const dd = dayDiff(tk.date); if (dd < 0 || dd > 6) return false; }
+  return true;
+};
+const q = s.planQuery.trim().toLowerCase();
+const visible = s.planTasks.filter((tk) => inFilter(tk) && (!q || (tk.title + ' ' + tk.note).toLowerCase().indexOf(q) >= 0));
+const sortKey = (tk) => (tk.status === 'done' ? '2' : isLate(tk) ? '0' : '1') + (tk.date || '9999') + (tk.time || '');
+visible.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
+const GROUPS = [['all', 'Tất cả việc']];
+const inGroup = () => true;
+const mkRow = (tk) => { const late = isLate(tk); const st = STATUS[tk.status]; const pr = PRIO[tk.prio]; const cc = COURSE[tk.course] || COURSE['']; const done = tk.status === 'done';
+  return { id: tk.id, title: tk.title || 'Chưa đặt tên', note: tk.note || '', course: tk.course || 'Cá nhân', cBg: cc[0], cFg: cc[1],
+    status: st[0], sBg: st[1], sFg: st[2], sDot: st[3], statusLabel: 'Trạng thái: ' + st[0] + '. Bấm để đổi', prio: pr[0], pBg: pr[1], pFg: pr[2],
+    when: fmtWhen(tk), late: late, dateColor: late ? lateColor : 'inherit', dateWeight: late ? '700' : '500', bar: late ? lateColor : 'transparent',
+    deco: done ? 'line-through' : 'none', op: done ? '0.55' : '1', ring: done ? '#1f6f78' : soft, fillBg: done ? '#1f6f78' : 'transparent', checkOp: done ? '1' : '0',
+    pressed: done ? 'true' : 'false', checkLabel: (done ? 'Bỏ hoàn thành: ' : 'Hoàn thành: ') + (tk.title || 'việc'),
+    toggle: () => setTask(tk.id, { status: done ? 'todo' : 'done' }), cycle: () => setTask(tk.id, { status: NEXT[tk.status] }),
+    open: () => this.setState({ modalId: tk.id, subDraft: '' }) }; };
+const planGroups = GROUPS.map((g) => { const key = g[0]; const items = visible.filter((tk) => inGroup(key, tk)); const open = true; const cc = key === 'course' ? ['#d6ece9', '#1f5f68'] : (COURSE[key] || COURSE['']);
+  const addCourse = '';
+  return { key: key, title: g[1], count: String(items.length), bg: cc[0], fg: cc[1], open: open, expanded: open ? 'true' : 'false', rot: open ? '0deg' : '-90deg',
+    toggle: () => { const c = Object.assign({}, this.state.planCollapsed); c[key] = !c[key]; this.setState({ planCollapsed: c }); },
+    rows: items.map(mkRow), addId: 'nx-add-' + (key || 'personal'), addLabel: 'Thêm việc vào nhóm ' + g[1], addVal: s.planAdd[key] || '',
+    setAdd: (e) => { const a = Object.assign({}, this.state.planAdd); a[key] = e.target.value; this.setState({ planAdd: a }); },
+    addKey: (e) => { if (e.key !== 'Enter') return; const v = (this.state.planAdd[key] || '').trim(); if (!v) return; const a = Object.assign({}, this.state.planAdd); a[key] = ''; this.setState({ planAdd: a }); newTask(addCourse, v); } }; });
+const FILTERS = [['all', 'Tất cả', () => true], ['open', 'Chưa xong', (tk) => tk.status !== 'done'], ['late', 'Quá hạn', isLate]];
+// ---------------- task modal
+const mt = s.planTasks.filter((x) => x.id === s.modalId)[0];
+const noteById = (id) => s.notes.filter((n) => n.id === id)[0];
+const tm = mt ? {
+  title: mt.title, course: mt.course, date: mt.date, time: mt.time, note: mt.note, late: isLate(mt),
+  setTitle: (e) => setTask(mt.id, { title: e.target.value }), setCourse: (e) => setTask(mt.id, { course: e.target.value }),
+  setDate: (e) => setTask(mt.id, { date: e.target.value }), setTime: (e) => setTask(mt.id, { time: e.target.value }), setNote: (e) => setTask(mt.id, { note: e.target.value }),
+  statusOpts: ['todo', 'doing', 'done'].map((k) => ({ label: STATUS[k][0], pressed: mt.status === k ? 'true' : 'false', pick: () => setTask(mt.id, { status: k }) })),
+  prioOpts: ['high', 'mid', 'low'].map((k) => ({ label: PRIO[k][0], pressed: mt.prio === k ? 'true' : 'false', pick: () => setTask(mt.id, { prio: k }) })),
+  subCount: mt.subs.filter((x) => x.done).length + '/' + mt.subs.length,
+  subs: mt.subs.map((sb, i) => ({ text: sb.t, checked: sb.done ? 'true' : 'false', ring: sb.done ? '#1f6f78' : soft, fill: sb.done ? '#1f6f78' : 'transparent', op: sb.done ? '1' : '0', deco: sb.done ? 'line-through' : 'none', textOp: sb.done ? '0.6' : '1',
+    toggle: () => setTask(mt.id, { subs: mt.subs.map((x, j) => (j === i ? { t: x.t, done: !x.done } : x)) }) })),
+  links: mt.links.filter(noteById).map((id) => ({ title: noteById(id).title, removeLabel: 'Bỏ liên kết ' + noteById(id).title,
+    open: () => this.setState({ modalId: null, active: 'note', noteOpen: id }), remove: () => setTask(mt.id, { links: mt.links.filter((x) => x !== id) }) })),
+  linkOpts: s.notes.filter((n) => mt.links.indexOf(n.id) < 0).map((n) => ({ id: n.id, title: n.title })),
+  addLink: (e) => { const v = e.target.value; if (v) setTask(mt.id, { links: mt.links.concat([v]) }); },
+  remove: () => { this.setState({ planTasks: this.state.planTasks.filter((x) => x.id !== mt.id), modalId: null }); notify('Đã xóa việc.'); }
+} : {};
+// ---------------- notes
+const catById = (id) => s.noteCatList.filter((c) => c.id === id)[0] || { name: 'Hộp thư', color: '#8a9592' };
+const nq = s.noteQuery.trim().toLowerCase();
+const preview = (n) => { const b = n.blocks.filter((x) => x.k === 'p')[0]; return b ? b.text : (n.draft || 'Chưa có nội dung'); };
+const inCat = s.notes.filter((n) => (s.noteCat === 'all' || n.cat === s.noteCat) && (!nq || (n.title + ' ' + preview(n)).toLowerCase().indexOf(nq) >= 0));
+const mkNote = (n) => ({ title: n.title || 'Chưa đặt tên', preview: preview(n), cat: catById(n.cat).name, color: catById(n.cat).color, edited: n.edited, open: () => this.setState({ noteOpen: n.id }) });
+const setNote = (id, patch) => this.setState({ notes: this.state.notes.map((x) => (x.id === id ? Object.assign({}, x, patch, { edited: 'Vừa xong' }) : x)) });
+const on = s.notes.filter((n) => n.id === s.noteOpen)[0];
+const TPL = { blank: [], lesson: [{ k: 'h', text: 'Mục tiêu bài học' }, { k: 'p', text: '' }, { k: 'h', text: 'Ý chính' }, { k: 'check', items: [{ t: 'Ôn lại sau 1 ngày', done: false }] }], meet: [{ k: 'p', text: 'Thành phần, thời gian:' }, { k: 'h', text: 'Quyết định' }, { k: 'h', text: 'Việc cần làm' }, { k: 'check', items: [{ t: 'Việc 1', done: false }] }] };
+const ed = on ? {
+  title: on.title, cat: catById(on.cat).name, catBg: catById(on.cat).color + '33', catFg: night ? '#eef3f1' : '#14201f', edited: on.edited, pinned: on.pinned ? 'true' : 'false', draft: on.draft,
+  setTitle: (e) => setNote(on.id, { title: e.target.value }), setDraft: (e) => setNote(on.id, { draft: e.target.value }), togglePin: () => setNote(on.id, { pinned: !on.pinned }),
+  tasks: s.planTasks.filter((tk) => tk.links.indexOf(on.id) >= 0).map((tk) => ({ title: tk.title, open: () => this.setState({ active: 'plan', modalId: tk.id }) })),
+  noTasks: s.planTasks.filter((tk) => tk.links.indexOf(on.id) >= 0).length === 0,
+  blocks: on.blocks.filter((b) => b.k !== 'p' || b.text).map((b, bi) => ({ isH: b.k === 'h', isP: b.k === 'p', isQuote: b.k === 'quote', isCode: b.k === 'code', isCheck: b.k === 'check', text: (b.text || '').split('\\n').join('\n'),
+    items: (b.items || []).map((it, ii) => ({ text: it.t, checked: it.done ? 'true' : 'false', ring: it.done ? '#1f6f78' : soft, fill: it.done ? '#1f6f78' : 'transparent', op: it.done ? '1' : '0', deco: it.done ? 'line-through' : 'none', textOp: it.done ? '0.6' : '1',
+      toggle: () => setNote(on.id, { blocks: on.blocks.map((x, xi) => (xi === bi ? { k: 'check', items: x.items.map((y, yi) => (yi === ii ? { t: y.t, done: !y.done } : y)) } : x)) }) })) }))
+} : {};
+const nnS = s.nn;
+const nn = nnS ? {
+  cat: nnS.cat, title: nnS.title, catOpts: s.noteCatList.map((c) => ({ id: c.id, name: c.name })),
+  setCat: (e) => this.setState({ nn: Object.assign({}, this.state.nn, { cat: e.target.value }) }),
+  setTitle: (e) => this.setState({ nn: Object.assign({}, this.state.nn, { title: e.target.value }) }),
+  tplOpts: [['blank', 'Trống'], ['lesson', 'Bài học'], ['meet', 'Ghi chú họp']].map((o) => ({ label: o[1], pressed: nnS.tpl === o[0] ? 'true' : 'false', pick: () => this.setState({ nn: Object.assign({}, this.state.nn, { tpl: o[0] }) }) })),
+  cancel: () => this.setState({ nn: null }),
+  create: () => createNote(), key: (e) => { if (e.key === 'Enter') createNote(); }
+} : {};
+const createNote = () => { const st = this.state.nn; if (!st.title.trim()) { notify('Đặt tiêu đề cho ghi chú trước nhé.'); return; } const id = 'n' + (this.state.nId + 1);
+  this.setState({ nId: this.state.nId + 1, nn: null, noteCat: st.cat, noteOpen: id, notes: [{ id: id, cat: st.cat, title: st.title.trim(), edited: 'Vừa xong', pinned: false, draft: '', blocks: JSON.parse(JSON.stringify(TPL[st.tpl])) }].concat(this.state.notes) }); };
+const openNewNote = () => this.setState({ nn: { cat: this.state.noteCat === 'all' ? 'inbox' : this.state.noteCat, title: '', tpl: 'blank' } });
+
+// ---------------- pomodoro view
+const pomo = s.pomo;
+const pcfg = this.pomCfg(pomo);
+const premain = this.pomRemain(pomo);
+const ptotal = pcfg[pomo.phase] * 60000;
+const PH = { focus: ['Tập trung', '#1f6f78'], short: ['Nghỉ ngắn', '#3f8a6a'], long: ['Nghỉ dài', '#2f6f9c'] };
+const pomTime = pad(Math.floor(premain / 60000)) + ':' + pad(Math.floor((premain % 60000) / 1000));
+const setPomo = (patch) => this.setState({ pomo: Object.assign({}, this.state.pomo, patch) });
+const pomToggle = () => { const p = this.state.pomo; if (p.running) setPomo({ running: false, remain: this.pomRemain(p) }); else setPomo({ running: true, started: true, endAt: Date.now() + this.pomRemain(p), remain: null }); };
+const pomPlayLabel = pomo.running ? 'Tạm dừng' : (pomo.started && pomo.remain != null ? 'Tiếp tục' : 'Bắt đầu');
+const pomPlayIcon = pomo.running ? 'M8 5v14M16 5v14' : 'M7 4l13 8-13 8z';
+const openTasks = s.planTasks.filter((x) => x.status !== 'done');
+const curPomTask = s.planTasks.filter((x) => x.id === pomo.taskId)[0];
+// ---------------- spotify mock (Web Playback SDK style)
+const TRACKS = [
+  ['Mưa trên phố cổ', 'Lo-fi Sài Gòn', 184, 'linear-gradient(135deg, #1f6f78, #9fd0c9)'],
+  ['Bến cảng lúc sáu giờ', 'Chill Beats', 203, 'linear-gradient(135deg, #3c4f86, #c9a3f0)'],
+  ['Đèn đường', 'Night Study', 176, 'linear-gradient(135deg, #2b2f3a, #e0a02f)'],
+  ['Gió sông', 'Piano Mộc', 221, 'linear-gradient(135deg, #2f6b3a, #dcefd9)']
+];
+const LISTS = ['Tập trung sâu', 'Lo-fi học bài', 'Piano nhẹ', 'Nhạc không lời'];
+const sp = s.sp;
+let spIdx = sp.idx, spPos = sp.playing ? sp.pos + (now.getTime() - sp.at) / 1000 : sp.pos;
+while (spPos >= TRACKS[spIdx % TRACKS.length][2]) { spPos -= TRACKS[spIdx % TRACKS.length][2]; spIdx += 1; }
+const curTr = TRACKS[spIdx % TRACKS.length];
+const mmss = (sec) => Math.floor(sec / 60) + ':' + pad(Math.floor(sec % 60));
+const setSp = (patch) => this.setState({ sp: Object.assign({}, this.state.sp, patch) });
+const spNow = () => { const c = this.state.sp; return c.playing ? c.pos + (Date.now() - c.at) / 1000 : c.pos; };
 const sw = (on) => (on ? '#1f6f78' : (night ? 'rgba(255,255,255,.25)' : 'rgba(20,32,31,.25)'));
 return {
 title: act.label,
 leftText: left + ' việc hôm nay còn lại',
-isPlan: isPlan, isRelax: isRelax, isSettings: isSettings, isSoon: !isPlan && !isRelax && !isSettings, showAdd: !isRelax && !isSettings,
+isPlan: isPlan, isRelax: isRelax, isSettings: isSettings, isSoon: !isPlan && !isRelax && !isSettings && !isPlanTable && !isNotes, showAdd: !isRelax && !isSettings && !isPlanTable, isPlanTable: isPlanTable, isNotes: isNotes,
 level: s.level, levelLabel: LV[s.level], levelDesc: LVD[s.level],
 setLevel: (e) => this.setState({ level: Number(e.target.value) }),
 calm: s.calm ? 'true' : 'false', calmTrack: sw(s.calm), calmKnob: s.calm ? '18px' : '0px', toggleCalm: () => this.setState({ calm: !this.state.calm }),
 levelLabelAll: LV[s.level], calmNote: s.calm && s.level > 2 ? ' (trang làm việc: Nhẹ)' : '',
-goRelax: () => this.setState({ active: 'relax' }), goToday: () => this.setState({ active: 'today', timerDone: false }),
+goRelax: () => this.setState({ active: 'relax', timerTab: 'pomo', modalId: null, nn: null }), goToday: () => this.setState({ active: 'today', timerDone: false }),
 clock: pad(hr) + ':' + pad(now.getMinutes()), dateText: DAYS[now.getDay()] + ', ' + now.getDate() + ' tháng ' + (now.getMonth() + 1) + ', ' + now.getFullYear(),
 sounds: SOUNDS.map((x) => ({ id: x[0], label: x[1], icon: x[2], pressed: s.sounds[x[0]][0] ? 'true' : 'false', off: !s.sounds[x[0]][0],
   vol: s.sounds[x[0]][1], volId: 'nx-vol-' + x[0], volLabel: 'Âm lượng ' + x[1], volOp: s.sounds[x[0]][0] ? '1' : '0.4',
@@ -523,6 +1103,73 @@ stActiveId: 'nx-tab-' + s.settingsTab, stTitle: curTab[1], stDesc: curTab[3],
 tabUi: s.settingsTab === 'ui', tabRemind: s.settingsTab === 'remind', tabAccount: s.settingsTab === 'account',
 tabRail: night ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.4)', dangerLine: night ? 'rgba(255,138,128,.35)' : 'rgba(179,38,30,.25)',
 previewVeil: night ? 'rgba(8,18,36,' + (baseVeil * 0.8).toFixed(2) + ')' : 'rgba(255,255,255,' + baseVeil + ')', previewBlur: (blur / 3).toFixed(1) + 'px',
+
+denseBg: night ? 'rgba(14,24,38,.92)' : 'rgba(255,255,255,.93)', theadBg: night ? 'rgba(22,33,47,.98)' : 'rgba(248,250,249,.98)', codeBg: night ? 'rgba(255,255,255,.07)' : '#eef2f1', lateColor: lateColor,
+planFilters: FILTERS.map((f) => ({ label: f[1], count: String(s.planTasks.filter(f[2]).length), pressed: s.planFilter === f[0] ? 'true' : 'false', pick: () => this.setState({ planFilter: f[0] }) })),
+planGroup: s.planGroup, setPlanGroup: (e) => this.setState({ planGroup: e.target.value }), planQuery: s.planQuery, setPlanQuery: (e) => this.setState({ planQuery: e.target.value }),
+planGroups: planGroups, planEmpty: visible.length === 0,
+quoteView: !s.quoteEdit, quoteEditing: !!s.quoteEdit, quoteText: s.quote, quoteAuthor: s.quoteBy,
+quoteDraft: s.quoteEdit ? s.quoteEdit.text : '', authorDraft: s.quoteEdit ? s.quoteEdit.by : '',
+editQuote: () => this.setState({ quoteEdit: { text: this.state.quote, by: this.state.quoteBy } }),
+setQuoteDraft: (e) => this.setState({ quoteEdit: Object.assign({}, this.state.quoteEdit, { text: e.target.value }) }),
+setAuthorDraft: (e) => this.setState({ quoteEdit: Object.assign({}, this.state.quoteEdit, { by: e.target.value }) }),
+cancelQuote: () => this.setState({ quoteEdit: null }),
+saveQuote: () => { const q2 = this.state.quoteEdit; if (!q2.text.trim()) { notify('Câu trích dẫn không được để trống.'); return; } this.setState({ quote: q2.text.trim(), quoteBy: q2.by.trim(), quoteEdit: null }); },
+quoteKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ quoteEdit: null }); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const q2 = this.state.quoteEdit; if (q2.text.trim()) this.setState({ quote: q2.text.trim(), quoteBy: q2.by.trim(), quoteEdit: null }); } },
+searchOpen: s.searchOpen || !!s.planQuery, searchExpanded: s.searchOpen || s.planQuery ? 'true' : 'false', searchColor: s.planQuery ? '#1f6f78' : (night ? '#eef3f1' : '#14201f'),
+toggleSearch: () => { if (this.state.searchOpen && !this.state.planQuery) this.setState({ searchOpen: false }); else this.setState({ searchOpen: true }); },
+searchBlur: () => { if (!this.state.planQuery) this.setState({ searchOpen: false }); },
+searchKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.setState({ planQuery: '', searchOpen: false }); } },
+newPlanTask: () => newTask('', ''),
+taskModalOn: !!mt, tm: tm, closeModal: () => this.setState({ modalId: null }),
+onOverlay: (e) => { if (e.target && e.target.getAttribute && e.target.getAttribute('data-ov') === '1') this.setState({ modalId: null, nn: null }); },
+subDraft: s.subDraft, setSubDraft: (e) => this.setState({ subDraft: e.target.value }),
+subKey: (e) => { if (e.key !== 'Enter' || !mt) return; const v = this.state.subDraft.trim(); if (!v) return; setTask(mt.id, { subs: mt.subs.concat([{ t: v, done: false }]) }); this.setState({ subDraft: '' }); },
+addLabel: isNotes ? '+ Ghi chú mới' : '+ Thêm việc',
+addAction: isNotes ? openNewNote : isPlanTable ? () => newTask('', '') : () => this.setState({ n: this.state.n + 1, tasks: this.state.tasks.concat([{ id: 'n' + (this.state.n + 1), g: 'today', when: '20:30', title: 'Việc mới số ' + (this.state.n + 1), tag: 'Dự án', done: false, star: false }]) }),
+noteCats: [{ id: 'all', name: 'Tất cả ghi chú', color: '#56655f' }].concat(s.noteCatList).map((c) => ({ name: c.name, color: c.color, count: String(c.id === 'all' ? s.notes.length : s.notes.filter((n) => n.cat === c.id).length),
+  cls: 'nx-nav' + (s.noteCat === c.id ? ' nx-on' : ''), current: s.noteCat === c.id ? 'true' : 'false', pick: () => this.setState({ noteCat: c.id, noteOpen: null }) })),
+catDraft: s.catDraft, setCatDraft: (e) => this.setState({ catDraft: e.target.value }),
+catKey: (e) => { if (e.key !== 'Enter') return; const v = this.state.catDraft.trim(); if (!v) return; const id = 'c' + Date.now(); const colors = ['#5a8fd8', '#c96fa8', '#4aa39a', '#b98a3a']; this.setState({ catDraft: '', noteCat: id, noteOpen: null, noteCatList: this.state.noteCatList.concat([{ id: id, name: v, color: colors[this.state.noteCatList.length % 4] }]) }); },
+noteListOn: !on, noteEditorOn: !!on, notePaneLabel: on ? 'Trình soạn thảo ghi chú' : 'Danh sách ghi chú',
+noteCatTitle: s.noteCat === 'all' ? 'Tất cả ghi chú' : catById(s.noteCat).name, noteCountText: inCat.length + ' ghi chú',
+noteQuery: s.noteQuery, setNoteQuery: (e) => this.setState({ noteQuery: e.target.value }), openNewNote: openNewNote,
+hasPinned: inCat.filter((n) => n.pinned).length > 0, pinnedNotes: inCat.filter((n) => n.pinned).map(mkNote), noteRows: inCat.map(mkNote), notesEmpty: inCat.length === 0,
+closeNote: () => this.setState({ noteOpen: null }), ed: ed, newNoteOn: !!nnS, nn: nn,
+sceneRef: this.sceneRef,
+
+focusing: focusing,
+musicTabs: [['spotify', 'Spotify'], ['ambient', 'Âm thanh nền']].map((x) => ({ label: x[1], sel: s.musicTab === x[0] ? 'true' : 'false', cls: 'nx-nav' + (s.musicTab === x[0] ? ' nx-on' : ''), pick: () => this.setState({ musicTab: x[0] }) })),
+tabSpotify: s.musicTab === 'spotify', tabAmbient: s.musicTab === 'ambient',
+spOff: !sp.on, spOn: sp.on,
+spConnect: () => { setSp({ on: true, playing: false, pos: 0, idx: 0 }); notify('Bản xem trước: mô phỏng đã kết nối Spotify.'); },
+spDisconnect: () => setSp({ on: false, playing: false }),
+spAuto: sp.autoPause ? 'true' : 'false', spAutoTrack: sw(sp.autoPause), spAutoKnob: sp.autoPause ? '18px' : '0px', toggleSpAuto: () => setSp({ autoPause: !this.state.sp.autoPause }),
+sp: { track: curTr[0], artist: curTr[1], cover: curTr[3], list: LISTS[sp.list], pos: mmss(spPos), len: mmss(curTr[2]),
+  pctNum: Math.round((spPos / curTr[2]) * 100), pct: ((spPos / curTr[2]) * 100).toFixed(1) + '%',
+  playLabel: sp.playing ? 'Tạm dừng nhạc' : 'Phát nhạc', playIcon: sp.playing ? 'M8 5v14M16 5v14' : 'M7 4l13 8-13 8z',
+  toggle: () => { const c = this.state.sp; if (c.playing) setSp({ playing: false, pos: spNow(), pausedByPomo: false }); else setSp({ playing: true, at: Date.now(), pausedByPomo: false }); },
+  next: () => setSp({ idx: spIdx + 1, pos: 0, at: Date.now() }), prev: () => setSp({ idx: Math.max(0, spPos > 3 ? spIdx : spIdx - 1), pos: 0, at: Date.now() }),
+  vol: sp.vol, setVol: (e) => setSp({ vol: Number(e.target.value) }),
+  lists: LISTS.map((n, i) => ({ name: n, pressed: sp.list === i ? 'true' : 'false', pick: () => setSp({ list: i, idx: i, pos: 0, at: Date.now() }) })) },
+timerTabs: [['pomo', 'Pomodoro'], ['break', 'Nghỉ nhanh']].map((x) => ({ label: x[1], sel: s.timerTab === x[0] ? 'true' : 'false', cls: 'nx-nav' + (s.timerTab === x[0] ? ' nx-on' : ''), pick: () => this.setState({ timerTab: x[0] }) })),
+tabPomo: s.timerTab === 'pomo', tabBreak: s.timerTab === 'break',
+pomPresets: [['50', '50/10'], ['25', '25/5'], ['custom', 'Tùy chỉnh']].map((x) => ({ label: x[1], pressed: pomo.preset === x[0] ? 'true' : 'false', pick: () => setPomo({ preset: x[0], phase: 'focus', session: 1, running: false, remain: null, started: false }) })),
+pomCustomOn: pomo.preset === 'custom',
+pomFields: [['focus', 'Tập trung (phút)', 180], ['short', 'Nghỉ ngắn (phút)', 60], ['long', 'Nghỉ dài (phút)', 90], ['every', 'Số phiên trước nghỉ dài', 8]].map((f) => ({ label: f[1], max: f[2], value: pomo.custom[f[0]],
+  set: (e) => { const c = Object.assign({}, this.state.pomo.custom); c[f[0]] = e.target.value; setPomo({ custom: c, remain: this.state.pomo.running ? this.state.pomo.remain : null }); } })),
+pomTime: pomTime, pomPhaseShort: PH[pomo.phase][0], pomColor: PH[pomo.phase][1],
+pomOffset: (326.7 * (1 - premain / ptotal)).toFixed(1),
+pomTitle: pomo.phase === 'focus' ? 'Tập trung · Phiên ' + pomo.session + '/' + pcfg.every : PH[pomo.phase][0] + ' · ' + pcfg[pomo.phase] + ' phút',
+pomDots: Array.from({ length: pcfg.every }, (_, i) => ({ fill: i < pomo.session - (pomo.phase === 'focus' ? 1 : 0) ? PH[pomo.phase][1] : 'transparent' })),
+pomDotsLabel: 'Đã xong ' + (pomo.session - (pomo.phase === 'focus' ? 1 : 0)) + ' trên ' + pcfg.every + ' phiên',
+pomToggle: pomToggle, pomPlayLabel: pomPlayLabel, pomPlayIcon: pomPlayIcon,
+pomSkip: () => this.pomAdvance(false), pomReset: () => setPomo({ phase: 'focus', session: 1, running: false, remain: null, started: false }),
+pomAuto: pomo.auto ? 'true' : 'false', pomAutoTrack: sw(pomo.auto), pomAutoKnob: pomo.auto ? '18px' : '0px', togglePomAuto: () => setPomo({ auto: !this.state.pomo.auto }),
+pomTask: pomo.taskId || '', setPomTask: (e) => setPomo({ taskId: e.target.value }),
+pomTaskOpts: openTasks.map((x) => ({ id: x.id, title: x.title })), pomHasTask: !!curPomTask,
+pomTaskCount: curPomTask ? 'Đã xong ' + (s.pomCounts[curPomTask.id] || 0) + ' phiên Pomodoro cho việc này' : '',
+chipOn: pomo.started, chipLabel: PH[pomo.phase][0] + ', còn ' + pomTime + '. Mở hẹn giờ',
 menuOn: s.menu, menuExpanded: s.menu ? 'true' : 'false', toggleMenu: () => this.setState({ menu: !this.state.menu }),
 goSettings: () => this.setState({ active: 'settings', menu: false, scenic: false, settingsTab: 'ui' }),
 goAccount: () => this.setState({ active: 'settings', menu: false, scenic: false, settingsTab: 'account' }),
@@ -545,7 +1192,7 @@ backToPlan: () => this.setState({ active: 'plan' }),
 scenic: scenicOn, bottomOn: scenicOn && s.bottom, hintOn: scenicOn && s.hint,
 enterScenic: enter, exitScenic: exit,
 onBgClick: (e) => { const el = e.target; if (!el || !el.getAttribute || el.getAttribute('data-bg') !== '1') return; if (scenicOn) exit(); else if (isRelax) enter(); },
-onKey: (e) => { if (e.key !== 'Escape') return; if (this.state.menu) this.setState({ menu: false }); else if (scenicOn) exit(); },
+onKey: (e) => { if (e.key !== 'Escape') return; if (this.state.modalId) this.setState({ modalId: null }); else if (this.state.nn) this.setState({ nn: null }); else if (this.state.menu) this.setState({ menu: false }); else if (scenicOn) exit(); },
 showEdge: () => this.setState({ edge: true }), hideEdge: () => { if (this.state.edge) this.setState({ edge: false }); },
 showBottom: () => this.setState({ bottom: true }), hideBottom: () => this.setState({ bottom: false }),
 bgCursor: isRelax && !scenicOn ? 'zoom-in' : 'auto',
@@ -559,7 +1206,7 @@ nav: NAV.map((n) => ({
 label: n.label, icon: n.icon, mt: n.mt || '0px',
 cls: 'nx-nav' + (s.active === n.id ? ' nx-on' : ''),
 current: s.active === n.id ? 'page' : 'false',
-select: () => this.setState({ active: n.id, scenic: false, edge: false, menu: false })
+select: () => this.setState({ active: n.id, scenic: false, edge: false, menu: false, modalId: null, nn: null, noteOpen: n.id === 'note' ? this.state.noteOpen : null })
 })),
 rows: rows, timeline: timeline,
 habits: hb.map((h) => ({ name: h.name, now: h.now, max: h.max, count: h.now + '/' + h.max + ' ngày', w: Math.round((h.now / h.max) * 100) + '%' })),

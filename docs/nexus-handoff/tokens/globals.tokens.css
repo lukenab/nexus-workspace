@@ -47,6 +47,11 @@
   --veil: .10;
   --scene-blur: 0px;
 
+  --panel-dense: rgba(255, 255, 255, .93);   /* Kế hoạch, Ghi chú */
+  --thead: rgba(248, 250, 249, .98);
+  --code-bg: #eef2f1;
+  --late: #b3261e;
+
   --radius-panel: 24px;
   --radius-card: 16px;
   --radius-pill: 22px;
@@ -75,6 +80,10 @@
   --danger: #ff8a80;
   --danger-line: rgba(255, 138, 128, .35);
   --switch-off: rgba(255, 255, 255, .25);
+  --panel-dense: rgba(14, 24, 38, .92);
+  --thead: rgba(22, 33, 47, .98);
+  --code-bg: rgba(255, 255, 255, .07);
+  --late: #ff8a80;
 }
 
 /* Tailwind v4 example:

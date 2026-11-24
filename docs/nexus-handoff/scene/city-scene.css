@@ -5,6 +5,7 @@
 
 .nx-scene { position: absolute; inset: -16px; pointer-events: none; }
 .nx-scene-svg { display: block; width: 100%; height: 100%; }
+/* On screens wider than 16:9 the wrapper must reset the SVG viewBox to keep the skyline top (y = 20) visible: see SPEC.md section 5. */
 
 /* ---- day / night (driven by data-theme on .nx-scene or any ancestor) ---- */
 .nx-day   { opacity: 1; transition: opacity 1.2s ease; }
