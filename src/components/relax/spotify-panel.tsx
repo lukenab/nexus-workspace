@@ -40,7 +40,7 @@ export function SpotifyPanel() {
     return (
       <>
         <p className="m-0 text-sm leading-normal text-muted">
-          Kết nối tài khoản Spotify Premium để phát playlist của bạn ngay trong Nexus, kèm tự tạm dừng khi nghỉ Pomodoro.
+          Kết nối tài khoản Spotify để phát playlist yêu thích của bạn ngay trong Nexus.
         </p>
         <Button
           onClick={() => void connect()}
@@ -50,9 +50,7 @@ export function SpotifyPanel() {
           <Icon d={MUSIC_ICONS.note} size={18} strokeWidth={2} />
           {state.status === "connecting" ? "Đang kết nối…" : "Kết nối Spotify"}
         </Button>
-        <p className="m-0 text-xs text-muted">
-          {preview ? "Yêu cầu Spotify Premium. Bản xem trước chỉ mô phỏng, chưa phát nhạc thật." : "Yêu cầu Spotify Premium."}
-        </p>
+        {preview && <p className="m-0 text-xs text-muted">Bản xem trước chỉ mô phỏng, chưa phát nhạc thật.</p>}
       </>
     );
   }
