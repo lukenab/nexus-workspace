@@ -26,6 +26,7 @@ type MusicActions = {
   setVolume: (v: number) => void;
   playPlaylist: (id: string) => Promise<void>;
   loadQueue: (playlistId: string) => Promise<void>;
+  loadMoreQueue: (playlistId: string) => Promise<void>;
   playTrack: (playlistId: string, trackId: string) => Promise<void>;
   /** Pomodoro bridge (always on): pause on breaks, resume on focus if we paused it. */
   onPomodoroPhase: (isFocus: boolean, running: boolean) => void;
@@ -69,6 +70,7 @@ export const useMusic = create<MusicStoreState & MusicActions>()(
         },
         playPlaylist: (id) => p().playPlaylist(id),
         loadQueue: (playlistId) => p().loadQueue(playlistId),
+        loadMoreQueue: (playlistId) => p().loadMoreQueue(playlistId),
         playTrack: async (playlistId, trackId) => {
           set({ pausedByPomo: false });
           await p().playTrack(playlistId, trackId);

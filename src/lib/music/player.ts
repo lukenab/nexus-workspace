@@ -12,7 +12,15 @@ export type MusicTrack = {
   cover: MusicCover;
 };
 
-export type MusicPlaylist = { id: string; name: string; uri?: string };
+export type MusicPlaylist = {
+  id: string;
+  name: string;
+  uri?: string;
+  /** Small cover image URL. */
+  cover?: string;
+  /** Number of tracks, when Spotify reports it. */
+  total?: number;
+};
 
 /** One row of the track list of the selected playlist. `id` is the track URI for Spotify. */
 export type MusicQueueItem = { id: string; title: string; artist: string; durationMs: number };
@@ -36,6 +44,9 @@ export type MusicState = {
   queue: MusicQueueItem[];
   queueFor: string | null;
   queueLoading: boolean;
+  /** Total tracks of `queueFor` (null = unknown); `queue.length < queueTotal` means "Tải thêm". */
+  queueTotal: number | null;
+  queueLoadingMore: boolean;
   /** Why the list is unavailable (shown instead of the list), or null. */
   queueError: string | null;
 };
@@ -53,6 +64,8 @@ export const DISCONNECTED_STATE: MusicState = {
   queue: [],
   queueFor: null,
   queueLoading: false,
+  queueTotal: null,
+  queueLoadingMore: false,
   queueError: null,
 };
 
@@ -75,6 +88,8 @@ export interface MusicPlayer {
   playPlaylist(id: string): Promise<void>;
   /** Load the track list of a playlist into state.queue. */
   loadQueue(playlistId: string): Promise<void>;
+  /** Append the next page of tracks of the loaded playlist. */
+  loadMoreQueue(playlistId: string): Promise<void>;
   /** Play one track of a playlist (and continue with the rest of it). */
   playTrack(playlistId: string, trackId: string): Promise<void>;
 }

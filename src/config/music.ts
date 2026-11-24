@@ -20,10 +20,10 @@ export const MOCK_TRACKS: MusicTrack[] = [
   { title: "Gió sông", artist: "Piano Mộc", durationMs: 221_000, cover: { kind: "gradient", from: "#2f6b3a", to: "#dcefd9" } },
 ];
 export const MOCK_PLAYLISTS: MusicPlaylist[] = [
-  { id: "mock-0", name: "Tập trung sâu" },
-  { id: "mock-1", name: "Lo-fi học bài" },
-  { id: "mock-2", name: "Piano nhẹ" },
-  { id: "mock-3", name: "Nhạc không lời" },
+  { id: "mock-0", name: "Tập trung sâu", total: 4 },
+  { id: "mock-1", name: "Lo-fi học bài", total: 4 },
+  { id: "mock-2", name: "Piano nhẹ", total: 4 },
+  { id: "mock-3", name: "Nhạc không lời", total: 4 },
 ];
 
 export const MUSIC_MESSAGES = {

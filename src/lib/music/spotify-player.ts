@@ -9,6 +9,8 @@ import {
 
 const SDK_URL = "https://sdk.scdn.co/spotify-player.js";
 const API = "https://api.spotify.com/v1";
+/** Page size of Web API lists (max 50). */
+const PAGE = 50;
 
 let sdkPromise: Promise<void> | null = null;
 
@@ -55,7 +57,7 @@ export class SpotifyPlayer implements MusicPlayer {
   private active = false;
   private token: { value: string; exp: number } | null = null;
   private volume = 0.7;
-  private queues = new Map<string, MusicQueueItem[]>();
+  private queues = new Map<string, { items: MusicQueueItem[]; total: number | null; rawCount?: number }>();
 
   constructor(private notify: (message: string) => void) {}
 
@@ -139,36 +141,77 @@ export class SpotifyPlayer implements MusicPlayer {
     await this.api("PUT", `/me/player/play?device_id=${encodeURIComponent(this.deviceId!)}`, { context_uri: playlist.uri });
   }
 
-  /** Track list of a playlist: GET /playlists/{id}/items (owned or collaborative playlists only). */
+  /** First page of a playlist: GET /playlists/{id}/items (owned or collaborative playlists only). */
   async loadQueue(playlistId: string) {
     if (!this.ready()) return;
     const cached = this.queues.get(playlistId);
-    if (cached) return void this.set({ queue: cached, queueFor: playlistId, queueLoading: false, queueError: null });
-
-    this.set({ queue: [], queueFor: playlistId, queueLoading: true, queueError: null });
+    if (cached) {
+      return void this.set({
+        queue: cached.items,
+        queueFor: playlistId,
+        queueTotal: cached.total,
+        queueLoading: false,
+        queueLoadingMore: false,
+        queueError: null,
+      });
+    }
+    this.set({ queue: [], queueFor: playlistId, queueTotal: null, queueLoading: true, queueLoadingMore: false, queueError: null });
     try {
-      const res = await this.request("GET", `/playlists/${encodeURIComponent(playlistId)}/items?limit=50&additional_types=track`);
+      const res = await this.fetchTracks(playlistId, 0);
       if (this.state.queueFor !== playlistId) return; // user picked another playlist meanwhile
-      if (res.status === 403 || res.status === 404) {
-        return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueForbidden });
-      }
-      if (!res.ok) return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueFailed });
-      type Entry = { item?: RawTrack | null; track?: RawTrack | null };
-      const data = (await res.json()) as { items?: Entry[] };
-      const queue: MusicQueueItem[] = (data.items ?? [])
-        .map((e) => e?.item ?? e?.track)
-        .filter((t): t is RawTrack => !!t && t.type !== "episode" && !!t.uri && !t.is_local)
-        .map((t) => ({
-          id: t.uri,
-          title: t.name,
-          artist: (t.artists ?? []).map((a) => a.name).join(", "),
-          durationMs: t.duration_ms ?? 0,
-        }));
-      this.queues.set(playlistId, queue);
-      this.set({ queue, queueLoading: false, queueError: null });
+      if (res === "forbidden") return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueForbidden });
+      if (res === "failed") return this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueFailed });
+      this.queues.set(playlistId, res);
+      this.set({ queue: res.items, queueTotal: res.total, queueLoading: false, queueError: null });
     } catch {
       if (this.state.queueFor === playlistId) this.set({ queueLoading: false, queueError: MUSIC_MESSAGES.queueFailed });
     }
+  }
+
+  /** Next page (50 tracks) of the loaded playlist. */
+  async loadMoreQueue(playlistId: string) {
+    const cached = this.queues.get(playlistId);
+    if (!this.ready() || !cached || this.state.queueFor !== playlistId || this.state.queueLoadingMore) return;
+    if (cached.total !== null && cached.items.length >= cached.total) return;
+    this.set({ queueLoadingMore: true });
+    try {
+      // Offsets count entries of the playlist, including skipped episodes/local files.
+      const res = await this.fetchTracks(playlistId, cached.rawCount ?? cached.items.length);
+      if (res === "forbidden" || res === "failed") {
+        this.notify(MUSIC_MESSAGES.queueFailed);
+        return;
+      }
+      const merged = { items: [...cached.items, ...res.items], total: res.total, rawCount: res.rawCount };
+      this.queues.set(playlistId, merged);
+      if (this.state.queueFor === playlistId) this.set({ queue: merged.items, queueTotal: merged.total });
+    } catch {
+      this.notify(MUSIC_MESSAGES.queueFailed);
+    } finally {
+      this.set({ queueLoadingMore: false });
+    }
+  }
+
+  /** One page of GET /playlists/{id}/items; entries keep playlist order, the track is under `item`. */
+  private async fetchTracks(playlistId: string, offset: number) {
+    const res = await this.request(
+      "GET",
+      `/playlists/${encodeURIComponent(playlistId)}/items?limit=${PAGE}&offset=${offset}&additional_types=track`,
+    );
+    if (res.status === 403 || res.status === 404) return "forbidden" as const;
+    if (!res.ok) return "failed" as const;
+    type Entry = { item?: RawTrack | null; track?: RawTrack | null };
+    const data = (await res.json()) as { items?: Entry[]; total?: number };
+    const entries = data.items ?? [];
+    const items: MusicQueueItem[] = entries
+      .map((e) => e?.item ?? e?.track)
+      .filter((t): t is RawTrack => !!t && t.type !== "episode" && !!t.uri && !t.is_local)
+      .map((t) => ({
+        id: t.uri,
+        title: t.name,
+        artist: (t.artists ?? []).map((a) => a.name).join(", "),
+        durationMs: t.duration_ms ?? 0,
+      }));
+    return { items, total: typeof data.total === "number" ? data.total : null, rawCount: offset + entries.length };
   }
 
   async playTrack(playlistId: string, trackId: string) {
@@ -253,11 +296,28 @@ export class SpotifyPlayer implements MusicPlayer {
     });
   }
 
+  /** GET /me/playlists, up to 4 pages of 50. Cover = smallest image of at least 64 px; count from `items.total`. */
   private async loadPlaylists() {
+    type Raw = {
+      id: string;
+      name: string;
+      uri: string;
+      images?: { url: string; width?: number | null }[] | null;
+      items?: { total?: number } | null;
+      tracks?: { total?: number } | null; // pre-2026 name of `items`
+    };
     try {
-      const res = await this.api("GET", "/me/playlists?limit=50");
-      const data = (await res?.json()) as { items?: { id: string; name: string; uri: string }[] } | undefined;
-      const playlists: MusicPlaylist[] = (data?.items ?? []).filter(Boolean).map((p) => ({ id: p.id, name: p.name, uri: p.uri }));
+      const playlists: MusicPlaylist[] = [];
+      for (let page = 0; page < 4; page++) {
+        const res = await this.api("GET", `/me/playlists?limit=${PAGE}&offset=${page * PAGE}`);
+        const data = (await res?.json()) as { items?: Raw[]; next?: string | null } | undefined;
+        for (const p of (data?.items ?? []).filter(Boolean)) {
+          const images = [...(p.images ?? [])].sort((x, y) => (x.width ?? 0) - (y.width ?? 0));
+          const image = images.find((i) => (i.width ?? 64) >= 64) ?? images.at(-1);
+          playlists.push({ id: p.id, name: p.name, uri: p.uri, cover: image?.url, total: p.items?.total ?? p.tracks?.total });
+        }
+        if (!data?.next) break;
+      }
       this.set({ playlists });
     } catch {
       // Already reported by api().

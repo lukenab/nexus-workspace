@@ -83,7 +83,18 @@ export class MockPlayer implements MusicPlayer {
   }
 
   async loadQueue(playlistId: string) {
-    this.set({ queue: MOCK_QUEUE, queueFor: playlistId, queueLoading: false, queueError: null });
+    this.set({
+      queue: MOCK_QUEUE,
+      queueFor: playlistId,
+      queueLoading: false,
+      queueTotal: MOCK_QUEUE.length,
+      queueLoadingMore: false,
+      queueError: null,
+    });
+  }
+
+  async loadMoreQueue() {
+    // The preview playlists are never longer than one page.
   }
 
   async playTrack(playlistId: string, id: string) {
