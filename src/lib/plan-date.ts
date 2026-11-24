@@ -58,10 +58,12 @@ export function formatWhen(t: PlanTask, now: Date): string {
   return t.time ? `${day} · ${t.time}` : day;
 }
 
-/** Late first, then open by date/time ascending (no time = end of that day; no date = after all dated tasks), then done. */
-export function comparePlanTasks(a: PlanTask, b: PlanTask, now: Date): number {
-  const key = (t: PlanTask) =>
-    (t.status === "done" ? "2" : isLate(t, now) ? "0" : "1") + (t.date || "9999-99-99") + (t.date ? t.time || "23:59" : "");
+/**
+ * By deadline, earliest first. Done tasks stay where their deadline puts them (no sinking to the bottom).
+ * No time = end of that day; no date = after every dated task.
+ */
+export function comparePlanTasks(a: PlanTask, b: PlanTask): number {
+  const key = (t: PlanTask) => (t.date || "9999-99-99") + (t.date ? t.time || "23:59" : "");
   const ka = key(a);
   const kb = key(b);
   return ka < kb ? -1 : ka > kb ? 1 : 0;

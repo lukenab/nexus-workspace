@@ -32,7 +32,7 @@ export function usePlanView() {
       ? frozen.map((id) => tasks.find((t) => t.id === id)).filter((t): t is PlanTask => t !== undefined)
       : tasks
           .filter((t) => FILTER_FNS[filter](t, now) && (!q || `${t.title} ${t.note}`.toLowerCase().includes(q)))
-          .sort((a, b) => comparePlanTasks(a, b, now));
+          .sort((a, b) => comparePlanTasks(a, b));
     const counts = {
       all: tasks.length,
       open: tasks.filter((t) => FILTER_FNS.open(t, now)).length,
