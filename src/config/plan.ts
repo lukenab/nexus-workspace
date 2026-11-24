@@ -26,7 +26,6 @@ export const STATUS_LABEL: Record<PlanStatus, string> = {
   done: "Xong",
 };
 export const STATUS_ORDER: PlanStatus[] = ["todo", "doing", "done"];
-export const STATUS_NEXT: Record<PlanStatus, PlanStatus> = { todo: "doing", doing: "done", done: "todo" };
 
 export const PRIORITY_LABEL: Record<PlanPriority, string> = { high: "Cao", mid: "Trung bình", low: "Thấp" };
 export const PRIORITY_ORDER: PlanPriority[] = ["high", "mid", "low"];

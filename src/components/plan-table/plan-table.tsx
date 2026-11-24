@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
-import { CoursePill, PriorityPill, StatusPill } from "@/components/plan-table/pills";
+import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
-import { PLAN_ICONS, PLAN_MESSAGES, STATUS_LABEL } from "@/config/plan";
+import { PLAN_ICONS, PLAN_MESSAGES } from "@/config/plan";
 import { formatWhen, isLate } from "@/lib/plan-date";
 import { usePlan } from "@/stores/plan-store";
 import type { PlanTask } from "@/types/nexus";
@@ -49,7 +49,7 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
 
 function PlanRow({ task, late, when, onOpen }: { task: PlanTask; late: boolean; when: string; onOpen: (id: string) => void }) {
   const toggleDone = usePlan((s) => s.toggleDone);
-  const cycleStatus = usePlan((s) => s.cycleStatus);
+  const { setStatus, updateTask } = usePlan.getState();
   const done = task.status === "done";
   const title = task.title || PLAN_MESSAGES.untitled;
 
@@ -84,18 +84,13 @@ function PlanRow({ task, late, when, onOpen }: { task: PlanTask; late: boolean; 
         </button>
       </div>
       <div role="cell" className={CELL}>
-        <CoursePill course={task.course} />
+        <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} />
       </div>
       <div role="cell" className={CELL}>
-        <StatusPill
-          status={task.status}
-          onClick={() => cycleStatus(task.id)}
-          aria-label={`Trạng thái: ${STATUS_LABEL[task.status]}. Bấm để đổi`}
-          title="Bấm để đổi trạng thái"
-        />
+        <StatusSelect status={task.status} onChange={(status) => setStatus(task.id, status)} />
       </div>
       <div role="cell" className={CELL}>
-        <PriorityPill prio={task.prio} />
+        <PrioritySelect prio={task.prio} onChange={(prio) => updateTask(task.id, { prio })} />
       </div>
       <div
         role="cell"

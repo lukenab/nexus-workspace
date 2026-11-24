@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAGES, STATUS_NEXT } from "@/config/plan";
+import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAGES } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
 import { STORAGE_KEYS } from "@/lib/storage";
@@ -36,7 +36,6 @@ type PlanActions = {
   setStatus: (id: string, status: PlanStatus) => void;
   /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
-  cycleStatus: (id: string) => void;
   /** Adds a course (trimmed, upper-case, max 12, unique ignoring case). */
   addCourse: (name: string) => AddCourseResult;
   freezeOrder: (ids: string[]) => void;
@@ -95,7 +94,6 @@ export const usePlan = create<PlanState & PlanActions>()(
         removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
         setStatus: (id, status) => patch(id, () => ({ status })),
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
-        cycleStatus: (id) => patch(id, (t) => ({ status: STATUS_NEXT[t.status] })),
         addCourse: (name) => {
           const clean = name.trim().replace(/\s+/g, " ").toUpperCase().slice(0, COURSE_NAME_MAX);
           if (!clean) return { ok: false, error: PLAN_MESSAGES.courseEmpty };

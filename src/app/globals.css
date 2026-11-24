@@ -179,6 +179,12 @@
 [data-prio="high"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
 [data-prio="mid"] { --pill-bg: #f6e8c9; --pill-fg: #7a5410; }
 [data-prio="low"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; }
+/* Colored dot in field menus: the pill's dot color (status) or text color, not its light background. */
+[data-course].pill-swatch,
+[data-status].pill-swatch,
+[data-prio].pill-swatch {
+  background: var(--pill-dot, var(--pill-fg));
+}
 
 /* Note category color comes from data (user-created categories): style="--cat: #hex". */
 .cat-swatch {
