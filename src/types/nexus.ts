@@ -84,5 +84,4 @@ export type PomodoroPhase = "focus" | "short";
 /** Minutes; `every` = focus sessions before a long break. */
 export type PomodoroConfig = { focus: number; short: number };
 export type PomodoroPreset = "50" | "25" | "custom";
-export type TimerTab = "pomo" | "break";
 export type MusicTab = "spotify" | "ambient";

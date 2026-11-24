@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { MusicTab, SettingsTab, TimerTab } from "@/types/nexus";
+import type { MusicTab, SettingsTab } from "@/types/nexus";
 
 const TOAST_MS = 3200;
 const SCENIC_HINT_MS = 3000;
@@ -22,7 +22,6 @@ type UiState = {
   toast: Toast | null;
   /** Relax tabs (session only). */
   musicTab: MusicTab;
-  timerTab: TimerTab;
 };
 
 type UiActions = {
@@ -34,7 +33,6 @@ type UiActions = {
   setBottom: (on: boolean) => void;
   notify: (message: string, durationMs?: number) => void;
   setMusicTab: (tab: MusicTab) => void;
-  setTimerTab: (tab: TimerTab) => void;
 };
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +49,6 @@ export const useUi = create<UiState & UiActions>()(
       hint: false,
       toast: null,
       musicTab: "spotify",
-      timerTab: "pomo",
 
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
@@ -72,7 +69,6 @@ export const useUi = create<UiState & UiActions>()(
         toastTimer = setTimeout(() => set({ toast: null }), durationMs);
       },
       setMusicTab: (musicTab) => set({ musicTab }),
-      setTimerTab: (timerTab) => set({ timerTab }),
     }),
     {
       name: STORAGE_KEYS.ui,
