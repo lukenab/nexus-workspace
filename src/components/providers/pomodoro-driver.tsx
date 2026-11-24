@@ -32,15 +32,28 @@ export function PomodoroDriver() {
     if (hydrated && running) usePomodoro.getState().tick();
   }, [hydrated, running, second]);
 
-  // Side effects of every phase change.
+  // Side effects of every phase change. Music and chime never overlap:
+  //   break starts → music pauses, then the chime;  break ends → the chime, then music resumes.
   useEffect(
     () =>
       usePomodoro.subscribe((s, prev) => {
+        // Đặt lại forgets that the Pomodoro paused the music (nothing to resume later).
+        if (prev.started && !s.started) useMusic.setState({ pausedByPomo: false });
+
         const ev = s.lastEvent;
         if (!ev || ev === prev.lastEvent) return;
         useUi.getState().notify(ev.message, POMODORO_TOAST_MS);
-        if (useSettings.getState().chime) playChime();
-        useMusic.getState().onPomodoroPhase(s.phase === "focus", s.running);
+
+        const isFocus = s.phase === "focus";
+        if (!isFocus) useMusic.getState().onPomodoroPhase(false, s.running);
+        const chimed = useSettings.getState().chime ? playChime() : Promise.resolve();
+        if (isFocus) {
+          void chimed.then(() => {
+            // Resume only if the user did not pause or reset the Pomodoro during the chime.
+            const now = usePomodoro.getState();
+            if (now.phase === "focus" && now.running) useMusic.getState().onPomodoroPhase(true, true);
+          });
+        }
       }),
     [],
   );
