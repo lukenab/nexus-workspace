@@ -1,6 +1,8 @@
 import type { ComponentProps } from "react";
-import { COURSE_LABEL, courseKey, PRIORITY_LABEL, STATUS_LABEL } from "@/config/plan";
+import { COURSE_LABEL, PRIORITY_LABEL, STATUS_LABEL } from "@/config/plan";
+import { courseAttr, courseStyle } from "@/lib/plan-course";
 import { cn } from "@/lib/utils";
+import { usePlan } from "@/stores/plan-store";
 import type { Course, PlanPriority, PlanStatus } from "@/types/nexus";
 
 /** Shared pill shape; colors come from [data-course|status|prio] in globals.css. */
@@ -8,8 +10,10 @@ export const pillClass =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[12.5px] font-bold";
 
 export function CoursePill({ course }: { course: Course }) {
+  const customCourses = usePlan((s) => s.customCourses);
   return (
-    <span data-course={courseKey(course)} className={pillClass}>
+    // The inline style only carries the color variables of courses the user added.
+    <span data-course={courseAttr(course)} style={courseStyle(course, customCourses)} className={pillClass}>
       {COURSE_LABEL(course)}
     </span>
   );

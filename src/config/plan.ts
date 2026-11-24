@@ -1,10 +1,24 @@
 import type { Course, CourseCode, PlanFilter, PlanPriority, PlanStatus, Quote } from "@/types/nexus";
 
-/** Select options in the task dialog ('' = Cá nhân). Pill colors live in globals.css ([data-course]). */
+/** Default courses ('' = Cá nhân). Their pill colors live in globals.css ([data-course]). Courses the user adds are stored in the plan store. */
 export const COURSES: CourseCode[] = ["SWD392", "MMA301", "SDN302", "EXE101"];
+
+/** Longest name accepted by "+ Môn mới…". */
+export const COURSE_NAME_MAX = 12;
+
+/**
+ * Colors for courses the user adds (pastel pills, same in light and dark, text >= 4.5:1 on its background).
+ * Picked by the course's index in `customCourses`, round-robin.
+ */
+export const COURSE_PALETTE: { bg: string; fg: string }[] = [
+  { bg: "#fde3cf", fg: "#8a3d0b" },
+  { bg: "#d3eef0", fg: "#17606a" },
+  { bg: "#f9dcea", fg: "#8a2a58" },
+  { bg: "#f4ecc4", fg: "#6b5a00" },
+  { bg: "#e2efc9", fg: "#46621a" },
+  { bg: "#e1e3f5", fg: "#3f4590" },
+];
 export const COURSE_LABEL = (c: Course) => c || "Cá nhân";
-/** data-course value for CSS. */
-export const courseKey = (c: Course) => c || "personal";
 
 export const STATUS_LABEL: Record<PlanStatus, string> = {
   todo: "Chưa bắt đầu",
@@ -37,6 +51,8 @@ export const PLAN_MESSAGES = {
   quoteEmpty: "Câu trích dẫn không được để trống.",
   empty: "Không có việc nào khớp bộ lọc.",
   untitled: "Chưa đặt tên",
+  courseEmpty: "Nhập tên môn.",
+  courseDuplicate: "Môn này đã có.",
 } as const;
 
 export const PLAN_ICONS = {
