@@ -7,10 +7,30 @@ Hiện là **bản UI với dữ liệu mẫu** (chưa có backend, chưa đăng
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000 (chuyển tới /today)
+npm run dev      # mở http://127.0.0.1:3100 (chuyển tới /today)
 npm run lint
-npm run build && npm start
+npm run build && npm start   # cũng chạy cổng 3100
 ```
+
+Luôn mở bằng **http://127.0.0.1:3100**, không dùng `localhost`: Spotify chỉ chấp nhận redirect URI dạng IP loopback, và cookie phiên Spotify gắn với đúng host đó. Dữ liệu `localStorage` của `localhost` và `127.0.0.1` cũng là hai kho riêng.
+
+## Spotify (tùy chọn)
+
+Không cấu hình thì tab Spotify ở Relax chạy **bản xem trước** (mô phỏng, không phát nhạc). Để phát thật:
+
+1. Tạo app ở [Spotify for Developers](https://developer.spotify.com/dashboard) bằng tài khoản Premium: chọn **Web API** và **Web Playback SDK**, redirect URI `http://127.0.0.1:3100/api/spotify/callback`, rồi thêm tài khoản của bạn ở **User Management** (Development Mode tối đa 5 người).
+2. Chép `.env.example` thành `.env.local` (không commit) và điền:
+   - `SPOTIFY_CLIENT_ID`: Client ID của app. Không cần Client Secret (luồng PKCE).
+   - `SPOTIFY_REDIRECT_URI`: giữ nguyên nếu chạy cổng 3100.
+   - `SPOTIFY_COOKIE_SECRET`: chuỗi ngẫu nhiên ≥ 32 ký tự, ví dụ `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+3. Khởi động lại `npm run dev` (biến môi trường chỉ được đọc khi khởi động và khi build).
+
+Cách hoạt động:
+
+- `/api/spotify/login` tạo PKCE verifier + state, lưu trong cookie mã hóa rồi chuyển sang Spotify; `/api/spotify/callback` đổi code lấy token và **chỉ lưu refresh token** trong cookie `httpOnly`, `SameSite=Lax`, mã hóa AES-GCM, giới hạn path `/api/spotify` (thêm `Secure` khi chạy HTTPS).
+- `/api/spotify/token` dùng refresh token để cấp access token ngắn hạn cho Web Playback SDK (trả 204 khi chưa kết nối); `/api/spotify/logout` (POST) xóa cookie.
+- SDK `sdk.scdn.co/spotify-player.js` chỉ được tải khi đã có phiên. Nexus xuất hiện như một thiết bị Spotify Connect tên "Nexus"; Nexus không tự giành phát nhạc từ thiết bị khác cho tới khi bạn bấm Phát hoặc chọn playlist.
+- Lỗi được báo bằng tiếng Việt: thiếu Premium (`account_error`), phiên hết hạn (`authentication_error`), trình duyệt không hỗ trợ DRM, mất mạng, giới hạn tốc độ.
 
 ## Công nghệ
 
@@ -46,4 +66,5 @@ docs/nexus-handoff/   # gói bàn giao thiết kế (SPEC, reference, tokens, sc
 - **Không nháy theme**: `src/lib/boot-script.ts` chạy trong `<head>` trước lần vẽ đầu, đọc `localStorage` (`nexus-settings`, `nexus-ui`). Store Zustand dùng `skipHydration` và được khôi phục sau hydrate trong `AppStateSync`.
 - **Ngày giờ thật**: `<LiveDate>` điền giờ của người xem bằng inline script khi tải trang, sau đó tự cập nhật mỗi phút.
 - **Lưu trữ**: settings, trạng thái thu gọn sidebar, việc ở Kế hoạch, trích dẫn, ghi chú và mục được lưu `localStorage`. Việc ở trang Hôm nay vẫn là dữ liệu mẫu trong bộ nhớ.
+- **Nhạc**: `src/lib/music/` định nghĩa interface `MusicPlayer`; `MockPlayer` (bản xem trước) và `SpotifyPlayer` cùng cài đặt nó. `<html data-spotify="on|preview">` cho client biết server đã cấu hình Spotify (chỉ là cờ, không chứa bí mật).
 - **URL giữ trạng thái mở**: `/plan?task=<id>` mở cửa sổ chi tiết việc, `/note?note=<id>` mở ghi chú (nút Back đóng lại). Liên kết việc ↔ ghi chú chỉ lưu ở `PlanTask.links`.
