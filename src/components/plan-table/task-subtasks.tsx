@@ -141,7 +141,7 @@ export function TaskSubtasks({ task }: { task: PlanTask }) {
                   add();
                 }
               }}
-              className="min-h-11 min-w-0 flex-auto rounded-xl border border-card-line bg-card px-3 text-sm text-ink focus-visible:border-focus focus-visible:shadow-[0_0_0_1px_var(--focus)] focus-visible:outline-none"
+              className="min-h-11 min-w-0 flex-auto rounded-none border-0 border-b border-card-line bg-transparent px-1 text-sm text-ink focus-visible:border-b-2 focus-visible:border-focus focus-visible:outline-none"
             />
             <Button variant="primary" disabled={draft.trim() === ""} onClick={add} className="min-h-11 shrink-0 rounded-xl px-5">
               Thêm
