@@ -69,6 +69,8 @@ export type Note = {
   /** Text of the "Viết tiếp…" box. */
   draft: string;
   blocks: NoteBlock[];
+  /** Where the note came from: "gmail" for an email saved from the mailbox (shown as a small label). */
+  src?: "gmail";
 };
 export type NoteTemplateId = "blank" | "lesson" | "meet";
 

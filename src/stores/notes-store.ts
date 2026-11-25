@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ALL_NOTES, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
+import { ALL_NOTES, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
 import { SAMPLE_NOTES } from "@/data/sample-notes";
 import { STORAGE_KEYS } from "@/lib/storage";
+import type { GmailItem } from "@/types/gmail";
 import type { Note, NoteCategory, NoteTemplateId } from "@/types/nexus";
 
 type NotesState = {
@@ -24,6 +25,8 @@ type NotesActions = {
   closeNewNote: () => void;
   /** Creates a note and returns its id. */
   createNote: (input: { cat: string; title: string; template: NoteTemplateId }) => string;
+  /** Saves an email from the mailbox as a note in "Hộp thư" (title = subject, who and when, the extract as a quote); returns its id. */
+  saveEmailNote: (email: GmailItem) => string;
   /** Any edit marks the note "Vừa xong". */
   updateNote: (id: string, patch: Partial<Note>) => void;
   toggleCheck: (id: string, blockIndex: number, itemIndex: number) => void;
@@ -75,6 +78,24 @@ export const useNotes = create<NotesState & NotesActions>()(
             blocks: clone(NOTE_TEMPLATES[template].blocks),
           };
           set((s) => ({ notes: [note, ...s.notes], selectedCat: cat, newNoteOpen: false }));
+          return id;
+        },
+        saveEmailNote: (email) => {
+          const id = newId("n");
+          const note: Note = {
+            id,
+            cat: INBOX_ID,
+            src: "gmail",
+            title: email.subject,
+            edited: NOTE_MESSAGES.justEdited,
+            pinned: false,
+            draft: "",
+            blocks: [
+              { k: "p", text: `Từ ${email.from} · ${email.time}` },
+              { k: "quote", text: email.snippet },
+            ],
+          };
+          set((s) => ({ notes: [note, ...s.notes] }));
           return id;
         },
         updateNote: (id, p) => edit(id, () => p),
