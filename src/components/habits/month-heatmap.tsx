@@ -35,7 +35,7 @@ export function MonthHeatmap({ habit, todayKey }: { habit: Habit; todayKey: stri
           <NavButton direction="next" label="Tháng sau" disabled={offset >= 0} onClick={() => setOffset((o) => Math.min(0, o + 1))} />
         </div>
       </div>
-      <div role="img" aria-label={`Lịch tháng ${grid.month}: ${doneCount} ngày hoàn thành. ${name}`} className="grid grid-cols-7 gap-1.5">
+      <div role="img" aria-label={`Lịch tháng ${grid.month}: ${doneCount} ngày hoàn thành. ${name}`} className="grid grid-cols-7 gap-[5px]">
         {WEEKDAY_LETTERS.map((letter) => (
           <div key={letter} aria-hidden="true" className="text-center text-xs text-muted">
             {letter}
@@ -52,7 +52,7 @@ export function MonthHeatmap({ habit, todayKey }: { habit: Habit; todayKey: stri
               aria-hidden="true"
               data-state={state}
               className={cn(
-                "grid aspect-square place-items-center rounded-xl border-2 text-[13px] font-semibold tabular-nums",
+                "grid h-9 place-items-center rounded-[10px] border-2 text-xs font-semibold tabular-nums",
                 key === todayKey ? "border-ink" : "border-transparent",
                 state === "done" && "bg-(--hc) text-white",
                 state === "partial" && "bg-[color-mix(in_srgb,var(--hc)_33%,transparent)] text-ink",
