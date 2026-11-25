@@ -6,6 +6,7 @@ import { MonthHeatmap } from "@/components/habits/month-heatmap";
 import { Button } from "@/components/ui/button";
 import { HABIT_MESSAGES } from "@/config/habits";
 import { bestStreak, currentStreak, rate30 } from "@/lib/habits";
+import { cn } from "@/lib/utils";
 import { selectSelectedHabit, useHabits } from "@/stores/habits-store";
 
 /** "Chi tiết": streak numbers, the month calendar and (with "Sửa") the edit panel of the selected habit. */
@@ -43,19 +44,21 @@ export function HabitDetail({ todayKey }: { todayKey: string }) {
           {editing ? "Xong" : "Sửa"}
         </Button>
       </div>
-      <div className="flex flex-wrap items-start gap-x-7 gap-y-5">
-        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
-          <div className="grid grid-cols-3 gap-2.5">
+      {/* Wide: two equal halves, the numbers (and the edit panel) on the left and a calendar of a comfortable size, centered, on the right.
+          Narrow: one column. The three number cards stretch to the calendar's height while the editor is closed. */}
+      <div className="grid items-stretch gap-x-8 gap-y-5 min-[900px]:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className={cn("grid gap-2.5", !editing && "flex-1 min-[900px]:grid-rows-3")}>
             {stats.map((s) => (
-              <div key={s.label} className="rounded-2xl border border-card-line bg-card px-3.5 py-3">
-                <div className="text-xs text-muted">{s.label}</div>
-                <div className="mt-0.5 text-lg font-extrabold tabular-nums">{s.value}</div>
+              <div key={s.label} className="flex flex-col justify-center gap-0.5 rounded-2xl border border-card-line bg-card px-5 py-3">
+                <div className="text-sm text-muted">{s.label}</div>
+                <div className="text-3xl font-extrabold tabular-nums">{s.value}</div>
               </div>
             ))}
           </div>
           {editing && <HabitEditor key={habit.id} habit={habit} />}
         </div>
-        <div className="min-w-0 flex-[1_1_320px]">
+        <div className="mx-auto w-full min-w-0 max-w-[420px]">
           <MonthHeatmap key={habit.id} habit={habit} todayKey={todayKey} />
         </div>
       </div>

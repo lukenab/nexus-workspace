@@ -11,8 +11,11 @@ import { cn } from "@/lib/utils";
 import { useHabits } from "@/stores/habits-store";
 import type { Habit } from "@/types/habits";
 
-/** Name | 7 days | done count. The header row has the same 9 real cells, so the columns line up. */
-const GRID = "grid grid-cols-[minmax(170px,1.6fr)_repeat(7,44px)_56px] items-center gap-x-1";
+/**
+ * Name | 7 days | done count. The days share the free width with the name (so nothing is left empty between them),
+ * never narrower than a 44px touch target. The header row has the same 9 real cells, so the columns line up.
+ */
+const GRID = "grid grid-cols-[minmax(190px,2fr)_repeat(7,minmax(44px,1fr))_minmax(64px,0.7fr)] items-center gap-x-1";
 
 type CellState = "done" | "partial" | "empty" | "future" | "off";
 
@@ -50,7 +53,7 @@ function DayCell({ habit, dayKey, index, todayKey }: { habit: Habit; dayKey: str
         aria-pressed={inert ? undefined : state === "done"}
         aria-label={cellLabel(habit, dayKey, index, state)}
         onClick={() => toggleDay(habit.id, dayKey)}
-        className="group/cell grid size-11 place-items-center rounded-full border-0 bg-transparent p-0 enabled:hover:bg-hover"
+        className="group/cell relative z-[1] grid size-11 place-items-center rounded-full border-0 bg-transparent p-0 enabled:hover:bg-hover"
       >
         <span
           aria-hidden="true"
@@ -76,25 +79,34 @@ function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: stri
       role="row"
       data-selected={selected}
       style={{ "--hc": habit.color } as CSSProperties}
-      className={cn(GRID, "min-h-[52px] rounded-xl border-t border-card-line data-[selected=true]:bg-accent/8")}
+      className={cn(
+        GRID,
+        "relative min-h-16 rounded-xl border-t border-card-line py-1 transition-colors hover:bg-ink/5 data-[selected=true]:bg-accent/10 motion-reduce:transition-none",
+      )}
     >
       <div role="rowheader" className="flex min-w-0 items-center gap-2.5 pl-1.5">
         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-(--hc)" />
+        {/* The button's ::after covers the whole row, so hovering or clicking anywhere on it (outside the day cells) selects the habit. */}
         <button
           type="button"
           onClick={() => select(habit.id)}
           aria-label={`Xem chi tiết ${name}`}
           aria-current={selected ? "true" : undefined}
-          className="min-h-11 min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-2 text-left text-ink hover:bg-hover"
+          className="min-h-11 min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-2 text-left text-ink after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--focus)"
         >
           <span className="block truncate text-sm font-bold">{name}</span>
           <span className="block truncate text-xs text-muted">{scheduleLabel(habit)}</span>
+          {/* Week progress at a glance; the exact count is the last column. */}
+          <span aria-hidden="true" className="mt-1.5 block h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-track">
+            {/* width is data, not UI state */}
+            <span className="block h-full rounded-full bg-(--hc)" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+          </span>
         </button>
       </div>
       {weekKeys(mondayKey).map((key, i) => (
         <DayCell key={key} habit={habit} dayKey={key} index={i} todayKey={todayKey} />
       ))}
-      <div role="cell" className="pr-2 text-right text-[13px] font-bold tabular-nums">
+      <div role="cell" className="pr-3 text-right text-sm font-extrabold tabular-nums">
         {done}/{total}
       </div>
     </div>
