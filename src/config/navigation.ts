@@ -6,7 +6,6 @@ export const NAV: NavItem[] = [
   { id: "note", href: "/note", label: "Ghi chú", icon: "M6 3h9l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 13h8M8 17h5" },
   { id: "habit", href: "/habit", label: "Thói quen", icon: "M12 3c1 3 4 4.5 4 8.5a4 4 0 11-8 0c0-1.7.7-2.8 1.5-3.8.3 1.2 1 1.8 1.7 2C11.2 8 11 5.5 12 3z" },
   { id: "learn", href: "/learn", label: "Học tập", icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13" },
-  { id: "gym", href: "/gym", label: "Gym", icon: "M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12" },
   { id: "relax", href: "/relax", label: "Relax", icon: "M12 21v-5M12 3l5 7h-3l4 6H6l4-6H7l5-7z" },
   { id: "archive", href: "/archive", label: "Lưu trữ", icon: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4", groupStart: true },
   { id: "settings", href: "/settings", label: "Cài đặt", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6" },

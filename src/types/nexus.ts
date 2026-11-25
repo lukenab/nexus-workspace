@@ -4,7 +4,6 @@ export type PageId =
   | "note"
   | "habit"
   | "learn"
-  | "gym"
   | "relax"
   | "archive"
   | "settings";

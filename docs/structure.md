@@ -7,7 +7,7 @@ src/
   auth.ts             # Auth.js config: Google provider, JWT session, email allowlist
   proxy.ts            # guards every route (Next 16 name for middleware)
   app/
-    (app)/            # pages inside the app frame: today, plan, relax, settings, note, habit, learn, gym, archive
+    (app)/            # pages inside the app frame: today, plan, relax, settings, note, habit, learn, archive
     api/spotify/      # Route Handlers for the Spotify OAuth PKCE flow
     api/auth/         # Auth.js (Google sign-in) route handler
     login/            # /login: the sign-in screen
