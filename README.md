@@ -26,7 +26,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 | Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | UI                | shadcn/ui on Base UI, Zustand                                 |
 | Backend           | Next.js Route Handlers (Spotify OAuth PKCE, Auth.js sign-in)  |
-| Storage           | `localStorage`                                                |
+| Storage           | `localStorage` now; Postgres (Neon) + Drizzle ORM is ready      |
 | Development tools | ESLint                                                        |
 
 ## Getting Started
@@ -49,6 +49,20 @@ Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback 
 ### Sign-in with Google
 
 Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `ALLOWED_EMAILS` are set (then `/login` works for real); a production build without them lets nobody in. Setup: [docs/auth-setup.md](./docs/auth-setup.md).
+
+### Database and many users (optional, in progress)
+
+The screens still keep their data in `localStorage`. The server side for many people is already in place and tested: a Postgres schema where every personal table has `user_id`, row level security, a per-person data layer and first-login sample data. It is switched on by `DATABASE_URL`; without it nothing changes. Setting up Neon, the limited `nexus_app` role (the app must not connect as the table owner) and the migrations: [docs/database.md](./docs/database.md).
+
+### Gmail in Hộp thư (optional)
+
+Hộp thư can bring in your 10 latest emails (sender, subject, a short extract: never the body) so you can save them as notes. Nexus only has permission to read. It needs the database above and the Google sign-in variables; without them Hộp thư shows a clearly labelled preview with sample emails. What you do once (the code cannot do it for you):
+
+1. **Google Cloud Console** (the project of your sign-in OAuth client): enable the **Gmail API**; on the OAuth consent screen add the scope `https://www.googleapis.com/auth/gmail.readonly`, keep the app in **Testing**, and add **every tester's email** under *Test users*; on the OAuth client add the redirect URI of this flow (it is not the sign-in one): `http://127.0.0.1:3100/api/gmail/callback` and `https://<your-domain>/api/gmail/callback`.
+2. **Environment** (`.env.local` and Vercel): `GMAIL_TOKEN_KEY` (32 random bytes, base64; generator in `.env.example`), `GMAIL_REDIRECT_URI` (the exact URI of that environment from step 1), and add the testers' emails to `ALLOWED_EMAILS`. Only names go in `.env.example`, never values.
+3. **Tell the testers** before they connect: they will see Google's "app not verified" warning (Advanced, then continue), and while the app is in Testing mode Google expires the refresh token after about 7 days, so Hộp thư will show "Kết nối lại" and they connect again.
+
+How it behaves, and the API: [docs/database.md](./docs/database.md).
 
 ### Spotify (optional)
 

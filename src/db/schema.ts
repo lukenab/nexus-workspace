@@ -1,0 +1,275 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { NoteBlock } from "@/types/nexus";
+
+/**
+ * Nexus database (Postgres). Every table that holds a person's own data carries `user_id` (NOT NULL, indexed,
+ * ON DELETE CASCADE) and is under row level security (drizzle/0001_rls.sql). Children repeat `user_id` and point to
+ * their parent with a composite key (user_id, id), so a child can never belong to somebody else than its parent.
+ * Every unique constraint includes `user_id`.
+ */
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const userId = () => uuid("user_id").notNull();
+const at = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
+
+/** The only table without `user_id`: a row is a person. Created through `nexus_upsert_user()` at sign-in. */
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  image: text("image"),
+  /** Set once the first-login sample data has been created. */
+  onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
+  createdAt: at("created_at"),
+});
+
+const owner = () => userId().references(() => users.id, { onDelete: "cascade" });
+
+/** Personal settings (the settings store) and the quote shown above the plan table. */
+export const userSettings = pgTable("user_settings", {
+  userId: owner().primaryKey(),
+  settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+  quote: text("quote").notNull().default(""),
+  updatedAt: at("updated_at"),
+});
+
+/** Courses the person added ("+ Môn mới…"); the default ones live in code. */
+export const planCourses = pgTable(
+  "plan_courses",
+  { id: id(), userId: owner(), name: text("name").notNull(), createdAt: at("created_at") },
+  (t) => [unique("plan_courses_user_name_key").on(t.userId, t.name), index("plan_courses_user_idx").on(t.userId)],
+);
+
+export const planTasks = pgTable(
+  "plan_tasks",
+  {
+    id: id(),
+    userId: owner(),
+    title: text("title").notNull().default(""),
+    /** '' = Cá nhân */
+    course: text("course").notNull().default(""),
+    status: text("status").notNull().default("todo"),
+    prio: text("prio").notNull().default("mid"),
+    /** null = no date */
+    dueDate: date("due_date", { mode: "string" }),
+    /** 'HH:MM' or '' */
+    dueTime: text("due_time").notNull().default(""),
+    note: text("note").notNull().default(""),
+    starred: boolean("starred").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    createdAt: at("created_at"),
+    updatedAt: at("updated_at"),
+  },
+  (t) => [
+    unique("plan_tasks_user_id_key").on(t.userId, t.id),
+    index("plan_tasks_user_idx").on(t.userId),
+    index("plan_tasks_user_due_idx").on(t.userId, t.dueDate),
+    check("plan_tasks_status_check", sql`${t.status} in ('todo', 'doing', 'done')`),
+    check("plan_tasks_prio_check", sql`${t.prio} in ('high', 'mid', 'low')`),
+  ],
+);
+
+export const planSubtasks = pgTable(
+  "plan_subtasks",
+  {
+    id: id(),
+    userId: userId(),
+    taskId: uuid("task_id").notNull(),
+    position: integer("position").notNull().default(0),
+    text: text("text").notNull().default(""),
+    done: boolean("done").notNull().default(false),
+  },
+  (t) => [
+    foreignKey({ columns: [t.userId, t.taskId], foreignColumns: [planTasks.userId, planTasks.id], name: "plan_subtasks_task_fk" }).onDelete("cascade"),
+    index("plan_subtasks_user_idx").on(t.userId),
+    index("plan_subtasks_task_idx").on(t.taskId),
+  ],
+);
+
+export const noteCategories = pgTable(
+  "note_categories",
+  {
+    id: id(),
+    userId: owner(),
+    name: text("name").notNull(),
+    color: text("color").notNull().default("#8a9592"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [
+    unique("note_categories_user_id_key").on(t.userId, t.id),
+    unique("note_categories_user_name_key").on(t.userId, t.name),
+    index("note_categories_user_idx").on(t.userId),
+  ],
+);
+
+export const notes = pgTable(
+  "notes",
+  {
+    id: id(),
+    userId: owner(),
+    /** null = no category (shown in "Hộp thư") */
+    categoryId: uuid("category_id"),
+    title: text("title").notNull().default(""),
+    pinned: boolean("pinned").notNull().default(false),
+    /** Text of the "Viết tiếp…" box. */
+    draft: text("draft").notNull().default(""),
+    blocks: jsonb("blocks").$type<NoteBlock[]>().notNull().default([]),
+    /** Where the note came from ('gmail' for emails saved from the mailbox). */
+    source: text("source").notNull().default("manual"),
+    createdAt: at("created_at"),
+    updatedAt: at("updated_at"),
+  },
+  (t) => [
+    unique("notes_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.categoryId], foreignColumns: [noteCategories.userId, noteCategories.id], name: "notes_category_fk" }),
+    index("notes_user_idx").on(t.userId),
+    index("notes_user_category_idx").on(t.userId, t.categoryId),
+    check("notes_source_check", sql`${t.source} in ('manual', 'gmail')`),
+  ],
+);
+
+/** Task ↔ note links (a link is one row, so both sides see it). */
+export const taskNoteLinks = pgTable(
+  "task_note_links",
+  { userId: userId(), taskId: uuid("task_id").notNull(), noteId: uuid("note_id").notNull() },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.taskId, t.noteId] }),
+    foreignKey({ columns: [t.userId, t.taskId], foreignColumns: [planTasks.userId, planTasks.id], name: "task_note_links_task_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.userId, t.noteId], foreignColumns: [notes.userId, notes.id], name: "task_note_links_note_fk" }).onDelete("cascade"),
+    index("task_note_links_user_idx").on(t.userId),
+  ],
+);
+
+export const habits = pgTable(
+  "habits",
+  {
+    id: id(),
+    userId: owner(),
+    name: text("name").notNull().default(""),
+    color: text("color").notNull(),
+    /** 0 = T2 … 6 = CN, at least one. */
+    days: smallint("days").array().notNull(),
+    /** 0 = tick once a day, > 0 = a count per day. */
+    target: integer("target").notNull().default(0),
+    unit: text("unit").notNull().default(""),
+    position: integer("position").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("habits_user_id_key").on(t.userId, t.id),
+    index("habits_user_idx").on(t.userId),
+    check("habits_days_check", sql`cardinality(${t.days}) between 1 and 7`),
+    check("habits_target_check", sql`${t.target} between 0 and 99`),
+  ],
+);
+
+export const habitLogs = pgTable(
+  "habit_logs",
+  {
+    userId: userId(),
+    habitId: uuid("habit_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    value: integer("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.habitId, t.day] }),
+    foreignKey({ columns: [t.userId, t.habitId], foreignColumns: [habits.userId, habits.id], name: "habit_logs_habit_fk" }).onDelete("cascade"),
+    index("habit_logs_user_idx").on(t.userId),
+    index("habit_logs_user_day_idx").on(t.userId, t.day),
+    check("habit_logs_value_check", sql`${t.value} > 0`),
+  ],
+);
+
+/** The shared daily streak (chuỗi lửa): one row per person. */
+export const streakState = pgTable("streak_state", {
+  userId: owner().primaryKey(),
+  count: integer("count").notNull().default(0),
+  best: integer("best").notNull().default(0),
+  lastCountedDay: date("last_counted_day", { mode: "string" }),
+  day: date("day", { mode: "string" }),
+  todayTaskIds: text("today_task_ids").array().notNull().default(sql`'{}'::text[]`),
+  history: jsonb("history").$type<Record<string, string>>().notNull().default({}),
+  restoreMonth: text("restore_month").notNull().default(""),
+  restoreUsed: integer("restore_used").notNull().default(0),
+  pending: jsonb("pending").$type<{ k: number; prev: number; since: string } | null>(),
+  updatedAt: at("updated_at"),
+});
+
+/**
+ * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
+ * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
+ * `last_sync_at` the last time one finished well.
+ */
+export const gmailConnections = pgTable(
+  "gmail_connections",
+  {
+    userId: owner().primaryKey(),
+    googleEmail: text("google_email").notNull(),
+    refreshTokenEnc: text("refresh_token_enc").notNull(),
+    scope: text("scope").notNull(),
+    status: text("status").notNull().default("active"),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    createdAt: at("created_at"),
+  },
+  (t) => [check("gmail_connections_status_check", sql`${t.status} in ('active', 'reauth')`)],
+);
+
+/** Emails fetched from Gmail: only who, what, a short extract, when and the ids. Never the full message. */
+export const gmailItems = pgTable(
+  "gmail_items",
+  {
+    id: id(),
+    userId: owner(),
+    gmailMessageId: text("gmail_message_id").notNull(),
+    threadId: text("thread_id").notNull().default(""),
+    fromName: text("from_name").notNull().default(""),
+    subject: text("subject").notNull().default(""),
+    snippet: text("snippet").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("pending"),
+    /** The note made when the email was saved (null otherwise; set null again if that note is deleted, see drizzle/0003). */
+    noteId: uuid("note_id"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("gmail_items_user_message_key").on(t.userId, t.gmailMessageId),
+    unique("gmail_items_user_id_key").on(t.userId, t.id),
+    index("gmail_items_user_idx").on(t.userId),
+    index("gmail_items_user_status_idx").on(t.userId, t.status, t.receivedAt),
+    check("gmail_items_status_check", sql`${t.status} in ('pending', 'saved', 'skipped')`),
+  ],
+);
+
+/** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this). */
+export const USER_TABLES = [
+  userSettings,
+  planCourses,
+  planTasks,
+  planSubtasks,
+  noteCategories,
+  notes,
+  taskNoteLinks,
+  habits,
+  habitLogs,
+  streakState,
+  gmailConnections,
+  gmailItems,
+] as const;

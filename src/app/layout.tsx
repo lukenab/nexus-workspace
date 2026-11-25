@@ -4,6 +4,7 @@ import { Be_Vietnam_Pro } from "next/font/google";
 import { AppStateSync } from "@/components/providers/app-state-sync";
 import { authConfigured } from "@/lib/auth-gate";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
+import { gmailConfigured } from "@/lib/gmail/env";
 import { motionCssVars } from "@/lib/motion";
 import { spotifyConfigured } from "@/lib/spotify/server";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-sidebar="expanded"
       data-spotify={spotifyConfigured() ? "on" : "preview"}
       data-auth={authConfigured(process.env) ? "on" : "off"}
+      data-gmail={gmailConfigured() ? "on" : "preview"}
       // Durations of the sign-in transition, from lib/motion.ts (one place to tune them).
       style={motionCssVars() as CSSProperties}
       className={beVietnamPro.variable}

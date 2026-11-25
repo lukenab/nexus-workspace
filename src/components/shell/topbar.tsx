@@ -11,18 +11,15 @@ import { useCurrentPage } from "@/hooks/use-current-page";
 import { useHabitsToday } from "@/hooks/use-habits-view";
 import { useTodayView } from "@/hooks/use-today-view";
 import { useHabits } from "@/stores/habits-store";
-import { useNotes } from "@/stores/notes-store";
 
 export function Topbar() {
   const page = useCurrentPage();
   const { now, left } = useTodayView();
-  const openNewNote = useNotes((s) => s.openNewNote);
   const addHabit = useHabits((s) => s.addHabit);
   const setHabitEditing = useHabits((s) => s.setEditing);
   const habitsToday = useHabitsToday();
-  // Tasks are only created in Kế hoạch ("+ Việc mới"); here the one action is "+ Ghi chú mới" on Ghi chú.
-  const isNotes = page === "note";
-  // Habits are added the same way: the one action on Thói quen is "+ Thói quen mới" (a new habit, with its edit panel open).
+  // Tasks are only created in Kế hoạch ("+ Việc mới"). On Ghi chú the top bar has no add button: "+ Ghi chú mới" sits in the
+  // note list itself. On Thói quen the one action is "+ Thói quen mới" (a new habit, with its edit panel open).
   const isHabit = page === "habit";
 
   return (
@@ -52,11 +49,6 @@ export function Topbar() {
             }}
           >
             + Thói quen mới
-          </Button>
-        )}
-        {isNotes && (
-          <Button variant="primary" onClick={openNewNote}>
-            + Ghi chú mới
           </Button>
         )}
         <PomodoroChip />

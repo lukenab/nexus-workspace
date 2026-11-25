@@ -1,0 +1,72 @@
+# Database (Postgres on Neon) and many users
+
+Status: **the foundation is in place; the screens still use `localStorage`.** The schema, the per-person data layer, row level security, the first-login sample data and the sign-in wiring exist and are tested. Moving each store (plan, notes, habits, streak, settings) from `localStorage` to this layer is the next step. Without `DATABASE_URL` the app behaves exactly as before.
+
+## How people are kept apart (three locks)
+
+1. **Session.** `requireUser()` (`src/lib/auth/require-user.ts`) reads the signed-in person from the session cookie and returns `{ userId }`, or throws a 401. A route handler or server action calls it first. The id is never read from a body, query string or path parameter.
+2. **Data layer.** Every function in `src/db/repos/*` takes `userId` as its first argument after `db`, filters by `user_id`, and updates or deletes with `WHERE id = $id AND user_id = $userId`. A row that is not the person's comes back as `null` / `false` (answer 404, the same whether it exists or not). A client id that is not a uuid is "not found" too.
+3. **Row level security.** Every personal table has `ENABLE` + `FORCE ROW LEVEL SECURITY` and a policy `user_id = current_setting('app.user_id')`. Each call runs through `withUser()` (`src/db/with-user.ts`): one transaction that first sets `app.user_id` for that transaction only (`set_config(..., true)`, the same as `SET LOCAL` but with a bound value). With no user set, a policy matches nothing.
+
+Children (subtasks, habit logs, task–note links) repeat `user_id` and point to their parent with a composite key `(user_id, id)`, so a child can never belong to somebody other than its parent. Every unique constraint includes `user_id`.
+
+## Setting it up on Neon
+
+1. Create a Neon project and a database. Note the **owner** connection string (the default role, `neondb_owner`) and the **pooled** host (`…-pooler…`).
+2. Apply the migrations with the owner connection (this creates the tables, the RLS policies and the `nexus_app` role):
+
+   ```bash
+   # bash
+   DATABASE_ADMIN_URL="postgres://owner:…@…/db?sslmode=require" npm run db:migrate
+   ```
+
+   ```powershell
+   # PowerShell
+   $env:DATABASE_ADMIN_URL = "postgres://owner:…@…/db?sslmode=require"; npm run db:migrate
+   ```
+
+3. Give the app role a login password (the migration creates it without one, so no secret is in git):
+
+   ```sql
+   ALTER ROLE nexus_app WITH LOGIN PASSWORD '<a long random password>';
+   ```
+
+4. Set `DATABASE_URL` to the **pooled** string for `nexus_app` (`postgres://nexus_app:<password>@<pooled host>/<db>?sslmode=require`) in `.env.local` and on Vercel. `DATABASE_ADMIN_URL` is only for running migrations; do not set it on Vercel.
+
+**The app must not connect as the owner.** The owner would bypass row level security unless the table is `FORCE`d (they are, as a second safety), but the role is the intended boundary: `nexus_app` is not the owner, is not a superuser and has no `BYPASSRLS`; it can only `SELECT/INSERT/UPDATE/DELETE` the personal tables and read or update (name, image, onboarding) its own row in `users`.
+
+`users` rows are created only by the function `nexus_upsert_user(email, name, image)` (it runs as the owner), called at sign-in before any user id exists. Nothing else can insert into `users`.
+
+## Sign-in
+
+With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates or updates the person's row, sets up their sample data the first time (marked by `users.onboarded_at`, claimed atomically so two simultaneous sign-ins cannot create it twice), and puts `users.id` in the token and the session. Without `DATABASE_URL` sign-in works as before and the session has no `user.id`.
+
+## Working on the schema
+
+- Edit `src/db/schema.ts`, then `npm run db:generate` to create a migration in `drizzle/`.
+- A new table for personal data needs: `user_id uuid NOT NULL` referencing `users`, an index starting with `user_id`, unique constraints that include `user_id`, an entry in `USER_TABLES`, and a **new migration** that enables and forces RLS, adds the policy and grants (copy the loop in `drizzle/0001_rls.sql`). `src/db/migrations.test.ts` fails if a table has `user_id` but is missing from `USER_TABLES`, or lacks RLS or a policy.
+- Tests run on PGlite (the real Postgres engine in WebAssembly, no server needed) with the same migrations, as the limited role: `npm test`. `src/db/isolation.test.ts` creates people A and B and checks that B cannot read, change or delete A's data through any repository function, and that the database itself refuses it when a query forgets its `WHERE`.
+
+## Gmail in Hộp thư
+
+Tables (both with `user_id`, RLS and policies like the rest): `gmail_connections` (one row per person: the connected address, the **encrypted** refresh token, scope, `status` = `active` | `reauth`, `last_sync_at`, and `last_attempt_at` for the rate limit) and `gmail_items` (the latest emails: id, thread, sender, subject, extract, time, `status` = `pending` | `saved` | `skipped`, `note_id`; `UNIQUE (user_id, gmail_message_id)`). Only headers and the extract are stored, never the body. `drizzle/0003` uses `ON DELETE SET NULL (note_id)`, which needs PostgreSQL 15 or newer (Neon is).
+
+Security: the refresh token is encrypted with AES-256-GCM (`GMAIL_TOKEN_KEY`), is decrypted only inside a sync or a disconnect, and is never put in a response or a log (errors carry a code, never a body, token or email; tests check this). The OAuth `state` is `<nonce>.<HMAC(AUTH_SECRET, userId + nonce)>` and must match an httpOnly cookie and the signed-in person. Changing requests must come from this site (`Origin` check) and, like everything, start with `requireUser()`.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/gmail` | the connection state and the waiting emails |
+| `GET /api/gmail/connect` | starts the OAuth round trip (read-only, offline, consent) |
+| `GET /api/gmail/callback` | checks the state, stores the token encrypted, lands on `/note?gmail=connected\|denied\|error` |
+| `POST /api/gmail/sync` (`?auto=1`) | fetches the 10 latest inbox emails (primary tab); at most one per person every 15 s (429); `auto` only calls Gmail when the last good sync is older than 15 minutes |
+| `POST /api/gmail/disconnect` | revokes the token at Google, removes the connection and the waiting emails; notes stay |
+| `POST /api/gmail/items/:id/save` · `/skip` | one email; 404 if it is not this person's waiting email |
+| `POST /api/gmail/items/save-all` · `/skip-all` | all of this person's waiting emails |
+
+Rules in the code: Google saying the credentials are gone (`invalid_grant`, 401) sets `reauth` and the screens offer "Kết nối lại"; 429 and 5xx are retried with pauses (0.4 s, 1.2 s) and then reported as unavailable, without touching what is stored; a saved or skipped email never comes back; saving makes the note and marks the email saved in one transaction.
+
+The screens use these routes only when the server is fully set up (`<html data-gmail="on">`: Gmail variables and `DATABASE_URL` present); otherwise Hộp thư runs its preview. Until the notes screens move to the database too, a saved email is also added to the notes kept in the browser (the same text the server saved), so it shows in Hộp thư at once; that copy goes away when notes are read from the server.
+
+## Not built yet
+
+The study decks, documents and quiz tables, and the daily limit for AI calls, are not in this schema because those features do not exist in the app yet. They follow the same rules when they arrive.
