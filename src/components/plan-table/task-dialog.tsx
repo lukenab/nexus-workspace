@@ -27,7 +27,7 @@ const DESC_MAX_PX = 320;
 
 /**
  * Task detail dialog (`?task=`). Everything saves as you type, so there is no footer:
- * tick ring and title, a row of properties, description, subtasks with progress, linked notes, attachments.
+ * title, a row of properties, description, subtasks with progress, linked notes, attachments.
  * Delete, duplicate and copy-link live in the ⋯ menu; Esc, ✕ or a click outside closes it.
  */
 export function TaskDialog({ taskId, now, onClose, onSwitch }: Props) {
@@ -158,18 +158,16 @@ function TaskDescription({ task }: { task: PlanTask }) {
       <label htmlFor="nx-tm-desc" className="mb-1.5 block text-sm font-extrabold">
         Mô tả việc
       </label>
-      {/* No box: a soft background on hover/focus and an accent bar on the left mark the field. */}
-      <div className="rounded-lg border-l-[3px] border-transparent focus-within:border-accent">
-        <textarea
-          id="nx-tm-desc"
-          ref={ref}
-          rows={3}
-          value={task.note}
-          placeholder="Thêm mô tả…"
-          onChange={(e) => updateTask(task.id, { note: e.target.value })}
-          className="nx-scroll block min-h-[72px] w-full resize-none rounded-lg border-0 bg-transparent px-2.5 py-2 text-sm leading-normal text-ink placeholder:text-muted hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
-        />
-      </div>
+      {/* No box and no bar: only a soft background on hover and focus marks the field. */}
+      <textarea
+        id="nx-tm-desc"
+        ref={ref}
+        rows={3}
+        value={task.note}
+        placeholder="Thêm mô tả…"
+        onChange={(e) => updateTask(task.id, { note: e.target.value })}
+        className="nx-scroll block min-h-[72px] w-full resize-none rounded-lg border-0 bg-transparent px-2.5 py-2 text-sm leading-normal text-ink placeholder:text-muted hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+      />
     </div>
   );
 }

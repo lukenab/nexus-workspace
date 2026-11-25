@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import type { RefObject } from "react";
 import { Icon } from "@/components/icon";
-import { TaskRing } from "@/components/plan-table/task-ring";
 import { DialogCloseButton } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ICONS } from "@/config/icons";
@@ -24,13 +23,11 @@ type Props = {
   onSwitch?: (id: string) => void;
 };
 
-/** Tick ring + title, then star, the ⋯ menu (duplicate, copy link, delete) and close. */
+/** Title, then star, the ⋯ menu (duplicate, copy link, delete) and close. Status is changed in the Trạng thái property. */
 export function TaskHeader({ task, titleRef, onClose, onSwitch }: Props) {
   const pathname = usePathname();
-  const { updateTask, toggleDone, toggleStar, duplicateTask, removeTask, restoreTask } = usePlan.getState();
+  const { updateTask, toggleStar, duplicateTask, removeTask, restoreTask } = usePlan.getState();
   const notify = useUi((s) => s.notify);
-  const done = task.status === "done";
-  const name = task.title || "việc";
 
   const duplicate = () => {
     const id = duplicateTask(task.id);
@@ -59,7 +56,6 @@ export function TaskHeader({ task, titleRef, onClose, onSwitch }: Props) {
 
   return (
     <div className="flex items-start gap-1.5">
-      <TaskRing status={task.status} onToggle={() => toggleDone(task.id)} label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${name}`} className="-ml-2.5" />
       <label htmlFor="nx-tm-title" className="sr-only">
         Tên việc
       </label>
