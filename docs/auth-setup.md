@@ -15,7 +15,7 @@ Nexus is behind a Google sign-in (Auth.js / next-auth v5, JWT session in a cooki
 
 ## 2. Fill the environment
 
-Local: copy the names from `.env.example` into `.env.local` (never commit that file).
+Local: copy the names from `.env.example` into `.env.local` or `.env` (both are git-ignored; never commit them).
 
 | Variable | Value |
 | --- | --- |

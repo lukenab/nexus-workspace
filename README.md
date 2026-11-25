@@ -15,6 +15,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 - Pomodoro (50/10, 25/5, or custom) with a top bar chip and a full-screen big clock
 - Daily streak: finish at least one task a day to keep a flame lit in the top bar (days start at 04:00, Asia/Saigon)
 - Spotify: play your own playlists inside Nexus (Web Playback SDK)
+- Sign-in with Google (allowlist of emails): a full-screen city scene with a glass card, and a camera zoom out of the city once you are in
 - Light and dark themes, adjustable scene veil and blur, WCAG AA accessibility
 
 ## Technology Stack
@@ -23,7 +24,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 | ----------------- | ------------------------------------------------------------- |
 | Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | UI                | shadcn/ui on Base UI, Zustand                                 |
-| Backend           | Next.js Route Handlers (Spotify OAuth PKCE only)              |
+| Backend           | Next.js Route Handlers (Spotify OAuth PKCE, Auth.js sign-in)  |
 | Storage           | `localStorage`                                                |
 | Development tools | ESLint                                                        |
 
@@ -43,6 +44,10 @@ npm run dev
 ```
 
 Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback IP redirect URIs, and the Spotify session cookie belongs to that exact host. Other commands: `npm run lint`, `npm test`, `npm run build`, `npm start` (also port 3100).
+
+### Sign-in with Google
+
+Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `ALLOWED_EMAILS` are set (then `/login` works for real); a production build without them lets nobody in. Setup: [docs/auth-setup.md](./docs/auth-setup.md).
 
 ### Spotify (optional)
 
