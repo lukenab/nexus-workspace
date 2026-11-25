@@ -86,7 +86,7 @@ export function NoteCell({ task, onEditingChange }: Props) {
           }
         }}
         onBlur={() => finish(true)}
-        className="nx-scroll block max-h-[132px] w-full resize-none rounded-lg border border-focus bg-card px-2 py-1.5 text-sm leading-5 text-ink"
+        className="nx-scroll -mx-1.5 block max-h-[132px] w-[calc(100%+12px)] resize-none rounded-lg border-0 bg-track px-1.5 py-1.5 text-sm leading-5 text-ink focus-visible:outline-none"
       />
     );
   }

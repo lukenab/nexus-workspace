@@ -95,7 +95,7 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
         className="group/open min-w-0 flex-auto cursor-pointer border-0 bg-transparent p-0 text-left text-ink group-data-[done=true]:opacity-60"
       >
         <span className="flex min-h-6 items-center gap-2">
-          <span className="min-w-0 truncate text-sm leading-[1.35] font-semibold decoration-2 underline-offset-4 group-hover/open:underline group-data-[done=true]:line-through">
+          <span className="min-w-0 truncate text-sm leading-[1.35] font-semibold group-data-[done=true]:line-through">
             {title}
             {task.status === "doing" && <span className="sr-only"> (đang thực hiện)</span>}
           </span>

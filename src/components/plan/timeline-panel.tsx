@@ -57,7 +57,7 @@ export function TimelinePanel({ view, onOpen }: Props) {
                   className="group/open block min-w-0 flex-auto cursor-pointer rounded-card border border-card-line bg-card px-4 py-3 text-left text-ink hover:border-accent hover:bg-hover group-data-[done=true]:opacity-65"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-auto text-[15px] leading-[1.35] font-bold decoration-2 underline-offset-4 group-hover/open:underline group-data-[done=true]:line-through">
+                    <span className="min-w-0 flex-auto text-[15px] leading-[1.35] font-bold group-data-[done=true]:line-through">
                       {t.title || "Chưa đặt tên"}
                     </span>
                     <OpenHint />

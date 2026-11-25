@@ -105,7 +105,7 @@ function PlanRow({ task, now, late, onOpen, onEditingChange }: RowProps) {
           onClick={() => onOpen(task.id)}
           title={openTitle(title)}
           aria-haspopup="dialog"
-          className="block min-h-9 min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink decoration-2 underline-offset-4 group-hover/open:underline group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
+          className="block min-h-9 min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
         >
           {title}
         </button>
