@@ -10,6 +10,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 
 - Today: reminders, timeline, and this week's habits
 - Habits: today's round tick buttons (tick or count), a weekly table, and per-habit details with streaks and a month calendar; finishing one counts for the daily streak
+- Learn (preview): one panel with tabs (Ôn tập, Bộ thẻ, Tài liệu, Tiến độ) and a subject filter; spaced repetition over flip cards and quizzes, saved in this browser with sample content (no AI card generation yet)
 - Plan: task table you edit in place (course, status, priority, date and time, description), with filters, search, quick add, user-added courses, and a task dialog with subtasks and a progress bar
 - Notes: categories, block-based notes, and two-way links with tasks
 - Relax: animated city scene with adjustable motion, plus ambient sounds

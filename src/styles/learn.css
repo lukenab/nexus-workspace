@@ -1,0 +1,509 @@
+/* Học tập: one panel with tabs. Accent TEXT uses --focus in dark mode (the solid accent is too dark on the dark panel). */
+.lr-panel {
+  --lr-accent: var(--accent);
+  position: relative;
+  min-width: 0;
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--panel-line);
+  border-radius: 24px;
+}
+:root[data-theme="dark"] .lr-panel {
+  --lr-accent: var(--focus);
+}
+
+/* ---------- header: tabs on the left, subject + new deck on the right ---------- */
+.lr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--panel-line);
+}
+.lr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.lr-tab {
+  min-height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lr-tab:hover {
+  color: var(--ink);
+}
+.lr-tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--lr-accent);
+}
+.lr-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+.lr-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  padding: 4px 0;
+}
+.lr-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- ghost buttons: no fill, no border, accent text; a faint fill on hover and focus ---------- */
+.lr-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--lr-accent, var(--accent));
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .lr-ghost {
+  --lr-accent: var(--focus);
+}
+.lr-ghost:hover,
+.lr-ghost:focus-visible {
+  background: rgba(127, 127, 127, 0.16);
+}
+.lr-ghost:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.lr-ghost:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---------- subject dropdown ---------- */
+.lr-subj {
+  position: relative;
+  /* above the overlay, so the button still toggles it and the popover is never covered */
+  z-index: 21;
+}
+.lr-subj-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 220px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lr-subj-btn:hover {
+  background: var(--hover);
+}
+.lr-subj-btn:focus-visible,
+.lr-opt:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lr-subj-btn[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.lr-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: 24px;
+  background: transparent;
+}
+.lr-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  max-width: min(280px, calc(100vw - 48px));
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  background: var(--menu);
+  color: var(--ink);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+.lr-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lr-opt:hover,
+.lr-opt:focus-visible {
+  background: var(--hover);
+}
+.lr-opt[aria-selected="true"] {
+  font-weight: 800;
+}
+.lr-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hc, var(--muted));
+}
+
+/* ---------- body and rows ---------- */
+.lr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 22px 24px;
+}
+.lr-h {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lr-list {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+.lr-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 120px auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 60px;
+  padding: 6px 6px 6px 10px;
+}
+.lr-row + .lr-row {
+  border-top: 1px solid var(--card-line);
+}
+.lr-row:hover {
+  background: var(--hover);
+}
+.lr-row--doc {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
+.lr-row--subj {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 56px;
+  min-height: 52px;
+}
+.lr-row--subj > :last-child {
+  text-align: right;
+}
+.lr-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lr-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lr-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lr-meta {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lr-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--track);
+}
+.lr-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.lr-tag {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--track);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+@container (max-width: 620px) {
+  .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
+    grid-template-columns: minmax(0, 1fr) 120px auto;
+  }
+  .lr-meta {
+    display: none;
+  }
+}
+@container (max-width: 420px) {
+  .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lr-bar {
+    display: none;
+  }
+  /* the file name already ends with its type; the tag makes room for the name */
+  .lr-row--doc {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lr-tag {
+    display: none;
+  }
+  .lr-row--subj {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lr-row--subj .lr-bar {
+    display: block;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-bottom: 8px;
+  }
+}
+
+/* ---------- Ôn tập ---------- */
+.lr-big {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lr-filter {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.lr-filter:hover {
+  background: rgba(127, 127, 127, 0.16);
+  color: var(--ink);
+}
+.lr-filter[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--lr-accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
+}
+.lr-filter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Tiến độ ---------- */
+.lr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lr-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 16px;
+}
+.lr-stat + .lr-stat {
+  border-left: 1px solid var(--card-line);
+}
+.lr-stat:first-child {
+  padding-left: 0;
+}
+.lr-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  height: 160px;
+}
+.lr-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lr-col > i {
+  display: block;
+  width: min(36px, 70%);
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--track);
+}
+.lr-col[data-today="true"] > i {
+  background: var(--accent);
+}
+.lr-col[data-today="true"] {
+  color: var(--ink);
+  font-weight: 800;
+}
+@media (max-width: 560px) {
+  .lr-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .lr-stat:nth-child(odd) {
+    padding-left: 0;
+  }
+  .lr-stat:nth-child(3) {
+    border-left: 0;
+  }
+  .lr-head {
+    padding-left: 8px;
+  }
+}
+
+/* ---------- the review session ---------- */
+.lr-grade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lr-grade:hover {
+  background: var(--hover);
+}
+.lr-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--card-line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.lr-choice:not(:disabled):hover {
+  background: var(--hover);
+}
+.lr-choice:disabled {
+  cursor: default;
+}
+.lr-choice[data-state="right"] {
+  border-color: #2f8f55;
+  background: rgba(47, 143, 85, 0.16);
+}
+.lr-choice[data-state="wrong"] {
+  border-color: #c2453c;
+  background: rgba(194, 69, 60, 0.16);
+}
+.lr-choice > b {
+  display: grid;
+  flex: 0 0 26px;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--track);
+  font-size: 12px;
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lr-choice {
+    transition: none;
+  }
+}
+
+/* Narrow phones: the four tabs stay on one line. */
+@media (max-width: 420px) {
+  .lr-head {
+    padding-left: 4px;
+    padding-right: 8px;
+  }
+  .lr-tabs {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .lr-tab {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
