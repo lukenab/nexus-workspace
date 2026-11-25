@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
 import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { TaskRing } from "@/components/plan-table/task-ring";
 import { buttonVariants } from "@/components/ui/button";
@@ -85,17 +86,22 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
         onToggle={() => toggleDone(task.id)}
         label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${title}`}
       />
-      <div className="min-w-0 flex-auto group-data-[done=true]:opacity-60">
-        <button
-          type="button"
-          onClick={() => onOpen(task.id)}
-          aria-haspopup="dialog"
-          className="block min-h-6 w-full truncate border-0 bg-transparent p-0 text-left text-sm leading-[1.35] font-semibold text-ink group-data-[done=true]:line-through"
-        >
-          {title}
-          {task.status === "doing" && <span className="sr-only"> (đang thực hiện)</span>}
-        </button>
-        <div className={cn("flex items-center gap-1.5 text-xs", late ? "font-semibold text-late" : "text-muted")}>
+      {/* Title and time are one button: hovering anywhere on the text shows that it opens the task. */}
+      <button
+        type="button"
+        onClick={() => onOpen(task.id)}
+        aria-haspopup="dialog"
+        title={openTitle(title)}
+        className="group/open min-w-0 flex-auto cursor-pointer border-0 bg-transparent p-0 text-left text-ink group-data-[done=true]:opacity-60"
+      >
+        <span className="flex min-h-6 items-center gap-2">
+          <span className="min-w-0 truncate text-sm leading-[1.35] font-semibold decoration-2 underline-offset-4 group-hover/open:underline group-data-[done=true]:line-through">
+            {title}
+            {task.status === "doing" && <span className="sr-only"> (đang thực hiện)</span>}
+          </span>
+          <OpenHint className="ml-auto" />
+        </span>
+        <span className={cn("flex items-center gap-1.5 text-xs", late ? "font-semibold text-late" : "text-muted")}>
           {when}
           <SubProgressChip subs={task.subs} className="ml-0.5" />
           {late && (
@@ -104,8 +110,8 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
               <span className="sr-only">Quá hạn</span>
             </>
           )}
-        </div>
-      </div>
+        </span>
+      </button>
       <button
         type="button"
         onClick={() => toggleStar(task.id)}

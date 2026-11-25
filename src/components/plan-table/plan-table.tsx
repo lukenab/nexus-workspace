@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icon";
 import { DateCell } from "@/components/plan-table/date-cell";
 import { NoteCell } from "@/components/plan-table/note-cell";
+import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
 import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
@@ -97,16 +98,19 @@ function PlanRow({ task, now, late, onOpen, onEditingChange }: RowProps) {
           </span>
         </button>
       </div>
-      <div role="cell" className={`${CELL} min-w-0 gap-2`}>
+      {/* The title and the empty space of this cell open the task: the whole cell reacts to hover. */}
+      <div role="cell" className={`group/open cursor-pointer ${CELL} min-w-0 gap-2`}>
         <button
           type="button"
           onClick={() => onOpen(task.id)}
-          title={title}
-          className="block min-h-9 min-w-0 truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
+          title={openTitle(title)}
+          aria-haspopup="dialog"
+          className="block min-h-9 min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink decoration-2 underline-offset-4 group-hover/open:underline group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
         >
           {title}
         </button>
         <SubProgressChip subs={task.subs} />
+        <OpenHint className="ml-auto" />
       </div>
       <div role="cell" onClick={stop} className={CELL}>
         <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} onEditingChange={onEditingChange} />
