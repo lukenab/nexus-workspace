@@ -1,12 +1,20 @@
 "use client";
 
-import { useShallow } from "zustand/react/shallow";
+import Link from "next/link";
 import { LiveDate } from "@/components/live-date";
-import { TAG_VARS } from "@/config/options";
-import { selectToday, useTasks } from "@/stores/tasks-store";
+import { CourseBadge } from "@/components/plan-table/course-badge";
+import { buttonVariants } from "@/components/ui/button";
+import { STATUS_LABEL } from "@/config/plan";
+import { isLate } from "@/lib/plan-date";
+import { cn } from "@/lib/utils";
+import type { useTodayView } from "@/hooks/use-today-view";
 
-export function TimelinePanel() {
-  const today = useTasks(useShallow((s) => selectToday(s.tasks)));
+type Props = { view: ReturnType<typeof useTodayView>; onOpen: (id: string) => void };
+
+/** "Dòng thời gian hôm nay": today's tasks by time. Each card opens the task. */
+export function TimelinePanel({ view, onOpen }: Props) {
+  const { now, groups } = view;
+  const today = groups?.today ?? [];
 
   return (
     <section aria-labelledby="nx-h-tl" className="glass px-[22px] pt-[18px] pb-[22px]">
@@ -17,21 +25,45 @@ export function TimelinePanel() {
         </h2>
       </div>
       <ol className="nx-scroll m-0 flex max-h-[calc(100dvh-470px)] min-h-40 list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1 compact:max-h-none compact:overflow-visible">
-        {today.length === 0 && <li className="py-3 text-sm text-muted">Chưa có việc nào hôm nay.</li>}
-        {today.map((t) => (
-          <li key={t.id} data-done={t.done} className="group flex items-start gap-3.5">
-            <span className="shrink-0 basis-[52px] pt-3 text-sm font-bold tabular-nums">{t.when}</span>
-            <div className="min-w-0 flex-auto rounded-card border border-card-line bg-card px-4 py-3 group-data-[done=true]:opacity-65">
-              <div className="text-[15px] leading-[1.35] font-bold group-data-[done=true]:line-through">{t.title}</div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <span data-tag={TAG_VARS[t.tag]} className="rounded-[10px] px-2.5 py-0.5 text-xs font-bold">
-                  {t.tag}
-                </span>
-                <span className="text-[13px] text-muted">{t.done ? "Đã xong" : "Chưa làm"}</span>
-              </div>
-            </div>
+        {now && today.length === 0 && (
+          <li className="flex flex-col items-start gap-3 py-3">
+            <p className="m-0 text-sm text-muted">Hôm nay chưa có việc.</p>
+            <Link href="/plan" className={cn(buttonVariants({ variant: "secondary" }), "px-4 no-underline")}>
+              Mở Kế hoạch
+            </Link>
           </li>
-        ))}
+        )}
+        {now &&
+          today.map((t) => {
+            const done = t.status === "done";
+            const late = isLate(t, now);
+            return (
+              <li key={t.id} data-done={done} className="group flex items-start gap-3.5">
+                <span
+                  className={cn(
+                    "shrink-0 basis-[52px] pt-3 text-sm font-bold tabular-nums",
+                    late && "text-late",
+                  )}
+                >
+                  {t.time || "Cả ngày"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpen(t.id)}
+                  aria-haspopup="dialog"
+                  className="block min-w-0 flex-auto rounded-card border border-card-line bg-card px-4 py-3 text-left text-ink hover:bg-hover group-data-[done=true]:opacity-65"
+                >
+                  <span className="block text-[15px] leading-[1.35] font-bold group-data-[done=true]:line-through">
+                    {t.title || "Chưa đặt tên"}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <CourseBadge course={t.course} />
+                    <span className="text-[13px] text-muted">{STATUS_LABEL[t.status]}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
       </ol>
     </section>
   );
