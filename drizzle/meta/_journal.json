@@ -15,6 +15,20 @@
       "when": 1795599348800,
       "tag": "0001_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795601298259,
+      "tag": "0002_gmail",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795601300512,
+      "tag": "0003_gmail_rls",
+      "breakpoints": true
     }
   ]
 }

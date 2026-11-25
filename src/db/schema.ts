@@ -212,6 +212,52 @@ export const streakState = pgTable("streak_state", {
   updatedAt: at("updated_at"),
 });
 
+/**
+ * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
+ * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
+ * `last_sync_at` the last time one finished well.
+ */
+export const gmailConnections = pgTable(
+  "gmail_connections",
+  {
+    userId: owner().primaryKey(),
+    googleEmail: text("google_email").notNull(),
+    refreshTokenEnc: text("refresh_token_enc").notNull(),
+    scope: text("scope").notNull(),
+    status: text("status").notNull().default("active"),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    createdAt: at("created_at"),
+  },
+  (t) => [check("gmail_connections_status_check", sql`${t.status} in ('active', 'reauth')`)],
+);
+
+/** Emails fetched from Gmail: only who, what, a short extract, when and the ids. Never the full message. */
+export const gmailItems = pgTable(
+  "gmail_items",
+  {
+    id: id(),
+    userId: owner(),
+    gmailMessageId: text("gmail_message_id").notNull(),
+    threadId: text("thread_id").notNull().default(""),
+    fromName: text("from_name").notNull().default(""),
+    subject: text("subject").notNull().default(""),
+    snippet: text("snippet").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("pending"),
+    /** The note made when the email was saved (null otherwise; set null again if that note is deleted, see drizzle/0003). */
+    noteId: uuid("note_id"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("gmail_items_user_message_key").on(t.userId, t.gmailMessageId),
+    unique("gmail_items_user_id_key").on(t.userId, t.id),
+    index("gmail_items_user_idx").on(t.userId),
+    index("gmail_items_user_status_idx").on(t.userId, t.status, t.receivedAt),
+    check("gmail_items_status_check", sql`${t.status} in ('pending', 'saved', 'skipped')`),
+  ],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this). */
 export const USER_TABLES = [
   userSettings,
@@ -224,4 +270,6 @@ export const USER_TABLES = [
   habits,
   habitLogs,
   streakState,
+  gmailConnections,
+  gmailItems,
 ] as const;
