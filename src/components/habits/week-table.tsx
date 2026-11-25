@@ -13,9 +13,9 @@ import type { Habit } from "@/types/habits";
 
 /**
  * Name | 7 days | done count. The days share the free width with the name (so nothing is left empty between them),
- * never narrower than a 44px touch target; the table needs at least 540px and scrolls inside its panel below that. The header row has the same 9 real cells, so the columns line up.
+ * never narrower than a 44px touch target; the table needs at least 570px and scrolls inside its panel below that. The header row has the same 9 real cells, so the columns line up.
  */
-const GRID = "grid grid-cols-[minmax(140px,1.4fr)_repeat(7,minmax(44px,1fr))_48px] items-center gap-x-1";
+const GRID = "grid grid-cols-[minmax(180px,2.2fr)_repeat(7,minmax(44px,1fr))_48px] items-center gap-x-1";
 
 type CellState = "done" | "partial" | "empty" | "future" | "off";
 
@@ -119,7 +119,7 @@ export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: str
   const mondayKey = mondayOf(todayKey, offset);
 
   return (
-    <section aria-labelledby="nx-h-hw" className="glass min-w-0 flex-[1.7_1_580px] px-[22px] pt-[18px] pb-3.5">
+    <section aria-labelledby="nx-h-hw" className="glass min-w-0 flex-[1.7_1_620px] px-[22px] pt-[18px] pb-3.5">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 id="nx-h-hw" className="m-0 text-xl font-extrabold">
           Bảng tuần
@@ -131,7 +131,7 @@ export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: str
         </div>
       </div>
       <div className="nx-scroll overflow-x-auto">
-        <div role="table" aria-label="Thói quen theo tuần" className="min-w-[540px]">
+        <div role="table" aria-label="Thói quen theo tuần" className="min-w-[570px]">
           <div role="rowgroup">
             <div role="row" className={cn(GRID, "py-1")}>
               <div role="columnheader">

@@ -70,7 +70,7 @@ export function TodaySection({ habits, todayKey }: { habits: Habit[]; todayKey: 
   const done = today.filter((h) => isDone(h, todayKey)).length;
 
   return (
-    <section aria-labelledby="nx-h-ht" className="glass min-w-0 flex-[1_1_300px] px-[22px] pt-[18px] pb-[22px]">
+    <section aria-labelledby="nx-h-ht" className="glass min-w-0 basis-full px-[22px] pt-[18px] pb-[22px]">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 id="nx-h-ht" className="m-0 text-xl font-extrabold">
           Hôm nay
@@ -84,7 +84,7 @@ export function TodaySection({ habits, todayKey }: { habits: Habit[]; todayKey: 
       {today.length === 0 ? (
         <p className="m-0 text-sm text-muted">{HABIT_MESSAGES.noneToday}</p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
           {today.map((h) => (
             <HabitCard key={h.id} habit={h} dayKey={todayKey} />
           ))}
