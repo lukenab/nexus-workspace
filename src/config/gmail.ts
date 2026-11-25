@@ -17,6 +17,7 @@ export const GMAIL_COPY = {
   connectButton: "Kết nối Gmail",
   connected: "Gmail đã kết nối",
   fetching: "Đang lấy email…",
+  checking: "Đang kiểm tra…",
   never: "Chưa cập nhật",
   manage: "Quản lý trong Cài đặt",
   settingsOff: "Đưa email mới vào Hộp thư. Chỉ đọc, không gửi hay xóa email.",
@@ -24,6 +25,9 @@ export const GMAIL_COPY = {
   syncing: "Đang đồng bộ…",
   disconnect: "Ngắt kết nối",
   allSeen: "Đã xem hết email. Không còn email chờ.",
+  reconnect: "Kết nối lại",
+  reauthTitle: "Gmail cần kết nối lại",
+  reauthBody: "Quyền truy cập đã hết hạn hoặc bị thu hồi.",
   preview: "Bản xem trước: email mẫu, chưa kết nối Gmail thật. Tự đồng bộ khi mở Hộp thư: bản thật chờ 15 phút giữa hai lần, bản xem trước dùng 20 giây.",
   label: "Gmail",
   save: (subject: string) => `Lưu thành ghi chú: ${subject}`,
@@ -38,6 +42,14 @@ export const GMAIL_MESSAGES = {
   saved: "Đã lưu vào Hộp thư.",
   disconnected: "Đã ngắt kết nối Gmail. Ghi chú đã lưu vẫn được giữ.",
   openPreview: "Bản xem trước: bản thật sẽ mở email gốc trong Gmail.",
+  connectedOk: "Đã kết nối Gmail.",
+  denied: "Bạn chưa cho phép Nexus đọc Gmail.",
+  connectError: "Không kết nối được Gmail. Hãy thử lại.",
+  wait: "Vui lòng đợi vài giây rồi đồng bộ lại.",
+  unavailable: "Gmail tạm thời không phản hồi. Hãy thử lại sau.",
+  reauth: "Cần kết nối lại Gmail.",
+  tryAgain: "Chưa làm được. Hãy thử lại.",
+  signInAgain: "Hãy đăng xuất rồi đăng nhập lại để dùng Gmail.",
 } as const;
 
 /** 24×24 stroke paths. */

@@ -47,6 +47,26 @@ With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates o
 - A new table for personal data needs: `user_id uuid NOT NULL` referencing `users`, an index starting with `user_id`, unique constraints that include `user_id`, an entry in `USER_TABLES`, and a **new migration** that enables and forces RLS, adds the policy and grants (copy the loop in `drizzle/0001_rls.sql`). `src/db/migrations.test.ts` fails if a table has `user_id` but is missing from `USER_TABLES`, or lacks RLS or a policy.
 - Tests run on PGlite (the real Postgres engine in WebAssembly, no server needed) with the same migrations, as the limited role: `npm test`. `src/db/isolation.test.ts` creates people A and B and checks that B cannot read, change or delete A's data through any repository function, and that the database itself refuses it when a query forgets its `WHERE`.
 
+## Gmail in Hộp thư
+
+Tables (both with `user_id`, RLS and policies like the rest): `gmail_connections` (one row per person: the connected address, the **encrypted** refresh token, scope, `status` = `active` | `reauth`, `last_sync_at`, and `last_attempt_at` for the rate limit) and `gmail_items` (the latest emails: id, thread, sender, subject, extract, time, `status` = `pending` | `saved` | `skipped`, `note_id`; `UNIQUE (user_id, gmail_message_id)`). Only headers and the extract are stored, never the body. `drizzle/0003` uses `ON DELETE SET NULL (note_id)`, which needs PostgreSQL 15 or newer (Neon is).
+
+Security: the refresh token is encrypted with AES-256-GCM (`GMAIL_TOKEN_KEY`), is decrypted only inside a sync or a disconnect, and is never put in a response or a log (errors carry a code, never a body, token or email; tests check this). The OAuth `state` is `<nonce>.<HMAC(AUTH_SECRET, userId + nonce)>` and must match an httpOnly cookie and the signed-in person. Changing requests must come from this site (`Origin` check) and, like everything, start with `requireUser()`.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/gmail` | the connection state and the waiting emails |
+| `GET /api/gmail/connect` | starts the OAuth round trip (read-only, offline, consent) |
+| `GET /api/gmail/callback` | checks the state, stores the token encrypted, lands on `/note?gmail=connected\|denied\|error` |
+| `POST /api/gmail/sync` (`?auto=1`) | fetches the 10 latest inbox emails (primary tab); at most one per person every 15 s (429); `auto` only calls Gmail when the last good sync is older than 15 minutes |
+| `POST /api/gmail/disconnect` | revokes the token at Google, removes the connection and the waiting emails; notes stay |
+| `POST /api/gmail/items/:id/save` · `/skip` | one email; 404 if it is not this person's waiting email |
+| `POST /api/gmail/items/save-all` · `/skip-all` | all of this person's waiting emails |
+
+Rules in the code: Google saying the credentials are gone (`invalid_grant`, 401) sets `reauth` and the screens offer "Kết nối lại"; 429 and 5xx are retried with pauses (0.4 s, 1.2 s) and then reported as unavailable, without touching what is stored; a saved or skipped email never comes back; saving makes the note and marks the email saved in one transaction.
+
+The screens use these routes only when the server is fully set up (`<html data-gmail="on">`: Gmail variables and `DATABASE_URL` present); otherwise Hộp thư runs its preview. Until the notes screens move to the database too, a saved email is also added to the notes kept in the browser (the same text the server saved), so it shows in Hộp thư at once; that copy goes away when notes are read from the server.
+
 ## Not built yet
 
 The study decks, documents and quiz tables, and the daily limit for AI calls, are not in this schema because those features do not exist in the app yet. They follow the same rules when they arrive.

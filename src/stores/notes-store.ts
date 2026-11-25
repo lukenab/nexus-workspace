@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ALL_NOTES, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
 import { SAMPLE_NOTES } from "@/data/sample-notes";
+import { emailToNote } from "@/lib/gmail/note";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { GmailItem } from "@/types/gmail";
 import type { Note, NoteCategory, NoteTemplateId } from "@/types/nexus";
@@ -90,10 +91,7 @@ export const useNotes = create<NotesState & NotesActions>()(
             edited: NOTE_MESSAGES.justEdited,
             pinned: false,
             draft: "",
-            blocks: [
-              { k: "p", text: `Từ ${email.from} · ${email.time}` },
-              { k: "quote", text: email.snippet },
-            ],
+            blocks: emailToNote(email, email.time).blocks,
           };
           set((s) => ({ notes: [note, ...s.notes] }));
           return id;
