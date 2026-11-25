@@ -15,7 +15,7 @@ type Props = {
 };
 
 /**
- * Note of a task, edited in place. One line when idle (cut with "…", full text in `title`);
+ * Description of a task (the `note` field, "Mô tả" in the UI), edited in place. One line when idle (cut with "…", full text in `title`);
  * click turns it into a self-growing textarea. Enter saves, Shift+Enter adds a line,
  * Esc cancels, clicking outside saves. Nothing is saved when the text did not change.
  */
@@ -27,7 +27,7 @@ export function NoteCell({ task, onEditingChange }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   /** Set when leaving by Esc/Enter, so the blur that follows does not save a second time. */
   const done = useRef(false);
-  const label = `Ghi chú của ${task.title || "việc"}`;
+  const label = `Mô tả của ${task.title || "việc"}`;
 
   const start = () => {
     done.current = false;
@@ -108,7 +108,7 @@ export function NoteCell({ task, onEditingChange }: Props) {
     >
       {task.note || (
         <span className="opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible/note:opacity-70 motion-reduce:transition-none">
-          Thêm ghi chú…
+          Thêm mô tả…
         </span>
       )}
     </button>
