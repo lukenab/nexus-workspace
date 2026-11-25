@@ -28,7 +28,7 @@ function cellState(h: Habit, key: string, todayKey: string): CellState {
   return valueOn(h, key) > 0 ? "partial" : "empty";
 }
 
-/** What a screen reader hears for a day cell, e.g. "T3 18/11, Tập gym: đã xong". */
+/** What a screen reader hears for a day cell, e.g. "T3 18/11, Đọc sách: đã xong". */
 function cellLabel(h: Habit, key: string, index: number, state: CellState): string {
   const { day, month } = parts(key);
   const status = {

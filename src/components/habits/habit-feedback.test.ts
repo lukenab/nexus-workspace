@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const habit = (id: string) => useHabits.getState().habits.find((h) => h.id === id)!;
-const create = (name = "Tập gym") => useHabits.getState().addHabit(name);
+const create = (name = "Đọc sách") => useHabits.getState().addHabit(name);
 const toast = () => useUi.getState().toast;
 
 describe("ticking a day of a tick habit", () => {
@@ -28,7 +28,7 @@ describe("ticking a day of a tick habit", () => {
     const id = create();
     tickDay(id, TUE);
     expect(isDone(habit(id), TUE)).toBe(true);
-    expect(toast()?.message).toBe("Đã đánh dấu T3 24/11 · Tập gym");
+    expect(toast()?.message).toBe("Đã đánh dấu T3 24/11 · Đọc sách");
     expect(toast()?.action?.label).toBe("Hoàn tác");
     toast()?.action?.run();
     expect(isDone(habit(id), TUE)).toBe(false);
@@ -38,7 +38,7 @@ describe("ticking a day of a tick habit", () => {
     const id = create();
     useHabits.getState().setLog(id, TUE, 1);
     tickDay(id, TUE);
-    expect(toast()?.message).toBe("Đã bỏ đánh dấu T3 24/11 · Tập gym");
+    expect(toast()?.message).toBe("Đã bỏ đánh dấu T3 24/11 · Đọc sách");
     toast()?.action?.run();
     expect(valueOn(habit(id), TUE)).toBe(1);
   });
