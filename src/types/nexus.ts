@@ -20,8 +20,6 @@ export type NavItem = {
 
 export type TaskGroup = "over" | "today" | "soon";
 
-export type Habit = { name: string; now: number; max: number };
-
 export type SoundId = "rain" | "river" | "street" | "lofi";
 export type SoundState = { on: boolean; vol: number };
 
