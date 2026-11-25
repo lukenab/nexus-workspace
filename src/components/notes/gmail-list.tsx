@@ -3,27 +3,33 @@
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/icon";
 import { GMAIL_COPY, GMAIL_ICONS, GMAIL_MESSAGES } from "@/config/gmail";
-import { senderColor, senderInitial } from "@/lib/gmail";
+import { gmailMessageUrl, senderColor, senderInitial } from "@/lib/gmail";
 import { useGmail } from "@/stores/gmail-store";
 import { useUi } from "@/stores/ui-store";
 import type { GmailItem } from "@/types/gmail";
 
+const GHOST = "grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-ink/10 hover:text-ink";
+
 /** Ghost icon button: no fill, no border, the muted color; a soft fill only on hover. 44px. */
 function RowButton({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-ink/10 hover:text-ink"
-    >
+    <button type="button" aria-label={label} title={label} onClick={onClick} className={GHOST}>
       <Icon d={d} size={18} strokeWidth={2} />
     </button>
   );
 }
 
+/** The same ghost button as a real link (opens in a new tab): middle click, copy link and the keyboard all work. */
+function RowLink({ label, d, href }: { label: string; d: string; href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={GHOST}>
+      <Icon d={d} size={18} strokeWidth={2} />
+    </a>
+  );
+}
+
 function EmailRow({ email }: { email: GmailItem }) {
+  const googleEmail = useGmail((s) => s.googleEmail);
   const save = useGmail((s) => s.save);
   const skip = useGmail((s) => s.skip);
   const notify = useUi((s) => s.notify);
@@ -47,7 +53,11 @@ function EmailRow({ email }: { email: GmailItem }) {
       <span className="gm-act flex items-center gap-0.5">
         <RowButton label={GMAIL_COPY.save(email.subject)} d={GMAIL_ICONS.bookmark} onClick={() => save(email.id)} />
         <RowButton label={GMAIL_COPY.skip(email.subject)} d={GMAIL_ICONS.close} onClick={() => skip(email.id)} />
-        <RowButton label={GMAIL_COPY.open(email.subject)} d={GMAIL_ICONS.external} onClick={() => notify(GMAIL_MESSAGES.openPreview)} />
+        {email.messageId ? (
+          <RowLink label={GMAIL_COPY.open(email.subject)} d={GMAIL_ICONS.external} href={gmailMessageUrl(email.messageId, googleEmail)} />
+        ) : (
+          <RowButton label={GMAIL_COPY.open(email.subject)} d={GMAIL_ICONS.external} onClick={() => notify(GMAIL_MESSAGES.openPreview)} />
+        )}
       </span>
     </li>
   );

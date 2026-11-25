@@ -17,7 +17,7 @@ export type ConnectionRecord = {
   lastSyncAt: Date | null;
 };
 
-export type PendingEmail = { id: string; from: string; subject: string; snippet: string; receivedAt: Date };
+export type PendingEmail = { id: string; messageId: string; from: string; subject: string; snippet: string; receivedAt: Date };
 export type SavedNote = { id: string; title: string; blocks: NoteBlock[] };
 
 const toConnection = (r: typeof gmailConnections.$inferSelect): ConnectionRecord => ({
@@ -103,7 +103,7 @@ export async function listPending(db: Db, userId: string): Promise<PendingEmail[
       .from(gmailItems)
       .where(and(eq(gmailItems.userId, userId), eq(gmailItems.status, "pending")))
       .orderBy(desc(gmailItems.receivedAt));
-    return rows.map((r) => ({ id: r.id, from: r.fromName, subject: r.subject, snippet: r.snippet, receivedAt: r.receivedAt }));
+    return rows.map((r) => ({ id: r.id, messageId: r.gmailMessageId, from: r.fromName, subject: r.subject, snippet: r.snippet, receivedAt: r.receivedAt }));
   });
 }
 

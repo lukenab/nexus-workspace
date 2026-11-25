@@ -206,7 +206,7 @@ describe("syncing and acting through the routes", () => {
     const items = (await body(await sync(post("/api/gmail/sync")))).state.items as { id: string }[];
 
     session.userId = B;
-    expect(await body(await getState(req("/api/gmail")))).toEqual({ connected: false, status: null, lastSyncAt: null, items: [] });
+    expect(await body(await getState(req("/api/gmail")))).toEqual({ connected: false, status: null, googleEmail: null, lastSyncAt: null, items: [] });
     expect((await saveOne(post(`/api/gmail/items/${items[0].id}/save`), params(items[0].id))).status).toBe(404);
     expect((await skipOne(post(`/api/gmail/items/${items[0].id}/skip`), params(items[0].id))).status).toBe(404);
     expect((await saveOne(post("/api/gmail/items/not-a-uuid/save"), params("not-a-uuid"))).status).toBe(404);

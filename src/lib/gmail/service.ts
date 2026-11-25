@@ -37,8 +37,8 @@ export type GmailDeps = {
 };
 
 /** An email as the client sees it. No token, no message body. */
-export type ItemDto = { id: string; from: string; subject: string; snippet: string; receivedAt: string };
-export type GmailStateDto = { connected: boolean; status: "active" | "reauth" | null; lastSyncAt: string | null; items: ItemDto[] };
+export type ItemDto = { id: string; messageId: string; from: string; subject: string; snippet: string; receivedAt: string };
+export type GmailStateDto = { connected: boolean; status: "active" | "reauth" | null; googleEmail: string | null; lastSyncAt: string | null; items: ItemDto[] };
 
 export type SyncOutcome = "synced" | "skipped" | "not_connected" | "reauth" | "rate_limited" | "unavailable";
 export type SyncResult = { outcome: SyncOutcome; added: number; state: GmailStateDto };
@@ -55,13 +55,14 @@ const clock = (d: GmailDeps) => (d.now ?? (() => new Date()))();
 
 export async function getGmailState(db: Db, userId: string): Promise<GmailStateDto> {
   const connection = await repo.getConnection(db, userId);
-  if (!connection) return { connected: false, status: null, lastSyncAt: null, items: [] };
+  if (!connection) return { connected: false, status: null, googleEmail: null, lastSyncAt: null, items: [] };
   const items = connection.status === "active" ? await repo.listPending(db, userId) : [];
   return {
     connected: true,
     status: connection.status,
+    googleEmail: connection.googleEmail,
     lastSyncAt: connection.lastSyncAt?.toISOString() ?? null,
-    items: items.map((i) => ({ id: i.id, from: i.from, subject: i.subject, snippet: i.snippet, receivedAt: i.receivedAt.toISOString() })),
+    items: items.map((i) => ({ id: i.id, messageId: i.messageId, from: i.from, subject: i.subject, snippet: i.snippet, receivedAt: i.receivedAt.toISOString() })),
   };
 }
 
