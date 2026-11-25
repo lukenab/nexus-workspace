@@ -7,7 +7,7 @@ Nexus is behind a Google sign-in (Auth.js / next-auth v5, JWT session in a cooki
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and pick or create a project.
 2. **APIs & Services → OAuth consent screen**: user type *External*, fill in the app name (Nexus) and your email. While the app is in *Testing*, add your own address under *Test users*.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**.
-4. **Authorized redirect URIs** (exactly, one per line):
+4. **Authorized redirect URIs** (the second box on that page; the first one, *Authorized JavaScript origins*, is not needed and rejects anything with a path). One per line, exactly:
    - `http://localhost:3100/api/auth/callback/google`
    - `http://127.0.0.1:3100/api/auth/callback/google` (the dev server is opened on 127.0.0.1 because of Spotify)
    - `https://<your-domain>/api/auth/callback/google` (production)
