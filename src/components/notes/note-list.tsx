@@ -2,8 +2,10 @@
 
 import { Icon } from "@/components/icon";
 import { catStyle } from "@/components/notes/category-nav";
+import { GmailSection } from "@/components/notes/gmail-section";
 import { Button } from "@/components/ui/button";
-import { ALL_NOTES, NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
+import { GMAIL_COPY } from "@/config/gmail";
+import { ALL_NOTES, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { categoryOf, filterNotes, notePreview } from "@/lib/notes";
@@ -48,6 +50,8 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
           + Ghi chú mới
         </Button>
       </div>
+
+      {selected === INBOX_ID && <GmailSection />}
 
       {hydrated && pinned.length > 0 && (
         <>
@@ -94,6 +98,9 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                     <span className="truncate text-[13px] text-muted">{notePreview(n)}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-muted">
+                    {n.src === "gmail" && (
+                      <span className="rounded-md border border-card-line bg-card px-1.5 py-px text-[11px] font-bold text-ink">{GMAIL_COPY.label}</span>
+                    )}
                     <span aria-hidden="true" className="cat-swatch size-2 rounded-[2px]" />
                     {cat(n).name}
                   </span>

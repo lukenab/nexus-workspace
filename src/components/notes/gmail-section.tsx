@@ -1,0 +1,88 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Icon } from "@/components/icon";
+import { GmailList } from "@/components/notes/gmail-list";
+import { Button } from "@/components/ui/button";
+import { GMAIL_COPY, GMAIL_ICONS } from "@/config/gmail";
+import { useNowMinute } from "@/hooks/use-now";
+import { lastSyncLabel } from "@/lib/gmail";
+import { useGmail } from "@/stores/gmail-store";
+import { useUi } from "@/stores/ui-store";
+
+function MailTile({ size }: { size: 36 | 40 }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center bg-accent/16 text-ink ${size === 40 ? "size-10 rounded-xl" : "size-9 rounded-[11px]"}`}
+    >
+      <Icon d={GMAIL_ICONS.mail} size={20} />
+    </span>
+  );
+}
+
+/**
+ * Gmail at the top of the "Hộp thư" category: a card that offers to connect, or (once connected) a slim status bar
+ * and the list of emails waiting. Choosing sources, syncing and disconnecting live in Cài đặt, tab Tài khoản.
+ * It mounts when Hộp thư opens, which is when it asks for a sync (the store decides whether one is due).
+ */
+export function GmailSection() {
+  const router = useRouter();
+  const connected = useGmail((s) => s.connected);
+  const busy = useGmail((s) => s.busy);
+  const lastSyncAt = useGmail((s) => s.lastSyncAt);
+  const seen = useGmail((s) => s.seen);
+  const inbox = useGmail((s) => s.inbox);
+  const connect = useGmail((s) => s.connect);
+  const autoSync = useGmail((s) => s.autoSync);
+  const now = useNowMinute();
+
+  useEffect(() => {
+    autoSync();
+  }, [autoSync]);
+
+  const manage = () => {
+    useUi.getState().setSettingsTab("account");
+    router.push("/settings");
+  };
+
+  if (!connected) {
+    return (
+      <div className="mx-[22px] mt-3.5">
+        <div className="flex flex-wrap items-center gap-3.5 rounded-[18px] border border-dashed border-card-line bg-card px-[18px] py-4">
+          <MailTile size={40} />
+          <div className="min-w-0 flex-[1_1_260px]">
+            <div className="text-[15px] font-extrabold">{GMAIL_COPY.connectTitle}</div>
+            <div className="mt-0.5 text-[13px] leading-normal text-muted">{GMAIL_COPY.connectBody}</div>
+          </div>
+          <Button variant="primary" className="px-5" onClick={connect}>
+            {GMAIL_COPY.connectButton}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const status = busy ? GMAIL_COPY.fetching : lastSyncAt ? `Cập nhật lần cuối: ${lastSyncLabel(lastSyncAt, now?.getTime() ?? lastSyncAt)}` : GMAIL_COPY.never;
+
+  return (
+    <div className="mx-[22px] mt-3.5 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 rounded-[18px] border border-card-line bg-card px-4 py-2.5">
+        <MailTile size={36} />
+        <div className="min-w-0 flex-[1_1_180px]">
+          <div className="text-sm font-extrabold">{GMAIL_COPY.connected}</div>
+          <div role="status" className="text-[12.5px] text-muted">
+            {status}
+          </div>
+        </div>
+        <Button className="px-3.5 text-[13px]" onClick={manage}>
+          {GMAIL_COPY.manage}
+        </Button>
+      </div>
+      {inbox.length > 0 && <GmailList items={inbox} />}
+      {!busy && inbox.length === 0 && seen > 0 && <p className="m-0 text-[13.5px] text-muted">{GMAIL_COPY.allSeen}</p>}
+      <p className="m-0 text-xs text-muted">{GMAIL_COPY.preview}</p>
+    </div>
+  );
+}

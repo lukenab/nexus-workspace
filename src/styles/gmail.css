@@ -1,0 +1,51 @@
+/* Hộp thư: the list of emails waiting to be looked at, one row each. The columns follow the width of the list
+   itself (container queries), not the window: every column is one line, and the three buttons never wrap. */
+.gm-list {
+  container-type: inline-size;
+}
+.gm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 1.4fr) 84px auto;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 56px;
+  padding: 2px 6px 2px 14px;
+}
+/* The divider belongs to the second row on, so it never doubles the border of the list. */
+.gm-row + .gm-row {
+  border-top: 1px solid var(--card-line);
+}
+
+/* Narrower than about 720px: no extract. */
+@container (max-width: 720px) {
+  .gm-row {
+    grid-template-columns: minmax(0, 130px) minmax(0, 1fr) 72px auto;
+  }
+  .gm-snip {
+    display: none;
+  }
+}
+
+/* Narrower than about 470px: two lines (sender over subject), no time, the buttons on the right across both. */
+@container (max-width: 470px) {
+  .gm-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "from act"
+      "subj act";
+    row-gap: 0;
+    padding: 6px 6px 6px 14px;
+  }
+  .gm-from {
+    grid-area: from;
+  }
+  .gm-subj {
+    grid-area: subj;
+  }
+  .gm-act {
+    grid-area: act;
+  }
+  .gm-time {
+    display: none;
+  }
+}

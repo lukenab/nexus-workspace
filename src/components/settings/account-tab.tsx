@@ -1,5 +1,6 @@
 "use client";
 
+import { GmailRow } from "@/components/settings/gmail-row";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { SpotifyRow } from "@/components/settings/spotify-row";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export function AccountTab() {
       </div>
 
       <div className={cn(settingRowsClass, "border-t border-card-line")}>
+        <GmailRow />
         <SpotifyRow />
         <SettingRow id="nx-r-exp" title="Xuất dữ liệu" description="Tải toàn bộ việc, ghi chú và thói quen dưới dạng file JSON.">
           <Button aria-describedby="nx-r-exp-desc" onClick={() => notify(MESSAGES.export)}>
