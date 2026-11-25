@@ -63,6 +63,8 @@ Security: the refresh token is encrypted with AES-256-GCM (`GMAIL_TOKEN_KEY`), i
 | `POST /api/gmail/items/:id/save` · `/skip` | one email; 404 if it is not this person's waiting email |
 | `POST /api/gmail/items/save-all` · `/skip-all` | all of this person's waiting emails |
 
+"Mở trong Gmail" is a real link (new tab) built from the email's Gmail message id and the connected address: `https://mail.google.com/mail/u/<address>/#all/<message id>` (the address selects the right account when several are signed in; the state sent to the app carries both, never a token).
+
 Rules in the code: Google saying the credentials are gone (`invalid_grant`, 401) sets `reauth` and the screens offer "Kết nối lại"; 429 and 5xx are retried with pauses (0.4 s, 1.2 s) and then reported as unavailable, without touching what is stored; a saved or skipped email never comes back; saving makes the note and marks the email saved in one transaction.
 
 The screens use these routes only when the server is fully set up (`<html data-gmail="on">`: Gmail variables and `DATABASE_URL` present); otherwise Hộp thư runs its preview. Until the notes screens move to the database too, a saved email is also added to the notes kept in the browser (the same text the server saved), so it shows in Hộp thư at once; that copy goes away when notes are read from the server.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HABIT_COLORS } from "@/config/habits";
-import { lastSyncLabel, senderColor, senderInitial } from "@/lib/gmail";
+import { gmailMessageUrl, lastSyncLabel, senderColor, senderInitial } from "@/lib/gmail";
 
 const NOW = Date.parse("2026-11-25T05:00:00Z");
 const ago = (ms: number) => NOW - ms;
@@ -12,6 +12,17 @@ describe("lastSyncLabel", () => {
     expect(lastSyncLabel(ago(5 * 60_000), NOW)).toBe("5 phút trước");
     expect(lastSyncLabel(ago(3 * 3_600_000), NOW)).toBe("3 giờ trước");
     expect(lastSyncLabel(ago(50 * 3_600_000), NOW)).toBe("2 ngày trước");
+  });
+});
+
+describe("gmailMessageUrl", () => {
+  it("opens the message in the connected account, or in the first account without an address", () => {
+    expect(gmailMessageUrl("18c3f", "me@gmail.com")).toBe("https://mail.google.com/mail/u/me@gmail.com/#all/18c3f");
+    expect(gmailMessageUrl("18c3f", null)).toBe("https://mail.google.com/mail/u/0/#all/18c3f");
+    expect(gmailMessageUrl("18c3f")).toBe("https://mail.google.com/mail/u/0/#all/18c3f");
+  });
+  it("encodes anything odd in the ids so the link cannot break out", () => {
+    expect(gmailMessageUrl("a/b#c", "x y@gmail.com")).toBe("https://mail.google.com/mail/u/x%20y@gmail.com/#all/a%2Fb%23c");
   });
 });
 

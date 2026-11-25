@@ -21,10 +21,11 @@ function stubApi(routes: Record<string, Route>) {
   return calls;
 }
 
-const item = (n: number) => ({ id: `id-${n}`, from: `Sender ${n}`, subject: `Subject ${n}`, snippet: `Snippet ${n}`, receivedAt: "2026-11-25T01:30:00Z" });
-const state = (items = [item(1), item(2)], extra: Partial<{ status: "active" | "reauth"; lastSyncAt: string | null; connected: boolean }> = {}) => ({
+const item = (n: number) => ({ id: `id-${n}`, messageId: `msg-${n}`, from: `Sender ${n}`, subject: `Subject ${n}`, snippet: `Snippet ${n}`, receivedAt: "2026-11-25T01:30:00Z" });
+const state = (items = [item(1), item(2)], extra: Partial<{ status: "active" | "reauth"; lastSyncAt: string | null; connected: boolean; googleEmail: string | null }> = {}) => ({
   connected: true,
   status: "active" as const,
+  googleEmail: "owner@gmail.com",
   lastSyncAt: "2026-11-25T01:00:00Z",
   items,
   ...extra,
@@ -54,7 +55,8 @@ describe("live: opening Hộp thư", () => {
     expect(calls).toEqual(["GET /api/gmail", "POST /api/gmail/sync?auto=1"]);
     expect(g()).toMatchObject({ loaded: true, live: true, connected: true, status: "active", busy: false });
     expect(g().lastSyncAt).toBe(Date.parse("2026-11-25T01:00:00Z"));
-    expect(g().inbox[0]).toMatchObject({ id: "id-1", from: "Sender 1", subject: "Subject 1", snippet: "Snippet 1" });
+    expect(g().inbox[0]).toMatchObject({ id: "id-1", messageId: "msg-1", from: "Sender 1", subject: "Subject 1", snippet: "Snippet 1" });
+    expect(g().googleEmail).toBe("owner@gmail.com");
     expect(toast()).toBe("Đã lấy 1 email mới.");
   });
 

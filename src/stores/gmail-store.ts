@@ -25,6 +25,8 @@ type GmailState = {
   busy: boolean;
   /** When the last sync finished (ms), 0 = never. */
   lastSyncAt: number;
+  /** The connected Gmail address (live), for the link that opens a message in the right account. */
+  googleEmail: string | null;
   /** Preview only: how many sample emails have "arrived". */
   seen: number;
   /** Emails waiting to be looked at. */
@@ -46,17 +48,17 @@ type GmailActions = {
   save: (id: string) => void;
 };
 
-const INITIAL: GmailState = { loaded: false, live: false, connected: false, status: null, busy: false, lastSyncAt: 0, seen: 0, inbox: [] };
+const INITIAL: GmailState = { loaded: false, live: false, connected: false, status: null, busy: false, lastSyncAt: 0, googleEmail: null, seen: 0, inbox: [] };
 
 export const isLive = () => typeof document !== "undefined" && document.documentElement.dataset.gmail === "on";
 
 /* ---------- the API ---------- */
 
-type ItemDto = { id: string; from: string; subject: string; snippet: string; receivedAt: string };
-type StateDto = { connected: boolean; status: "active" | "reauth" | null; lastSyncAt: string | null; items: ItemDto[] };
+type ItemDto = { id: string; messageId?: string; from: string; subject: string; snippet: string; receivedAt: string };
+type StateDto = { connected: boolean; status: "active" | "reauth" | null; googleEmail?: string | null; lastSyncAt: string | null; items: ItemDto[] };
 type SyncDto = { outcome: "synced" | "skipped" | "not_connected" | "reauth" | "rate_limited" | "unavailable"; added: number; state: StateDto };
 
-const toItem = (i: ItemDto): GmailItem => ({ id: i.id, from: i.from, subject: i.subject, snippet: i.snippet, time: formatReceived(new Date(i.receivedAt), new Date()) });
+const toItem = (i: ItemDto): GmailItem => ({ id: i.id, messageId: i.messageId, from: i.from, subject: i.subject, snippet: i.snippet, time: formatReceived(new Date(i.receivedAt), new Date()) });
 
 /** One call to our own API. `data` is null when the answer is not JSON; `status` 0 means the network failed. */
 async function api<T>(path: string, method: "GET" | "POST" = "GET"): Promise<{ status: number; data: T | null }> {
@@ -77,6 +79,7 @@ export const useGmail = create<GmailState & GmailActions>()((set, get) => {
     loaded: true,
     connected: s.connected,
     status: s.status,
+    googleEmail: s.googleEmail ?? null,
     lastSyncAt: s.lastSyncAt ? Date.parse(s.lastSyncAt) : 0,
     inbox: s.items.map(toItem),
   });

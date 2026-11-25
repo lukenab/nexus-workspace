@@ -118,6 +118,8 @@ describe("syncing", () => {
     expect(first).toMatchObject({ outcome: "synced", added: 10 });
     expect(first.state.items).toHaveLength(10);
     expect(first.state.items[0].subject).toBe("Subject of email 12"); // newest first
+    expect(first.state.items[0].messageId).toBe("m12"); // Gmail's own id, for "Mở trong Gmail"
+    expect(first.state.googleEmail).toBe("owner@gmail.com");
     expect(first.state.lastSyncAt).not.toBeNull();
 
     advance(SYNC_MIN_GAP_MS + 1000);
@@ -274,7 +276,7 @@ describe("disconnecting", () => {
     expect(await disconnectGmail(deps(A))).toEqual({ removed: true, revoked: true });
     expect(google.state.revokedTokens).toEqual([REFRESH_TOKEN]);
     expect(await getConnection(t.db, A)).toBeNull();
-    expect(await getGmailState(t.db, A)).toEqual({ connected: false, status: null, lastSyncAt: null, items: [] });
+    expect(await getGmailState(t.db, A)).toEqual({ connected: false, status: null, googleEmail: null, lastSyncAt: null, items: [] });
     expect((await listNotes(t.db, A)).filter((n) => n.source === "gmail")).toHaveLength(1); // the saved note is still there
     expect(await countItems(t.db, A)).toEqual({ pending: 0, saved: 1, skipped: 0 });
 
@@ -305,7 +307,7 @@ describe("person B and person A", () => {
     const aItems = (await getGmailState(t.db, A)).items;
     await saveItem(deps(A), aItems[0].id); // one saved note for A
 
-    expect(await getGmailState(t.db, B)).toEqual({ connected: false, status: null, lastSyncAt: null, items: [] });
+    expect(await getGmailState(t.db, B)).toEqual({ connected: false, status: null, googleEmail: null, lastSyncAt: null, items: [] });
     expect(await getConnection(t.db, B)).toBeNull();
     expect((await syncGmail(deps(B))).outcome).toBe("not_connected");
     expect(await saveItem(deps(B), aItems[1].id)).toBeNull();

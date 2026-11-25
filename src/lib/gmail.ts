@@ -11,6 +11,15 @@ export function lastSyncLabel(at: number, now: number): string {
   return hours < 24 ? `${hours} giờ trước` : `${Math.floor(hours / 24)} ngày trước`;
 }
 
+/**
+ * Where "Mở trong Gmail" goes: the message in the connected account (the address picks the right account when several are
+ * signed in; without it Gmail's first account is used). Opens in Gmail's own web app.
+ */
+export function gmailMessageUrl(messageId: string, googleEmail?: string | null): string {
+  const account = googleEmail ? encodeURIComponent(googleEmail).replace("%40", "@") : "0";
+  return `https://mail.google.com/mail/u/${account}/#all/${encodeURIComponent(messageId)}`;
+}
+
 /** First letter of the sender, for the round avatar. */
 export const senderInitial = (from: string): string => from.trim().charAt(0).toUpperCase() || "?";
 
