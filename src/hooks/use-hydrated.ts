@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useHabits } from "@/stores/habits-store";
+import { useLearn } from "@/stores/learn-store";
 import { useMusic } from "@/stores/music-store";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
@@ -11,7 +12,7 @@ import { useStreak } from "@/stores/streak-store";
 import { useUi } from "@/stores/ui-store";
 
 /** Every store persisted to localStorage (rehydrated together by AppStateSync). */
-export const PERSISTED_STORES = [useSettings, useUi, usePlan, useNotes, usePomodoro, useMusic, useStreak, useHabits] as const;
+export const PERSISTED_STORES = [useSettings, useUi, usePlan, useNotes, usePomodoro, useMusic, useStreak, useHabits, useLearn] as const;
 
 const subscribe = (onChange: () => void) => {
   const unsubs = PERSISTED_STORES.map((s) => s.persist.onFinishHydration(onChange));

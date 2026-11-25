@@ -1,0 +1,47 @@
+/** How a deck is studied: flip a card, or pick an answer. */
+export type DeckKind = "cards" | "quiz";
+
+/** 0 Quên · 1 Khó · 2 Nhớ · 3 Dễ */
+export type Grade = 0 | 1 | 2 | 3;
+
+export type LearnItem = {
+  id: string;
+  q: string;
+  /** The answer (a card's back; the right option of a quiz). */
+  a: string;
+  /** Quiz only: the options, which one is right, and why. */
+  opts?: string[];
+  ans?: number;
+  ex?: string;
+  /** Spaced repetition: ease factor, current interval in days, and the day (see `learnDay`) it is due. */
+  ease: number;
+  ivl: number;
+  dueDay: number;
+};
+
+export type Deck = {
+  id: string;
+  /** Name of the subject ("SWD392", "Tiếng Anh", …). */
+  subject: string;
+  title: string;
+  kind: DeckKind;
+  items: LearnItem[];
+  /** When it was last studied (ms), for "Tiếp tục học"; 0 = never. */
+  lastAt: number;
+};
+
+export type LearnDoc = {
+  id: string;
+  name: string;
+  subject: string;
+  /** "PDF" | "PPTX" | "DOCX" | "ẢNH" */
+  ext: string;
+  /** When it was added (ms). */
+  addedAt: number;
+};
+
+/** What was reviewed on one day for one subject. */
+export type Tally = { n: number; right: number };
+export type ReviewLog = Record<string, Record<string, Tally>>;
+
+export type LearnTab = "review" | "decks" | "docs" | "progress";

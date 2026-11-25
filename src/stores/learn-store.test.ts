@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
+import { dueIn, learnDay, weekTotals } from "@/lib/learn";
+import { useLearn } from "@/stores/learn-store";
+
+const NOW = new Date(2026, 10, 25, 12);
+const TODAY = learnDay(NOW);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  useLearn.setState({ decks: seedDecks(TODAY, NOW.getTime()), docs: seedDocs(NOW.getTime()), log: seedLog(TODAY) });
+});
+afterEach(() => vi.useRealTimers());
+
+const deckOf = (id: string) => useLearn.getState().decks.find((d) => d.id === id)!;
+
+describe("sample data", () => {
+  it("has due items, several subjects and a week of history", () => {
+    const { decks, log } = useLearn.getState();
+    expect(decks.reduce((n, d) => n + dueIn(d, TODAY), 0)).toBeGreaterThan(0);
+    expect(new Set(decks.map((d) => d.subject)).size).toBeGreaterThan(3);
+    const week = weekTotals(log, TODAY, "all");
+    expect(week.n).toBe(53);
+    expect(week.right / week.n).toBeGreaterThan(0.6);
+  });
+  it("gives every quiz item its right answer among the options", () => {
+    for (const d of useLearn.getState().decks.filter((x) => x.kind === "quiz")) {
+      for (const i of d.items) expect(i.opts![i.ans!]).toBe(i.a);
+    }
+  });
+});
+
+describe("grade", () => {
+  it("moves the item to its next due day, logs the answer and marks the deck as studied", () => {
+    const before = deckOf("sc");
+    const target = before.items[0];
+    const dueBefore = dueIn(before, TODAY);
+    useLearn.getState().grade("sc", target.id, 3, true, TODAY);
+    const after = deckOf("sc");
+    const changed = after.items[0];
+    expect(changed.ivl).toBeGreaterThanOrEqual(4);
+    expect(changed.dueDay).toBe(TODAY + changed.ivl);
+    expect(changed.ease).toBeCloseTo(target.ease + 0.15);
+    expect(dueIn(after, TODAY)).toBe(dueBefore - (target.dueDay <= TODAY ? 1 : 0));
+    expect(after.lastAt).toBe(NOW.getTime());
+    expect(weekTotals(useLearn.getState().log, TODAY, "SWD392").n).toBeGreaterThan(weekTotals(seedLog(TODAY), TODAY, "SWD392").n);
+  });
+  it("keeps a forgotten item due today", () => {
+    const target = deckOf("ex").items[0];
+    useLearn.getState().grade("ex", target.id, 0, false, TODAY);
+    expect(deckOf("ex").items[0]).toMatchObject({ ivl: 0, dueDay: TODAY });
+  });
+  it("ignores an item or a deck that is not there", () => {
+    const before = useLearn.getState();
+    useLearn.getState().grade("nope", "x", 2, true, TODAY);
+    useLearn.getState().grade("sc", "nope", 2, true, TODAY);
+    expect(useLearn.getState().decks).toBe(before.decks);
+    expect(useLearn.getState().log).toBe(before.log);
+  });
+});
+
+describe("adding", () => {
+  it("puts a new deck and a new document first", () => {
+    useLearn.getState().addDeck({ id: "n", subject: "EXE101", title: "Mới", kind: "cards", items: [], lastAt: 0 });
+    useLearn.getState().addDoc({ id: "nd", name: "Tài liệu mới 1.pdf", subject: "EXE101", ext: "PDF", addedAt: 1 });
+    expect(useLearn.getState().decks[0].id).toBe("n");
+    expect(useLearn.getState().docs[0].id).toBe("nd");
+  });
+});
