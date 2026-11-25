@@ -83,7 +83,7 @@ export function NoteCell({ task, onEditingChange }: Props) {
         sideOffset={-IDLE_HEIGHT_PX}
         initialFocus={false}
         aria-label={label}
-        className="w-[max(var(--anchor-width),420px)] max-w-[calc(100vw-24px)] p-1.5"
+        className="w-[max(var(--anchor-width),420px)] max-w-[calc(100vw-24px)] rounded-xl p-1.5 shadow-[0_2px_8px_rgba(0,0,0,.08)]"
       >
         <textarea
           ref={attach}
