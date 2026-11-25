@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAGES } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
+import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
 import type { PlanFilter, PlanStatus, PlanTask, Quote } from "@/types/nexus";
@@ -32,7 +33,12 @@ type PlanActions = {
   /** Creates a task and returns its id. */
   addTask: (title?: string) => string;
   updateTask: (id: string, patch: Partial<PlanTask>) => void;
-  removeTask: (id: string) => void;
+  /** Deletes a task; returns what was removed so the caller can offer "Hoàn tác" (null if it did not exist). */
+  removeTask: (id: string) => RemovedTask | null;
+  /** Puts a deleted task back at its old position. */
+  restoreTask: (removed: RemovedTask) => void;
+  /** Adds a copy (open, subtasks unticked) and returns its id. */
+  duplicateTask: (id: string) => string | null;
   /** Single entry point for status changes (table pill, tick box and detail dialog all call it). */
   setStatus: (id: string, status: PlanStatus) => void;
   toggleStar: (id: string) => void;
@@ -44,6 +50,8 @@ type PlanActions = {
   /** Unfreezes shortly after, so moving from one editor straight into another keeps the rows still. */
   releaseOrder: () => void;
   addSub: (id: string, text: string) => void;
+  updateSub: (id: string, index: number, text: string) => void;
+  removeSub: (id: string, index: number) => void;
   toggleSub: (id: string, index: number) => void;
   linkNote: (id: string, noteId: string) => void;
   unlinkNote: (id: string, noteId: string) => void;
@@ -94,7 +102,20 @@ export const usePlan = create<PlanState & PlanActions>()(
           return id;
         },
         updateTask: (id, p) => patch(id, () => p),
-        removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
+        removeTask: (id) => {
+          const r = removeTaskAt(get().tasks, id);
+          if (!r) return null;
+          set({ tasks: r.tasks });
+          return { task: r.task, index: r.index };
+        },
+        restoreTask: ({ task, index }) => set((s) => ({ tasks: reinsertTask(s.tasks, task, index) })),
+        duplicateTask: (id) => {
+          const original = get().tasks.find((t) => t.id === id);
+          if (!original) return null;
+          const copy = cloneTask(original, newId());
+          set((s) => ({ tasks: [...s.tasks, copy] }));
+          return copy.id;
+        },
         setStatus: (id, status) => {
           const before = get().tasks.find((t) => t.id === id)?.status;
           if (before === undefined) return;
@@ -122,6 +143,9 @@ export const usePlan = create<PlanState & PlanActions>()(
           releaseTimer = setTimeout(() => set({ frozen: null }), RELEASE_DELAY_MS);
         },
         addSub: (id, text) => patch(id, (t) => ({ subs: [...t.subs, { t: text, done: false }] })),
+        updateSub: (id, index, text) =>
+          patch(id, (t) => ({ subs: t.subs.map((s, i) => (i === index ? { ...s, t: text } : s)) })),
+        removeSub: (id, index) => patch(id, (t) => ({ subs: t.subs.filter((_, i) => i !== index) })),
         toggleSub: (id, index) =>
           patch(id, (t) => ({ subs: t.subs.map((s, i) => (i === index ? { ...s, done: !s.done } : s)) })),
         linkNote: (id, noteId) =>

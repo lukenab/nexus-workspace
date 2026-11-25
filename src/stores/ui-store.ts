@@ -7,7 +7,9 @@ import type { MusicTab, SettingsTab } from "@/types/nexus";
 const TOAST_MS = 3200;
 const SCENIC_HINT_MS = 3000;
 
-type Toast = { id: number; message: string };
+/** An optional button inside the toast (e.g. "Hoàn tác"); it runs once and closes the toast. */
+export type ToastAction = { label: string; run: () => void };
+type Toast = { id: number; message: string; action?: ToastAction };
 
 type UiState = {
   /** Persisted. */
@@ -50,7 +52,8 @@ type UiActions = {
   markFocusStart: () => void;
   /** Reveal the controls and (re)arm their auto-hide. */
   showFocusCtrl: () => void;
-  notify: (message: string, durationMs?: number) => void;
+  notify: (message: string, durationMs?: number, action?: ToastAction) => void;
+  dismissToast: () => void;
   setMusicTab: (tab: MusicTab) => void;
 };
 
@@ -107,10 +110,14 @@ export const useUi = create<UiState & UiActions>()(
       },
       setEdge: (edge) => set({ edge }),
       setBottom: (bottom) => set({ bottom }),
-      notify: (message, durationMs = TOAST_MS) => {
-        set({ toast: { id: Date.now(), message } });
+      notify: (message, durationMs = TOAST_MS, action) => {
+        set({ toast: { id: Date.now(), message, action } });
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => set({ toast: null }), durationMs);
+      },
+      dismissToast: () => {
+        clearTimeout(toastTimer);
+        set({ toast: null });
       },
       setMusicTab: (musicTab) => set({ musicTab }),
     }),

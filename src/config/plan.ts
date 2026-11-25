@@ -46,6 +46,10 @@ export const NEW_TASK_DEFAULTS = { course: "" as Course, status: "todo" as PlanS
 
 export const PLAN_MESSAGES = {
   deleted: "Đã xóa việc.",
+  undo: "Hoàn tác",
+  duplicated: "Đã nhân bản việc.",
+  linkCopied: "Đã sao chép liên kết.",
+  linkFailed: "Không sao chép được liên kết.",
   quoteEmpty: "Câu trích dẫn không được để trống.",
   empty: "Không có việc nào khớp bộ lọc.",
   untitled: "Chưa đặt tên",
