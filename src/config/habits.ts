@@ -26,6 +26,14 @@ export const HABIT_MESSAGES = {
   removed: "Đã xóa thói quen",
   everyDay: "Mỗi ngày",
   done: "Hoàn thành",
+  undo: "Hoàn tác",
+  /** `label` is a day like "T3 24/11". */
+  marked: (label: string, name: string) => `Đã đánh dấu ${label} · ${name}`,
+  unmarked: (label: string, name: string) => `Đã bỏ đánh dấu ${label} · ${name}`,
+  updated: (label: string, name: string, value: string) => `Đã cập nhật ${label} · ${name}: ${value}`,
 } as const;
+
+/** How long a notice with "Hoàn tác" stays. */
+export const HABIT_UNDO_MS = 5500;
 
 export const monthLabel = (month: number, year: number) => `Tháng ${month}, ${year}`;

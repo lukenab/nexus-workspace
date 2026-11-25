@@ -2,6 +2,8 @@
 
 import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
+import { CountDialog } from "@/components/habits/count-dialog";
+import { announceCountChange, tickDay } from "@/components/habits/habit-feedback";
 import { NavButton } from "@/components/habits/nav-button";
 import { HABIT_MESSAGES } from "@/config/habits";
 import { ICONS } from "@/config/icons";
@@ -39,8 +41,22 @@ function cellLabel(h: Habit, key: string, index: number, state: CellState): stri
   return `${WEEKDAY_LETTERS[index]} ${day}/${month}, ${h.name || HABIT_MESSAGES.untitled}: ${status}`;
 }
 
-function DayCell({ habit, dayKey, index, todayKey }: { habit: Habit; dayKey: string; index: number; todayKey: string }) {
-  const toggleDay = useHabits((s) => s.toggleDay);
+type CountTarget = { open: boolean; habitId: string; dayKey: string; openedWith: number };
+
+function DayCell({
+  habit,
+  dayKey,
+  index,
+  todayKey,
+  onCount,
+}: {
+  habit: Habit;
+  dayKey: string;
+  index: number;
+  todayKey: string;
+  onCount: (habit: Habit, dayKey: string) => void;
+}) {
+  const counted = habit.target > 0;
   const state = cellState(habit, dayKey, todayKey);
   const inert = state === "off" || state === "future";
 
@@ -50,9 +66,11 @@ function DayCell({ habit, dayKey, index, todayKey }: { habit: Habit; dayKey: str
         type="button"
         data-state={state}
         disabled={inert}
-        aria-pressed={inert ? undefined : state === "done"}
+        // A tick habit flips on press; a counted one opens the dialog where the amount is typed.
+        aria-pressed={inert || counted ? undefined : state === "done"}
+        aria-haspopup={counted && !inert ? "dialog" : undefined}
         aria-label={cellLabel(habit, dayKey, index, state)}
-        onClick={() => toggleDay(habit.id, dayKey)}
+        onClick={() => (counted ? onCount(habit, dayKey) : tickDay(habit.id, dayKey))}
         className="group/cell relative z-[1] grid size-11 place-items-center rounded-full border-0 bg-transparent p-0 enabled:hover:bg-hover"
       >
         <span
@@ -68,7 +86,17 @@ function DayCell({ habit, dayKey, index, todayKey }: { habit: Habit; dayKey: str
   );
 }
 
-function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: string; mondayKey: string }) {
+function HabitRow({
+  habit,
+  todayKey,
+  mondayKey,
+  onCount,
+}: {
+  habit: Habit;
+  todayKey: string;
+  mondayKey: string;
+  onCount: (habit: Habit, dayKey: string) => void;
+}) {
   const select = useHabits((s) => s.select);
   const selected = useHabits((s) => (s.selectedId || s.habits[0]?.id) === habit.id);
   const { done, total } = weekStats(habit, mondayKey, todayKey);
@@ -104,7 +132,7 @@ function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: stri
         </button>
       </div>
       {weekKeys(mondayKey).map((key, i) => (
-        <DayCell key={key} habit={habit} dayKey={key} index={i} todayKey={todayKey} />
+        <DayCell key={key} habit={habit} dayKey={key} index={i} todayKey={todayKey} onCount={onCount} />
       ))}
       <div role="cell" className="pr-1.5 text-right text-sm font-extrabold tabular-nums">
         {done}/{total}
@@ -116,7 +144,16 @@ function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: stri
 /** "Bảng tuần": every habit by day for one week; tick or untick a day in place. Cannot go past this week. */
 export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: string }) {
   const [offset, setOffset] = useState(0);
+  // The count dialog stays mounted once used so it can animate out and give the focus back to its cell.
+  const [count, setCount] = useState<CountTarget | null>(null);
   const mondayKey = mondayOf(todayKey, offset);
+
+  const openCount = (habit: Habit, dayKey: string) => setCount({ open: true, habitId: habit.id, dayKey, openedWith: valueOn(habit, dayKey) });
+  const changeCount = (open: boolean) => {
+    if (open || !count) return;
+    announceCountChange(count.habitId, count.dayKey, count.openedWith);
+    setCount({ ...count, open: false });
+  };
 
   return (
     <section aria-labelledby="nx-h-hw" className="glass min-w-0 flex-[1.7_1_620px] px-[22px] pt-[18px] pb-3.5">
@@ -157,11 +194,12 @@ export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: str
           </div>
           <div role="rowgroup">
             {habits.map((h) => (
-              <HabitRow key={h.id} habit={h} todayKey={todayKey} mondayKey={mondayKey} />
+              <HabitRow key={h.id} habit={h} todayKey={todayKey} mondayKey={mondayKey} onCount={openCount} />
             ))}
           </div>
         </div>
       </div>
+      {count && <CountDialog open={count.open} habitId={count.habitId} dayKey={count.dayKey} onOpenChange={changeCount} />}
     </section>
   );
 }

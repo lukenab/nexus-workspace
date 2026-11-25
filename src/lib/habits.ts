@@ -118,6 +118,12 @@ export function parts(key: string): { year: number; month: number; day: number }
   return { year, month, day };
 }
 
+/** "T3 24/11": weekday letters and day/month of a key (used in labels and notices). */
+export function dayLabel(key: string): string {
+  const { day, month } = parts(key);
+  return `${WEEKDAY_LETTERS[weekdayIndex(key)]} ${day}/${month}`;
+}
+
 /** "16/11 – 22/11" for the week starting at `mondayKey`. */
 export function weekRangeLabel(mondayKey: string): string {
   const a = parts(mondayKey);
