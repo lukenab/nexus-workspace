@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
+import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
+import { TaskRing } from "@/components/plan-table/task-ring";
 import { buttonVariants } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
 import { TASK_GROUPS } from "@/config/options";
@@ -76,47 +79,39 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
     <li
       data-done={done}
       data-star={task.star}
-      data-state={task.status}
       className="group flex items-center gap-0.5 rounded-nav px-1 py-0.5 hover:bg-hover"
     >
+      <TaskRing
+        status={task.status}
+        onToggle={() => toggleDone(task.id)}
+        label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${title}`}
+      />
+      {/* Title and time are one button: hovering anywhere on the text shows that it opens the task. */}
       <button
         type="button"
-        onClick={() => toggleDone(task.id)}
-        aria-pressed={done}
-        aria-label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${title}`}
-        className="grid size-11 shrink-0 place-items-center border-0 bg-transparent p-0"
+        onClick={() => onOpen(task.id)}
+        aria-haspopup="dialog"
+        title={openTitle(title)}
+        className="group/open min-w-0 flex-auto cursor-pointer border-0 bg-transparent p-0 text-left text-ink group-data-[done=true]:opacity-60"
       >
-        {/* Ring: empty = Chưa bắt đầu, half filled = Đang thực hiện, filled with a check = Xong. */}
-        <span
-          className={cn(
-            "grid size-[22px] place-items-center rounded-full border-2 border-soft",
-            "group-data-[state=doing]:border-accent group-data-[state=doing]:bg-[linear-gradient(90deg,var(--accent)_50%,transparent_50%)]",
-            "group-data-[done=true]:border-accent group-data-[done=true]:bg-accent",
-          )}
-        >
-          <Icon d={ICONS.check} size={12} strokeWidth={3.5} className="text-white opacity-0 group-data-[done=true]:opacity-100" />
+        <span className="flex min-h-6 items-center gap-2">
+          <span className="min-w-0 truncate text-sm leading-[1.35] font-semibold group-data-[done=true]:line-through">
+            {title}
+            {task.status === "doing" && <span className="sr-only"> (đang thực hiện)</span>}
+          </span>
+          <OpenHint className="ml-auto" />
         </span>
-      </button>
-      <div className="min-w-0 flex-auto group-data-[done=true]:opacity-60">
-        <button
-          type="button"
-          onClick={() => onOpen(task.id)}
-          aria-haspopup="dialog"
-          className="block min-h-6 w-full truncate border-0 bg-transparent p-0 text-left text-sm leading-[1.35] font-semibold text-ink group-data-[done=true]:line-through"
-        >
-          {title}
-          {task.status === "doing" && <span className="sr-only"> (đang thực hiện)</span>}
-        </button>
-        <div className={cn("flex items-center gap-1.5 text-xs", late ? "font-semibold text-late" : "text-muted")}>
+        <span className={cn("flex items-center gap-1.5 text-xs", late ? "font-semibold text-late" : "text-muted")}>
           {when}
+          <SubProgressChip subs={task.subs} className="ml-0.5" />
           {late && (
             <>
               <Icon d={PLAN_ICONS.alarm} size={12} strokeWidth={2} aria-hidden="true" />
               <span className="sr-only">Quá hạn</span>
             </>
           )}
-        </div>
-      </div>
+        </span>
+      </button>
       <button
         type="button"
         onClick={() => toggleStar(task.id)}

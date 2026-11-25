@@ -2,16 +2,20 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { FOCUS_CONTROLS_MS } from "@/config/pomodoro";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { MusicTab, SettingsTab } from "@/types/nexus";
+import type { MusicTab, PlanColumnId, SettingsTab } from "@/types/nexus";
 
 const TOAST_MS = 3200;
 const SCENIC_HINT_MS = 3000;
 
-type Toast = { id: number; message: string };
+/** An optional button inside the toast (e.g. "Hoàn tác"); it runs once and closes the toast. */
+export type ToastAction = { label: string; run: () => void };
+type Toast = { id: number; message: string; action?: ToastAction };
 
 type UiState = {
   /** Persisted. */
   collapsed: boolean;
+  /** Persisted: widths (px) the user dragged the plan table columns to; missing = default. */
+  planCols: Partial<Record<PlanColumnId, number>>;
   settingsTab: SettingsTab;
   /** Scenic mode (Relax only). */
   scenic: boolean;
@@ -35,6 +39,8 @@ type UiState = {
 
 type UiActions = {
   toggleCollapsed: () => void;
+  setPlanCol: (id: PlanColumnId, px: number) => void;
+  resetPlanCol: (id: PlanColumnId) => void;
   setSettingsTab: (tab: SettingsTab) => void;
   enterScenic: () => void;
   exitScenic: () => void;
@@ -50,7 +56,8 @@ type UiActions = {
   markFocusStart: () => void;
   /** Reveal the controls and (re)arm their auto-hide. */
   showFocusCtrl: () => void;
-  notify: (message: string, durationMs?: number) => void;
+  notify: (message: string, durationMs?: number, action?: ToastAction) => void;
+  dismissToast: () => void;
   setMusicTab: (tab: MusicTab) => void;
 };
 
@@ -62,6 +69,7 @@ export const useUi = create<UiState & UiActions>()(
   persist(
     (set, get) => ({
       collapsed: false,
+      planCols: {},
       settingsTab: "ui",
       scenic: false,
       edge: false,
@@ -75,6 +83,13 @@ export const useUi = create<UiState & UiActions>()(
       musicTab: "spotify",
 
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
+      setPlanCol: (id, px) => set((s) => ({ planCols: { ...s.planCols, [id]: px } })),
+      resetPlanCol: (id) =>
+        set((s) => {
+          const rest = { ...s.planCols };
+          delete rest[id];
+          return { planCols: rest };
+        }),
       setSettingsTab: (settingsTab) => set({ settingsTab }),
       enterScenic: () => {
         set({ scenic: true, edge: false, bottom: false, hint: true });
@@ -107,10 +122,14 @@ export const useUi = create<UiState & UiActions>()(
       },
       setEdge: (edge) => set({ edge }),
       setBottom: (bottom) => set({ bottom }),
-      notify: (message, durationMs = TOAST_MS) => {
-        set({ toast: { id: Date.now(), message } });
+      notify: (message, durationMs = TOAST_MS, action) => {
+        set({ toast: { id: Date.now(), message, action } });
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => set({ toast: null }), durationMs);
+      },
+      dismissToast: () => {
+        clearTimeout(toastTimer);
+        set({ toast: null });
       },
       setMusicTab: (musicTab) => set({ musicTab }),
     }),
@@ -119,7 +138,7 @@ export const useUi = create<UiState & UiActions>()(
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ collapsed: s.collapsed }),
+      partialize: (s) => ({ collapsed: s.collapsed, planCols: s.planCols }),
     },
   ),
 );

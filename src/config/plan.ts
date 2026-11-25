@@ -1,4 +1,4 @@
-import type { Course, CourseCode, PlanFilter, PlanPriority, PlanStatus, Quote } from "@/types/nexus";
+import type { Course, CourseCode, PlanColumnId, PlanFilter, PlanPriority, PlanStatus, Quote } from "@/types/nexus";
 
 /** Default courses ('' = Cá nhân). Their pill colors live in globals.css ([data-course]). Courses the user adds are stored in the plan store. */
 export const COURSES: CourseCode[] = ["SWD392", "MMA301", "SDN302", "EXE101"];
@@ -30,6 +30,21 @@ export const STATUS_ORDER: PlanStatus[] = ["todo", "doing", "done"];
 export const PRIORITY_LABEL: Record<PlanPriority, string> = { high: "Cao", mid: "Trung bình", low: "Thấp" };
 export const PRIORITY_ORDER: PlanPriority[] = ["high", "mid", "low"];
 
+/** Plan table columns after the fixed first one: label, narrowest/widest and default width (px). */
+export const PLAN_COLUMNS: { id: PlanColumnId; label: string; min: number; max: number; def: number }[] = [
+  { id: "title", label: "Tên việc", min: 160, max: 640, def: 300 },
+  { id: "course", label: "Môn", min: 76, max: 240, def: 104 },
+  { id: "status", label: "Trạng thái", min: 124, max: 300, def: 156 },
+  { id: "prio", label: "Ưu tiên", min: 92, max: 240, def: 116 },
+  { id: "when", label: "Ngày giờ", min: 112, max: 300, def: 150 },
+  { id: "note", label: "Mô tả", min: 140, max: 900, def: 300 },
+];
+/** Width of the first column (expand chevron + tick box). */
+export const PLAN_LEAD_COL = 84;
+/** Arrow-key resize steps (px), plain and with Shift. */
+export const COLUMN_STEP = 10;
+export const COLUMN_STEP_BIG = 40;
+
 export const PLAN_FILTERS: { id: PlanFilter; label: string }[] = [
   { id: "all", label: "Tất cả" },
   { id: "open", label: "Chưa xong" },
@@ -46,6 +61,10 @@ export const NEW_TASK_DEFAULTS = { course: "" as Course, status: "todo" as PlanS
 
 export const PLAN_MESSAGES = {
   deleted: "Đã xóa việc.",
+  undo: "Hoàn tác",
+  duplicated: "Đã nhân bản việc.",
+  linkCopied: "Đã sao chép liên kết.",
+  linkFailed: "Không sao chép được liên kết.",
   quoteEmpty: "Câu trích dẫn không được để trống.",
   empty: "Không có việc nào khớp bộ lọc.",
   untitled: "Chưa đặt tên",

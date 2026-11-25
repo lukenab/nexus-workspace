@@ -39,6 +39,8 @@ export type Course = CourseCode | "";
 export type PlanStatus = "todo" | "doing" | "done";
 export type PlanPriority = "high" | "mid" | "low";
 export type PlanFilter = "all" | "open" | "late";
+/** Resizable columns of the plan table (the leading chevron + tick column is fixed). */
+export type PlanColumnId = "title" | "course" | "status" | "prio" | "when" | "note";
 export type SubTask = { t: string; done: boolean };
 /** date 'YYYY-MM-DD' ('' = no date), time 'HH:MM' ('' = no time). links = ids of notes (single source of truth for task ↔ note links). */
 export type PlanTask = {
