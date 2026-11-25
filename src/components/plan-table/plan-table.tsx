@@ -198,7 +198,7 @@ function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditin
 function SubRow({ taskId, index, text, done }: { taskId: string; index: number; text: string; done: boolean }) {
   const toggleSub = usePlan((s) => s.toggleSub);
   return (
-    <div role="row" data-checked={done} className={`group/sub ${GRID} border-b border-card-line bg-track/40 hover:bg-hover`}>
+    <div role="row" data-checked={done} className={`group/sub ${GRID} border-b border-card-line bg-track/40 hover:bg-track/80`}>
       <div role="cell" />
       <div role="cell" className="col-span-6 flex min-w-0 items-center">
         <button
