@@ -8,6 +8,9 @@ import type { Habit } from "@/types/habits";
  * starts at 04:00, exactly like the streak (lib/streak.ts), so there is one definition of "today".
  */
 
+/** Joins a number and its unit so a narrow card never leaves the unit alone on a line. */
+const NBSP = " ";
+
 /** The habit day of `now`: before 04:00 it is still yesterday. */
 export const habitDayKey = (now: Date): string => dayKey(now);
 
@@ -103,11 +106,11 @@ export function scheduleLabel(h: Habit): string {
           .sort((a, b) => a - b)
           .map((i) => WEEKDAY_LETTERS[i])
           .join(" ");
-  return h.target > 0 ? `${days} · ${h.target} ${h.unit}`.trimEnd() : days;
+  return h.target > 0 ? `${days} · ${h.target}${NBSP}${h.unit}`.trimEnd() : days;
 }
 
 /** "3/8 ly": progress of a counted habit on a day. */
-export const progressLabel = (h: Habit, key: string): string => `${valueOn(h, key)}/${h.target} ${h.unit}`.trimEnd();
+export const progressLabel = (h: Habit, key: string): string => `${valueOn(h, key)}/${h.target}${NBSP}${h.unit}`.trimEnd();
 
 /** Year, month (1-12) and day of a key, e.g. "2026-11-18" → { year: 2026, month: 11, day: 18 }. */
 export function parts(key: string): { year: number; month: number; day: number } {

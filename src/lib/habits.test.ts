@@ -168,8 +168,8 @@ describe("labels", () => {
   it("describes the schedule and the progress", () => {
     expect(scheduleLabel(habit())).toBe("Mỗi ngày");
     expect(scheduleLabel(habit({ days: [6, 0, 2, 4] }))).toBe("T2 T4 T6 CN");
-    expect(scheduleLabel(habit({ target: 8, unit: "ly" }))).toBe("Mỗi ngày · 8 ly");
-    expect(progressLabel(habit({ target: 8, unit: "ly", log: { [TODAY]: 3 } }), TODAY)).toBe("3/8 ly");
+    expect(scheduleLabel(habit({ target: 8, unit: "ly" }))).toBe("Mỗi ngày · 8 ly");
+    expect(progressLabel(habit({ target: 8, unit: "ly", log: { [TODAY]: 3 } }), TODAY)).toBe("3/8 ly");
   });
 });
 

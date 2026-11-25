@@ -1,6 +1,7 @@
 "use client";
 
 import { TodaySection } from "@/components/habits/today-section";
+import { WeekTable } from "@/components/habits/week-table";
 import { HABIT_MESSAGES } from "@/config/habits";
 import { useHabitsView } from "@/hooks/use-habits-view";
 
@@ -20,6 +21,7 @@ export function HabitsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <TodaySection habits={habits} todayKey={todayKey} />
+      <WeekTable habits={habits} todayKey={todayKey} />
     </div>
   );
 }
