@@ -13,9 +13,9 @@ import type { Habit } from "@/types/habits";
 
 /**
  * Name | 7 days | done count. The days share the free width with the name (so nothing is left empty between them),
- * never narrower than a 44px touch target. The header row has the same 9 real cells, so the columns line up.
+ * never narrower than a 44px touch target; the table needs at least 540px and scrolls inside its panel below that. The header row has the same 9 real cells, so the columns line up.
  */
-const GRID = "grid grid-cols-[minmax(190px,2fr)_repeat(7,minmax(44px,1fr))_minmax(64px,0.7fr)] items-center gap-x-1";
+const GRID = "grid grid-cols-[minmax(140px,1.4fr)_repeat(7,minmax(44px,1fr))_48px] items-center gap-x-1";
 
 type CellState = "done" | "partial" | "empty" | "future" | "off";
 
@@ -94,7 +94,7 @@ function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: stri
           aria-current={selected ? "true" : undefined}
           className="min-h-11 min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-2 text-left text-ink after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--focus)"
         >
-          <span className="block truncate text-sm font-bold">{name}</span>
+          <span className="line-clamp-2 block text-sm leading-snug font-bold break-words">{name}</span>
           <span className="block truncate text-xs text-muted">{scheduleLabel(habit)}</span>
           {/* Week progress at a glance; the exact count is the last column. */}
           <span aria-hidden="true" className="mt-1.5 block h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-track">
@@ -106,7 +106,7 @@ function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: stri
       {weekKeys(mondayKey).map((key, i) => (
         <DayCell key={key} habit={habit} dayKey={key} index={i} todayKey={todayKey} />
       ))}
-      <div role="cell" className="pr-3 text-right text-sm font-extrabold tabular-nums">
+      <div role="cell" className="pr-1.5 text-right text-sm font-extrabold tabular-nums">
         {done}/{total}
       </div>
     </div>
@@ -119,7 +119,7 @@ export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: str
   const mondayKey = mondayOf(todayKey, offset);
 
   return (
-    <section aria-labelledby="nx-h-hw" className="glass px-[22px] pt-[18px] pb-3.5">
+    <section aria-labelledby="nx-h-hw" className="glass min-w-0 flex-[1.7_1_580px] px-[22px] pt-[18px] pb-3.5">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 id="nx-h-hw" className="m-0 text-xl font-extrabold">
           Bảng tuần
@@ -131,7 +131,7 @@ export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: str
         </div>
       </div>
       <div className="nx-scroll overflow-x-auto">
-        <div role="table" aria-label="Thói quen theo tuần" className="min-w-[640px]">
+        <div role="table" aria-label="Thói quen theo tuần" className="min-w-[540px]">
           <div role="rowgroup">
             <div role="row" className={cn(GRID, "py-1")}>
               <div role="columnheader">
