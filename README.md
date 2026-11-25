@@ -26,7 +26,7 @@ Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for m
 | Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | UI                | shadcn/ui on Base UI, Zustand                                 |
 | Backend           | Next.js Route Handlers (Spotify OAuth PKCE, Auth.js sign-in)  |
-| Storage           | `localStorage`                                                |
+| Storage           | `localStorage` now; Postgres (Neon) + Drizzle ORM is ready      |
 | Development tools | ESLint                                                        |
 
 ## Getting Started
@@ -49,6 +49,10 @@ Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback 
 ### Sign-in with Google
 
 Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `ALLOWED_EMAILS` are set (then `/login` works for real); a production build without them lets nobody in. Setup: [docs/auth-setup.md](./docs/auth-setup.md).
+
+### Database and many users (optional, in progress)
+
+The screens still keep their data in `localStorage`. The server side for many people is already in place and tested: a Postgres schema where every personal table has `user_id`, row level security, a per-person data layer and first-login sample data. It is switched on by `DATABASE_URL`; without it nothing changes. Setting up Neon, the limited `nexus_app` role (the app must not connect as the table owner) and the migrations: [docs/database.md](./docs/database.md).
 
 ### Spotify (optional)
 
