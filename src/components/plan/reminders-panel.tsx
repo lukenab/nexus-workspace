@@ -76,7 +76,7 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
     <li
       data-done={done}
       data-star={task.star}
-      data-status={task.status}
+      data-state={task.status}
       className="group flex items-center gap-0.5 rounded-nav px-1 py-0.5 hover:bg-hover"
     >
       <button
@@ -90,7 +90,7 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
         <span
           className={cn(
             "grid size-[22px] place-items-center rounded-full border-2 border-soft",
-            "group-data-[status=doing]:border-accent group-data-[status=doing]:bg-[linear-gradient(90deg,var(--accent)_50%,transparent_50%)]",
+            "group-data-[state=doing]:border-accent group-data-[state=doing]:bg-[linear-gradient(90deg,var(--accent)_50%,transparent_50%)]",
             "group-data-[done=true]:border-accent group-data-[done=true]:bg-accent",
           )}
         >
