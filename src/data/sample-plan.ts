@@ -13,7 +13,7 @@ export const SAMPLE_PLAN: SamplePlanTask[] = [
   { id: "p6", title: "Hoàn thành MVP, soạn slide", course: "EXE101", status: "doing", prio: "high", star: true, dayOffset: 4, time: "17:00", note: "Soạn slide và kịch bản demo", subs: [{ t: "Slide", done: false }, { t: "Kịch bản demo", done: false }], links: ["n6"] },
   { id: "p7", title: "Báo cáo Design Pattern", course: "SWD392", status: "done", prio: "mid", dayOffset: -3, time: "10:00", note: "Ứng dụng liên quan tới repository, strategy", subs: [], links: ["n1"] },
   { id: "p8", title: "Review assignment 3", course: "SDN302", status: "done", prio: "high", dayOffset: -4, time: "21:00", note: "Làm lại assignment 3 và học cách connect", subs: [], links: [] },
-  { id: "p9", title: "Tập Push day", course: "", status: "done", prio: "mid", dayOffset: 0, time: "07:30", note: "Ngực, vai, tay sau", subs: [], links: [] },
+  { id: "p9", title: "Đọc 20 trang sách", course: "", status: "done", prio: "mid", dayOffset: 0, time: "07:30", note: "Mỗi sáng trước giờ học", subs: [], links: [] },
   { id: "p10", title: "IELTS Listening 30 phút", course: "", status: "todo", prio: "mid", dayOffset: 0, time: "20:00", note: "Cambridge 18, Test 2", subs: [], links: ["n5"] },
   { id: "p11", title: "Cập nhật website Gia Sư Nhà Mình", course: "", status: "todo", prio: "mid", dayOffset: 1, time: "21:00", note: "Bàn lại tagline, nội dung landing", subs: [], links: [] },
   { id: "p12", title: "Đi chợ cuối tuần", course: "", status: "todo", prio: "low", dayOffset: 5, time: "09:00", note: "", subs: [], links: [] },

@@ -7,7 +7,7 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
 const DEMO: Omit<Habit, "log">[] = [
   { id: "h1", name: "Tiếng Anh 30 phút", color: HABIT_COLORS[0], days: EVERY_DAY, target: 0, unit: "" },
-  { id: "h2", name: "Tập gym", color: HABIT_COLORS[1], days: [0, 2, 4, 6], target: 0, unit: "" },
+  { id: "h2", name: "Đọc sách", color: HABIT_COLORS[1], days: [0, 2, 4, 6], target: 0, unit: "" },
   { id: "h3", name: "Ngủ trước 23:30", color: HABIT_COLORS[2], days: EVERY_DAY, target: 0, unit: "" },
   { id: "h4", name: "Uống đủ nước", color: HABIT_COLORS[3], days: EVERY_DAY, target: 8, unit: "ly" },
 ];

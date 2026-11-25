@@ -28,7 +28,7 @@ export function HabitRing({ habit, dayKey, onToggle }: Props) {
       aria-pressed={done}
       aria-label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${name}`}
       onClick={onToggle}
-      className="group/ring relative grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0"
+      className="group/ring relative z-[1] grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0"
     >
       <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0">
         <circle

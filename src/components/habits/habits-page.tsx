@@ -20,7 +20,7 @@ export function HabitsPage() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-wrap items-start gap-4">
       <TodaySection habits={habits} todayKey={todayKey} />
       <WeekTable habits={habits} todayKey={todayKey} />
       <HabitDetail todayKey={todayKey} />

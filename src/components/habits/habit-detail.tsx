@@ -31,7 +31,7 @@ export function HabitDetail({ todayKey }: { todayKey: string }) {
   ];
 
   return (
-    <section ref={section} aria-labelledby="nx-h-hd" style={{ "--hc": habit.color } as CSSProperties} className="glass px-[22px] pt-[18px] pb-[22px]">
+    <section ref={section} aria-labelledby="nx-h-hd" style={{ "--hc": habit.color } as CSSProperties} className="glass min-w-0 flex-[1_1_340px] px-[22px] pt-[18px] pb-[22px]">
       <div className="mb-3.5 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-(--hc)" />
@@ -43,21 +43,25 @@ export function HabitDetail({ todayKey }: { todayKey: string }) {
           {editing ? "Xong" : "Sửa"}
         </Button>
       </div>
-      <div className="flex flex-wrap items-start gap-x-7 gap-y-5">
-        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            {stats.map((s) => (
-              <div key={s.label} className="rounded-2xl border border-card-line bg-card px-3.5 py-3">
-                <div className="text-xs text-muted">{s.label}</div>
-                <div className="mt-0.5 text-lg font-extrabold tabular-nums">{s.value}</div>
-              </div>
-            ))}
-          </div>
-          {editing && <HabitEditor key={habit.id} habit={habit} />}
+      {/* A flex-wrap body: the numbers take a full row, then the calendar and (while editing) the form sit side by side
+          when there is room, and stack when there is not. */}
+      <div className="flex flex-wrap gap-5">
+        <div className="grid basis-full grid-cols-3 gap-2.5">
+          {stats.map((s) => (
+            <div key={s.label} className="rounded-2xl border border-card-line bg-card px-3.5 py-3">
+              <div className="text-xs text-muted">{s.label}</div>
+              <div className="mt-0.5 text-xl font-extrabold tabular-nums">{s.value}</div>
+            </div>
+          ))}
         </div>
-        <div className="min-w-0 flex-[1_1_320px]">
+        <div className="min-w-0 max-w-[640px] flex-[1_1_300px]">
           <MonthHeatmap key={habit.id} habit={habit} todayKey={todayKey} />
         </div>
+        {editing && (
+          <div className="min-w-0 flex-[1_1_300px]">
+            <HabitEditor key={habit.id} habit={habit} />
+          </div>
+        )}
       </div>
     </section>
   );

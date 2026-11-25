@@ -40,7 +40,7 @@ function HabitCard({ habit, dayKey }: { habit: Habit; dayKey: string }) {
       data-done={done}
       // The habit's color is data: it reaches the classes below as --hc.
       style={{ "--hc": habit.color } as CSSProperties}
-      className="flex items-center gap-2.5 rounded-[18px] border border-card-line bg-card px-3 py-2.5 transition-colors duration-300 data-[done=true]:border-[color-mix(in_srgb,var(--hc)_53%,transparent)] data-[done=true]:bg-[color-mix(in_srgb,var(--hc)_11%,transparent)] dark:data-[done=true]:bg-[color-mix(in_srgb,var(--hc)_18%,transparent)] motion-reduce:transition-none"
+      className="relative flex items-center gap-2.5 rounded-[18px] border border-card-line bg-card px-3 py-2.5 transition-colors duration-300 data-[done=false]:hover:border-ink/25 data-[done=false]:hover:bg-ink/5 data-[done=true]:border-[color-mix(in_srgb,var(--hc)_53%,transparent)] data-[done=true]:bg-[color-mix(in_srgb,var(--hc)_11%,transparent)] dark:data-[done=true]:bg-[color-mix(in_srgb,var(--hc)_18%,transparent)] motion-reduce:transition-none"
     >
       <HabitRing habit={habit} dayKey={dayKey} onToggle={() => toggleDay(habit.id, dayKey)} />
       <div className="min-w-0 flex-1">
@@ -48,14 +48,14 @@ function HabitCard({ habit, dayKey }: { habit: Habit; dayKey: string }) {
           type="button"
           onClick={() => select(habit.id)}
           aria-label={`Xem chi tiết ${name}`}
-          className="-ml-1.5 block min-h-7 max-w-full cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-0.5 text-left text-sm leading-snug font-bold text-ink hover:bg-hover"
+          className="block min-h-7 max-w-full cursor-pointer border-0 bg-transparent p-0 text-left text-sm leading-snug font-bold text-ink after:absolute after:inset-0 after:rounded-[18px] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--focus)"
         >
           {name}
         </button>
         <div className="text-[13px] text-muted">{subtitle(habit, dayKey)}</div>
       </div>
       {habit.target > 0 && (
-        <div className="flex items-center">
+        <div className="relative z-[1] flex items-center">
           <StepButton label={`Giảm ${name}`} d={ICONS.minus} onClick={() => stepValue(habit.id, dayKey, -1)} />
           <StepButton label={`Tăng ${name}`} d={ICONS.plus} onClick={() => stepValue(habit.id, dayKey, 1)} />
         </div>
@@ -70,7 +70,7 @@ export function TodaySection({ habits, todayKey }: { habits: Habit[]; todayKey: 
   const done = today.filter((h) => isDone(h, todayKey)).length;
 
   return (
-    <section aria-labelledby="nx-h-ht" className="glass px-[22px] pt-[18px] pb-[22px]">
+    <section aria-labelledby="nx-h-ht" className="glass min-w-0 basis-full px-[22px] pt-[18px] pb-[22px]">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 id="nx-h-ht" className="m-0 text-xl font-extrabold">
           Hôm nay
@@ -84,7 +84,7 @@ export function TodaySection({ habits, todayKey }: { habits: Habit[]; todayKey: 
       {today.length === 0 ? (
         <p className="m-0 text-sm text-muted">{HABIT_MESSAGES.noneToday}</p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
           {today.map((h) => (
             <HabitCard key={h.id} habit={h} dayKey={todayKey} />
           ))}

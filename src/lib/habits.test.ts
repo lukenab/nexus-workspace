@@ -15,6 +15,7 @@ import {
   steppedValue,
   toggledValue,
   weekRangeLabel,
+  dayLabel,
   weekStats,
   withLogValue,
 } from "@/lib/habits";
@@ -165,6 +166,11 @@ describe("weeks and months", () => {
 });
 
 describe("labels", () => {
+  it("names a day by weekday and date", () => {
+    expect(dayLabel("2026-11-24")).toBe("T3 24/11");
+    expect(dayLabel("2026-11-29")).toBe("CN 29/11");
+    expect(dayLabel("2026-01-05")).toBe("T2 5/1");
+  });
   it("describes the schedule and the progress", () => {
     expect(scheduleLabel(habit())).toBe("Mỗi ngày");
     expect(scheduleLabel(habit({ days: [6, 0, 2, 4] }))).toBe("T2 T4 T6 CN");
