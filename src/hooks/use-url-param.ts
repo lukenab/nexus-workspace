@@ -9,7 +9,7 @@ let pushedHere: { path: string; name: string } | null = null;
 /**
  * A search param that drives open UI (task dialog `?task=`, open note `?note=`).
  * Opening pushes a history entry (Back closes it); closing goes back when we pushed it,
- * otherwise replaces the URL. Needs a <Suspense> boundary (useSearchParams).
+ * otherwise replaces the URL; `swap` changes the open item without a new history entry. Needs a <Suspense> boundary (useSearchParams).
  */
 export function useUrlParam(name: string) {
   const router = useRouter();
@@ -24,6 +24,12 @@ export function useUrlParam(name: string) {
     [router, pathname, name],
   );
 
+  /** Show another item in the same UI: replaces the param without adding history, so closing still goes back to before it opened. */
+  const swap = useCallback(
+    (v: string) => router.replace(`${pathname}?${name}=${encodeURIComponent(v)}`, { scroll: false }),
+    [router, pathname, name],
+  );
+
   const close = useCallback(() => {
     if (pushedHere?.path === pathname && pushedHere.name === name) {
       pushedHere = null;
@@ -33,7 +39,7 @@ export function useUrlParam(name: string) {
     }
   }, [router, pathname, name]);
 
-  return [value, open, close] as const;
+  return [value, open, close, swap] as const;
 }
 
 /** Cross-page link that opens an item on another page (e.g. note → task dialog). */

@@ -13,7 +13,7 @@ import { useUrlParam } from "@/hooks/use-url-param";
  */
 export function TodayBoard() {
   const view = useTodayView();
-  const [taskId, openTask, closeTask] = useUrlParam("task");
+  const [taskId, openTask, closeTask, swapTask] = useUrlParam("task");
 
   return (
     <>
@@ -24,7 +24,7 @@ export function TodayBoard() {
           <HabitsPanel />
         </div>
       </div>
-      <TaskDialog taskId={taskId} now={view.now} onClose={closeTask} />
+      <TaskDialog taskId={taskId} now={view.now} onClose={closeTask} onSwitch={swapTask} />
     </>
   );
 }

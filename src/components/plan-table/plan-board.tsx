@@ -12,7 +12,7 @@ import { usePlan } from "@/stores/plan-store";
 export function PlanBoard() {
   const { now, visible, counts } = usePlanView();
   const addTask = usePlan((s) => s.addTask);
-  const [taskId, openTask, closeTask] = useUrlParam("task");
+  const [taskId, openTask, closeTask, swapTask] = useUrlParam("task");
 
   return (
     <section
@@ -27,7 +27,7 @@ export function PlanBoard() {
       </div>
       <PlanToolbar counts={counts} onNewTask={() => openTask(addTask())} />
       <PlanTable tasks={visible} now={now} onOpen={openTask} />
-      <TaskDialog taskId={taskId} now={now} onClose={closeTask} />
+      <TaskDialog taskId={taskId} now={now} onClose={closeTask} onSwitch={swapTask} />
     </section>
   );
 }

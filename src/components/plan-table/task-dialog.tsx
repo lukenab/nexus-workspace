@@ -1,36 +1,43 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { CheckItem } from "@/components/check-item";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Icon } from "@/components/icon";
-import { Button } from "@/components/ui/button";
-import { DateCell } from "@/components/plan-table/date-cell";
-import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
-import { Dialog, DialogContent, DialogCloseButton } from "@/components/ui/dialog";
-import { ICONS } from "@/config/icons";
-import { PLAN_ICONS, PLAN_MESSAGES } from "@/config/plan";
+import { TaskHeader } from "@/components/plan-table/task-header";
+import { TaskProperties } from "@/components/plan-table/task-properties";
+import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PLAN_ICONS } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
-import { isLate } from "@/lib/plan-date";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
-import { useUi } from "@/stores/ui-store";
 import type { PlanTask } from "@/types/nexus";
 
-type Props = { taskId: string | null; now: Date | null; onClose: () => void };
+type Props = {
+  taskId: string | null;
+  now: Date | null;
+  onClose: () => void;
+  /** Show another task in the same dialog (after "Nhân bản việc"). */
+  onSwitch?: (id: string) => void;
+};
 
-const fieldClass = "min-h-10 rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
+/** Longest the description box grows before it scrolls inside. */
+const DESC_MAX_PX = 320;
 
-/** Task detail dialog (`?task=`): fields, subtasks, note, linked notes, attachments, delete. */
-export function TaskDialog({ taskId, now, onClose }: Props) {
+/**
+ * Task detail dialog (`?task=`). Everything saves as you type, so there is no footer:
+ * tick ring and title, a row of properties, description, subtasks with progress, linked notes, attachments.
+ * Delete, duplicate and copy-link live in the ⋯ menu; Esc, ✕ or a click outside closes it.
+ */
+export function TaskDialog({ taskId, now, onClose, onSwitch }: Props) {
   const task = usePlan((s) => s.tasks.find((t) => t.id === taskId));
   const titleRef = useRef<HTMLInputElement>(null);
 
   return (
     <Dialog open={!!task} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-labelledby="nx-tm-title" initialFocus={titleRef} className="gap-1.5 px-6 pt-5 pb-[22px]">
-        {task && <TaskForm task={task} now={now} titleRef={titleRef} onClose={onClose} />}
+      <DialogContent aria-labelledby="nx-tm-title" initialFocus={titleRef} className="w-[min(760px,calc(100%-32px))] gap-5 px-7 pt-5 pb-7">
+        {task && <TaskForm key={task.id} task={task} now={now} titleRef={titleRef} onClose={onClose} onSwitch={onSwitch} />}
       </DialogContent>
     </Dialog>
   );
@@ -41,121 +48,40 @@ function TaskForm({
   now,
   titleRef,
   onClose,
+  onSwitch,
 }: {
   task: PlanTask;
   now: Date | null;
   titleRef: RefObject<HTMLInputElement | null>;
   onClose: () => void;
+  onSwitch?: (id: string) => void;
 }) {
   const router = useRouter();
-  const { updateTask, setStatus, toggleStar, removeTask, addSub, toggleSub, linkNote, unlinkNote } = usePlan.getState();
+  const { toggleDone, linkNote, unlinkNote } = usePlan.getState();
   const notes = useNotes((s) => s.notes);
-  const notify = useUi((s) => s.notify);
-  const [subDraft, setSubDraft] = useState("");
-  const set = (patch: Partial<PlanTask>) => updateTask(task.id, patch);
-  const late = now ? isLate(task, now) : false;
   const linked = task.links.map((id) => notes.find((n) => n.id === id)).filter((n) => n !== undefined);
   const linkable = notes.filter((n) => !task.links.includes(n.id));
 
   return (
-    <>
-      <div className="flex items-start gap-2.5">
-        <label htmlFor="nx-tm-title" className="sr-only">
-          Tên việc
-        </label>
-        <input
-          id="nx-tm-title"
-          ref={titleRef}
-          value={task.title}
-          placeholder="Tên việc"
-          onChange={(e) => set({ title: e.target.value })}
-          className="min-w-0 flex-auto border-0 border-b-2 border-transparent bg-transparent py-1 text-2xl font-extrabold text-ink focus-visible:border-focus focus-visible:outline-none"
-        />
-        <button
-          type="button"
-          data-star={task.star}
-          aria-pressed={task.star}
-          aria-label={task.star ? "Bỏ đánh dấu quan trọng" : "Đánh dấu quan trọng"}
-          onClick={() => toggleStar(task.id)}
-          className="group grid size-10 shrink-0 place-items-center rounded-full border-0 bg-card p-0 hover:bg-track"
-        >
-          <Icon
-            d={ICONS.star}
-            size={18}
-            strokeWidth={1.8}
-            className="fill-none text-soft group-data-[star=true]:fill-star group-data-[star=true]:text-star-line"
-          />
-        </button>
-        <DialogCloseButton />
-      </div>
-
-      {/* Same pickers as the table, so both places always behave alike (including "+ Môn mới…"). */}
-      <FieldRow label={<span>Môn</span>}>
-        <CourseSelect showArrow course={task.course} onChange={(course) => set({ course })} />
-      </FieldRow>
-
-      <FieldRow label={<span>Trạng thái</span>}>
-        <StatusSelect showArrow status={task.status} onChange={(status) => setStatus(task.id, status)} />
-      </FieldRow>
-
-      <FieldRow label={<span>Ưu tiên</span>}>
-        <PrioritySelect showArrow prio={task.prio} onChange={(prio) => set({ prio })} />
-      </FieldRow>
-
-      <FieldRow label={<span>Ngày giờ</span>}>
-        {now && <DateCell task={task} now={now} variant="field" />}
-        {late && (
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-late">
-            <Icon d={PLAN_ICONS.alarm} size={15} />
-            Quá hạn
-          </span>
-        )}
-      </FieldRow>
+    <div
+      className="flex flex-col gap-5"
+      onKeyDown={(e) => {
+        // Ctrl/Cmd + Enter: finish (or reopen) the task without leaving the keyboard.
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          toggleDone(task.id);
+        }
+      }}
+    >
+      <TaskHeader task={task} titleRef={titleRef} onClose={onClose} onSwitch={onSwitch} />
+      <TaskProperties task={task} now={now} />
 
       <Section>
-        <h3 className="m-0 mb-1.5 text-sm font-extrabold">
-          Việc con{" "}
-          <span className="font-semibold text-muted">
-            {task.subs.filter((s) => s.done).length}/{task.subs.length}
-          </span>
-        </h3>
-        <ul className="m-0 list-none p-0">
-          {task.subs.map((s, i) => (
-            <li key={i}>
-              <CheckItem checked={s.done} onToggle={() => toggleSub(task.id, i)} className="text-sm">
-                {s.t}
-              </CheckItem>
-            </li>
-          ))}
-        </ul>
-        <input
-          placeholder="+ Thêm việc con, nhấn Enter"
-          aria-label="Thêm việc con"
-          value={subDraft}
-          onChange={(e) => setSubDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-            const v = subDraft.trim();
-            if (!v) return;
-            addSub(task.id, v);
-            setSubDraft("");
-          }}
-          className={cn(fieldClass, "mt-1.5 w-full")}
-        />
+        <TaskDescription task={task} />
       </Section>
 
       <Section>
-        <label htmlFor="nx-tm-note" className="mb-1.5 block text-sm font-extrabold">
-          Ghi chú
-        </label>
-        <textarea
-          id="nx-tm-note"
-          rows={3}
-          value={task.note}
-          placeholder="Thêm ghi chú ngắn"
-          onChange={(e) => set({ note: e.target.value })}
-          className="w-full resize-y rounded-xl border border-card-line bg-card px-3 py-2.5 text-sm leading-normal text-ink"
-        />
+        <TaskSubtasks task={task} />
       </Section>
 
       <Section className="flex flex-col gap-2">
@@ -190,7 +116,7 @@ function TaskForm({
             id="nx-tm-link"
             value=""
             onChange={(e) => e.target.value && linkNote(task.id, e.target.value)}
-            className={cn(fieldClass, "min-h-9")}
+            className="min-h-9 rounded-xl border border-card-line bg-card px-3 text-sm text-ink"
           >
             <option value="">+ Liên kết ghi chú…</option>
             {linkable.map((n) => (
@@ -202,46 +128,52 @@ function TaskForm({
         </div>
       </Section>
 
-      <Section>
-        <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-extrabold">
-          <Icon d={PLAN_ICONS.clip} size={15} />
-          File đính kèm
-        </h3>
-        <div className="rounded-xl border-[1.5px] border-dashed border-card-line p-3.5 text-center text-[13px] text-muted">
-          Kéo thả file vào đây. Bản xem trước chưa lưu file.
-        </div>
-      </Section>
-
-      <div className="mt-3 flex flex-wrap justify-between gap-2">
-        <Button
-          variant="danger"
-          size="sm"
-          className="px-3.5"
-          onClick={() => {
-            removeTask(task.id);
-            notify(PLAN_MESSAGES.deleted);
-            onClose();
-          }}
-        >
-          Xóa việc
-        </Button>
-        <Button variant="primary" size="sm" className="px-4" onClick={onClose}>
-          Xong
-        </Button>
+      {/* One slim row: file upload is not built yet, so it does not get a big drop zone. */}
+      <div className="flex items-center gap-2 rounded-xl border border-dashed border-card-line px-3.5 py-2.5 text-[13px] text-muted">
+        <Icon d={PLAN_ICONS.clip} size={15} className="shrink-0" />
+        <span>
+          <strong className="font-bold text-ink">Tệp đính kèm</strong> · Kéo thả file vào đây. Bản xem trước chưa lưu file.
+        </span>
       </div>
-    </>
+    </div>
   );
 }
 
-function FieldRow({ label, children }: { label: ReactNode; children: ReactNode }) {
+/** "Mô tả việc": borderless, grows with the text, saved on every keystroke (same field as the table's Mô tả). */
+function TaskDescription({ task }: { task: PlanTask }) {
+  const updateTask = usePlan((s) => s.updateTask);
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  // Grow with the text; a scrollbar only appears past DESC_MAX_PX.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, DESC_MAX_PX)}px`;
+    el.style.overflowY = el.scrollHeight > DESC_MAX_PX ? "auto" : "hidden";
+  }, [task.note]);
+
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="basis-[120px] text-[13.5px] font-semibold text-muted [&>label]:cursor-default">{label}</span>
-      {children}
+    <div>
+      <label htmlFor="nx-tm-desc" className="mb-1.5 block text-sm font-extrabold">
+        Mô tả việc
+      </label>
+      {/* No box: a soft background on hover/focus and an accent bar on the left mark the field. */}
+      <div className="rounded-lg border-l-[3px] border-transparent focus-within:border-accent">
+        <textarea
+          id="nx-tm-desc"
+          ref={ref}
+          rows={3}
+          value={task.note}
+          placeholder="Thêm mô tả…"
+          onChange={(e) => updateTask(task.id, { note: e.target.value })}
+          className="nx-scroll block min-h-[72px] w-full resize-none rounded-lg border-0 bg-transparent px-2.5 py-2 text-sm leading-normal text-ink placeholder:text-muted hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+        />
+      </div>
     </div>
   );
 }
 
 function Section({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("mt-2 border-t border-card-line pt-3", className)}>{children}</div>;
+  return <div className={cn("border-t border-card-line pt-4", className)}>{children}</div>;
 }
