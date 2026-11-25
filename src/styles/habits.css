@@ -1,0 +1,11 @@
+/* Habits: the tick that pops in when a day is finished. */
+@keyframes hb-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.hb-pop {
+  animation: hb-pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-pop { animation: none; }
+}

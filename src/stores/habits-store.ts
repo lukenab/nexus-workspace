@@ -1,0 +1,144 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import {
+  DEFAULT_COUNT_TARGET,
+  DEFAULT_COUNT_UNIT,
+  HABIT_COLORS,
+  HABIT_MESSAGES,
+  MAX_COUNT_TARGET,
+  MAX_UNIT_LENGTH,
+  NEW_HABIT_NAME,
+  SEED_DEMO,
+} from "@/config/habits";
+import { seedHabits } from "@/data/sample-habits";
+import { habitDayKey, isDone, steppedValue, toggledValue, withLogValue } from "@/lib/habits";
+import { habitsRepo } from "@/lib/habits-repo";
+import { STORAGE_KEYS } from "@/lib/storage";
+import { useStreak } from "@/stores/streak-store";
+import { useUi } from "@/stores/ui-store";
+import type { Habit } from "@/types/habits";
+
+type HabitsState = {
+  /** Persisted. */
+  habits: Habit[];
+  /** Session only: the habit shown in "Chi tiết" (the first one when it is empty or gone). */
+  selectedId: string;
+  /** Session only: the edit panel of "Chi tiết" is open. */
+  editing: boolean;
+};
+
+type HabitsActions = {
+  /** Creates a habit (every day, tick once), selects it, and returns its id. */
+  addHabit: (name?: string) => string;
+  updateHabit: (id: string, patch: Partial<Omit<Habit, "id" | "log">>) => void;
+  removeHabit: (id: string) => void;
+  /** Records `value` for a day (0 clears it). */
+  setLog: (id: string, dateKey: string, value: number) => void;
+  /** Done → cleared, otherwise done (the target, or 1). */
+  toggleDay: (id: string, dateKey: string) => void;
+  /** − / + of a counted habit. */
+  stepValue: (id: string, dateKey: string, delta: number) => void;
+  select: (id: string) => void;
+  setEditing: (editing: boolean) => void;
+};
+
+const newId = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const streakKey = (id: string) => `habit:${id}`;
+
+/**
+ * Keeps the shared streak in step with a habit: finishing it today counts as "a task done today", and
+ * going back to not finished removes it again. Other days never touch the streak.
+ */
+function syncStreak(before: Habit | undefined, after: Habit | undefined, todayKey: string) {
+  const was = before ? isDone(before, todayKey) : false;
+  const now = after ? isDone(after, todayKey) : false;
+  const id = (after ?? before)?.id;
+  if (!id || was === now) return;
+  const streak = useStreak.getState();
+  if (now) streak.recordTaskDone(streakKey(id));
+  else streak.unrecordTask(streakKey(id));
+}
+
+export const useHabits = create<HabitsState & HabitsActions>()(
+  persist(
+    (set, get) => {
+      const find = (id: string) => get().habits.find((h) => h.id === id);
+      const replace = (id: string, fn: (h: Habit) => Habit) => {
+        const before = find(id);
+        if (!before) return;
+        const after = fn(before);
+        set((s) => ({ habits: s.habits.map((h) => (h.id === id ? after : h)) }));
+        syncStreak(before, after, habitDayKey(new Date()));
+      };
+
+      return {
+        habits: SEED_DEMO ? seedHabits(habitDayKey(new Date())) : [],
+        selectedId: "",
+        editing: false,
+
+        addHabit: (name = NEW_HABIT_NAME) => {
+          const id = newId();
+          set((s) => ({
+            habits: [
+              ...s.habits,
+              { id, name, color: HABIT_COLORS[s.habits.length % HABIT_COLORS.length], days: [0, 1, 2, 3, 4, 5, 6], target: 0, unit: "", log: {} },
+            ],
+            selectedId: id,
+          }));
+          return id;
+        },
+
+        updateHabit: (id, patch) =>
+          replace(id, (h) => {
+            const next = { ...h, ...patch };
+            if (!next.days.length) next.days = h.days; // at least one day
+            next.target = next.target > 0 ? Math.min(Math.round(next.target), MAX_COUNT_TARGET) : 0;
+            next.unit = next.target > 0 ? next.unit.slice(0, MAX_UNIT_LENGTH) : "";
+            return next;
+          }),
+
+        removeHabit: (id) => {
+          const before = find(id);
+          if (!before) return;
+          syncStreak(before, undefined, habitDayKey(new Date()));
+          set((s) => {
+            const habits = s.habits.filter((h) => h.id !== id);
+            return { habits, selectedId: habits[0]?.id ?? "", editing: false };
+          });
+          useUi.getState().notify(HABIT_MESSAGES.removed);
+        },
+
+        setLog: (id, dateKey, value) => replace(id, (h) => ({ ...h, log: withLogValue(h.log, dateKey, value) })),
+
+        toggleDay: (id, dateKey) => {
+          const h = find(id);
+          if (h) get().setLog(id, dateKey, toggledValue(h, dateKey));
+        },
+
+        stepValue: (id, dateKey, delta) => {
+          const h = find(id);
+          if (h) get().setLog(id, dateKey, steppedValue(h, dateKey, delta));
+        },
+
+        select: (id) => set({ selectedId: id }),
+        setEditing: (editing) => set({ editing }),
+      };
+    },
+    {
+      name: STORAGE_KEYS.habits,
+      version: 1,
+      storage: createJSONStorage(() => habitsRepo),
+      // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
+      skipHydration: true,
+      // What is saved wins over the demo habits, so deleting them all stays deleted.
+      partialize: (s) => ({ habits: s.habits }),
+    },
+  ),
+);
+
+/** The habit "Chi tiết" is about: the selected one, else the first. */
+export const selectSelectedHabit = (s: HabitsState): Habit | null =>
+  s.habits.find((h) => h.id === s.selectedId) ?? s.habits[0] ?? null;
+
+/** Default values used when switching a habit to "Số lượng". */
+export const COUNT_DEFAULTS = { target: DEFAULT_COUNT_TARGET, unit: DEFAULT_COUNT_UNIT } as const;

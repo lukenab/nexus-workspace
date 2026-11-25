@@ -4,6 +4,7 @@
 @import "../styles/tokens.css";
 @import "../styles/city-scene.css";
 @import "../styles/login.css";
+@import "../styles/habits.css";
 @import "../styles/arrive.css";
 
 /* ---------- variants driven by data-attributes (never inline style) ---------- */

@@ -1,0 +1,155 @@
+"use client";
+
+import { useState, type CSSProperties } from "react";
+import { Icon } from "@/components/icon";
+import { NavButton } from "@/components/habits/nav-button";
+import { HABIT_MESSAGES } from "@/config/habits";
+import { ICONS } from "@/config/icons";
+import { WEEKDAY_LETTERS } from "@/config/streak";
+import { applies, isDone, mondayOf, parts, scheduleLabel, valueOn, weekKeys, weekRangeLabel, weekStats } from "@/lib/habits";
+import { cn } from "@/lib/utils";
+import { useHabits } from "@/stores/habits-store";
+import type { Habit } from "@/types/habits";
+
+/** Name | 7 days | done count. The header row has the same 9 real cells, so the columns line up. */
+const GRID = "grid grid-cols-[minmax(170px,1.6fr)_repeat(7,44px)_56px] items-center gap-x-1";
+
+type CellState = "done" | "partial" | "empty" | "future" | "off";
+
+function cellState(h: Habit, key: string, todayKey: string): CellState {
+  if (!applies(h, key)) return "off";
+  if (key > todayKey) return "future";
+  if (isDone(h, key)) return "done";
+  return valueOn(h, key) > 0 ? "partial" : "empty";
+}
+
+/** What a screen reader hears for a day cell, e.g. "T3 18/11, Tập gym: đã xong". */
+function cellLabel(h: Habit, key: string, index: number, state: CellState): string {
+  const { day, month } = parts(key);
+  const status = {
+    done: "đã xong",
+    partial: `đang làm ${valueOn(h, key)}/${h.target}`,
+    empty: "chưa làm",
+    future: "chưa tới",
+    off: "không áp dụng",
+  }[state];
+  return `${WEEKDAY_LETTERS[index]} ${day}/${month}, ${h.name || HABIT_MESSAGES.untitled}: ${status}`;
+}
+
+function DayCell({ habit, dayKey, index, todayKey }: { habit: Habit; dayKey: string; index: number; todayKey: string }) {
+  const toggleDay = useHabits((s) => s.toggleDay);
+  const state = cellState(habit, dayKey, todayKey);
+  const inert = state === "off" || state === "future";
+
+  return (
+    <div role="cell" className="grid place-items-center">
+      <button
+        type="button"
+        data-state={state}
+        disabled={inert}
+        aria-pressed={inert ? undefined : state === "done"}
+        aria-label={cellLabel(habit, dayKey, index, state)}
+        onClick={() => toggleDay(habit.id, dayKey)}
+        className="group/cell grid size-11 place-items-center rounded-full border-0 bg-transparent p-0 enabled:hover:bg-hover"
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-7 place-items-center rounded-full border-2 border-ink/30 text-xs font-bold text-muted transition-[background-color,border-color] duration-[250ms] group-data-[state=done]/cell:border-(--hc) group-data-[state=done]/cell:bg-(--hc) group-data-[state=future]/cell:border-track group-data-[state=off]/cell:border-transparent group-data-[state=partial]/cell:border-(--hc) group-data-[state=partial]/cell:bg-[color-mix(in_srgb,var(--hc)_20%,transparent)] group-data-[state=partial]/cell:text-ink motion-reduce:transition-none"
+        >
+          {state === "done" && <Icon d={ICONS.check} size={14} strokeWidth={3.2} className="hb-pop text-white" />}
+          {state === "partial" && valueOn(habit, dayKey)}
+          {state === "off" && "–"}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function HabitRow({ habit, todayKey, mondayKey }: { habit: Habit; todayKey: string; mondayKey: string }) {
+  const select = useHabits((s) => s.select);
+  const selected = useHabits((s) => (s.selectedId || s.habits[0]?.id) === habit.id);
+  const { done, total } = weekStats(habit, mondayKey, todayKey);
+  const name = habit.name || HABIT_MESSAGES.untitled;
+
+  return (
+    <div
+      role="row"
+      data-selected={selected}
+      style={{ "--hc": habit.color } as CSSProperties}
+      className={cn(GRID, "min-h-[52px] rounded-xl border-t border-card-line data-[selected=true]:bg-accent/8")}
+    >
+      <div role="rowheader" className="flex min-w-0 items-center gap-2.5 pl-1.5">
+        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-(--hc)" />
+        <button
+          type="button"
+          onClick={() => select(habit.id)}
+          aria-label={`Xem chi tiết ${name}`}
+          aria-current={selected ? "true" : undefined}
+          className="min-h-11 min-w-0 cursor-pointer rounded-[10px] border-0 bg-transparent px-2 text-left text-ink hover:bg-hover"
+        >
+          <span className="block truncate text-sm font-bold">{name}</span>
+          <span className="block truncate text-xs text-muted">{scheduleLabel(habit)}</span>
+        </button>
+      </div>
+      {weekKeys(mondayKey).map((key, i) => (
+        <DayCell key={key} habit={habit} dayKey={key} index={i} todayKey={todayKey} />
+      ))}
+      <div role="cell" className="pr-2 text-right text-[13px] font-bold tabular-nums">
+        {done}/{total}
+      </div>
+    </div>
+  );
+}
+
+/** "Bảng tuần": every habit by day for one week; tick or untick a day in place. Cannot go past this week. */
+export function WeekTable({ habits, todayKey }: { habits: Habit[]; todayKey: string }) {
+  const [offset, setOffset] = useState(0);
+  const mondayKey = mondayOf(todayKey, offset);
+
+  return (
+    <section aria-labelledby="nx-h-hw" className="glass px-[22px] pt-[18px] pb-3.5">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 id="nx-h-hw" className="m-0 text-xl font-extrabold">
+          Bảng tuần
+        </h2>
+        <div className="flex items-center gap-0.5">
+          <NavButton direction="prev" label="Tuần trước" onClick={() => setOffset((o) => o - 1)} />
+          <span className="min-w-24 text-center text-sm font-bold">{offset === 0 ? "Tuần này" : weekRangeLabel(mondayKey)}</span>
+          <NavButton direction="next" label="Tuần sau" disabled={offset >= 0} onClick={() => setOffset((o) => Math.min(0, o + 1))} />
+        </div>
+      </div>
+      <div className="nx-scroll overflow-x-auto">
+        <div role="table" aria-label="Thói quen theo tuần" className="min-w-[640px]">
+          <div role="rowgroup">
+            <div role="row" className={cn(GRID, "py-1")}>
+              <div role="columnheader">
+                <span className="sr-only">Thói quen</span>
+              </div>
+              {weekKeys(mondayKey).map((key, i) => {
+                const today = key === todayKey;
+                return (
+                  <div
+                    key={key}
+                    role="columnheader"
+                    className={cn("flex flex-col items-center gap-px text-xs leading-[15px]", today ? "font-extrabold text-accent" : "font-semibold text-muted")}
+                  >
+                    <span>{WEEKDAY_LETTERS[i]}</span>
+                    <span>{parts(key).day}</span>
+                  </div>
+                );
+              })}
+              <div role="columnheader">
+                <span className="sr-only">Số ngày hoàn thành</span>
+              </div>
+            </div>
+          </div>
+          <div role="rowgroup">
+            {habits.map((h) => (
+              <HabitRow key={h.id} habit={h} todayKey={todayKey} mondayKey={mondayKey} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
