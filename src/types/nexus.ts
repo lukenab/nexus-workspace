@@ -60,6 +60,8 @@ export type PlanTask = {
   date: string;
   time: string;
   note: string;
+  /** Starred ("quan trọng"): shown with a filled star in Hôm nay. */
+  star: boolean;
   subs: SubTask[];
   links: string[];
 };
