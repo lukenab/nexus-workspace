@@ -35,19 +35,6 @@
   --star: #e0a02f;
   --star-line: #a9700a;
 
-  /* tag pills: background / text */
-  --tag-design-bg: #f6dbe9;
-  --tag-design-fg: #8a2f5c; /* Thiết kế */
-  --tag-project-bg: #d6ece9;
-  --tag-project-fg: #1f5f68; /* Dự án */
-  --tag-gym-bg: #f6e3c6;
-  --tag-gym-fg: #8a4b12; /* Gym */
-  --tag-english-bg: #e4e0f6;
-  --tag-english-fg: #4b3f8f; /* Tiếng Anh */
-  --tag-habit-bg: #dcefd9;
-  --tag-habit-fg: #2f6b3a; /* Thói quen */
-  --tag-study-bg: #dde5f7;
-  --tag-study-fg: #3c4f86; /* Học tập */
 
   /* settings preview (miniature scene) */
   --preview-sky: linear-gradient(#b3d4d6, #f6e4c0);

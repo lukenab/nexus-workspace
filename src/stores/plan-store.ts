@@ -35,6 +35,7 @@ type PlanActions = {
   removeTask: (id: string) => void;
   /** Single entry point for status changes (table pill, tick box and detail dialog all call it). */
   setStatus: (id: string, status: PlanStatus) => void;
+  toggleStar: (id: string) => void;
   /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
   /** Adds a course (trimmed, upper-case, max 12, unique ignoring case). */
@@ -85,6 +86,7 @@ export const usePlan = create<PlanState & PlanActions>()(
             ...NEW_TASK_DEFAULTS,
             date: toYmd(new Date()),
             note: "",
+            star: false,
             subs: [],
             links: [],
           };
@@ -101,6 +103,7 @@ export const usePlan = create<PlanState & PlanActions>()(
           if (status === "done" && before !== "done") useStreak.getState().recordTaskDone(id);
           else if (status !== "done" && before === "done") useStreak.getState().unrecordTask(id);
         },
+        toggleStar: (id) => patch(id, (t) => ({ star: !t.star })),
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
         addCourse: (name) => {
           const clean = name.trim().replace(/\s+/g, " ").toUpperCase().slice(0, COURSE_NAME_MAX);
@@ -132,10 +135,10 @@ export const usePlan = create<PlanState & PlanActions>()(
     },
     {
       name: STORAGE_KEYS.plan,
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      // v1 had no customCourses; v1/v2 quotes had a separate author, now part of the text.
+      // v1 had no customCourses; v1/v2 quotes had a separate author, now part of the text; v3 tasks had no star.
       migrate: (persisted, version) => {
         let state = { ...(persisted as Record<string, unknown>) };
         if (version < 2) state = { ...state, customCourses: [] };
@@ -143,6 +146,9 @@ export const usePlan = create<PlanState & PlanActions>()(
           const old = (state.quote ?? {}) as { text?: string; by?: string };
           const text = old.text ?? DEFAULT_QUOTE.text;
           state = { ...state, quote: { text: old.by ? `${text} — ${old.by}` : text } };
+        }
+        if (version < 4 && Array.isArray(state.tasks)) {
+          state = { ...state, tasks: (state.tasks as PlanTask[]).map((t) => ({ ...t, star: t.star ?? false })) };
         }
         return state;
       },

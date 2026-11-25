@@ -8,17 +8,14 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NAV_BY_ID } from "@/config/navigation";
 import { useCurrentPage } from "@/hooks/use-current-page";
+import { useTodayView } from "@/hooks/use-today-view";
 import { useNotes } from "@/stores/notes-store";
-import { selectTodayLeft, useTasks } from "@/stores/tasks-store";
 
 export function Topbar() {
   const page = useCurrentPage();
-  const left = useTasks(selectTodayLeft);
-  const addSample = useTasks((s) => s.addSample);
+  const { now, left } = useTodayView();
   const openNewNote = useNotes((s) => s.openNewNote);
-  const isRelax = page === "relax";
-  // Kế hoạch has its own "+ Việc mới"; on Ghi chú the action creates a note.
-  const showAdd = !isRelax && page !== "settings" && page !== "plan";
+  // Tasks are only created in Kế hoạch ("+ Việc mới"); here the one action is "+ Ghi chú mới" on Ghi chú.
   const isNotes = page === "note";
 
   return (
@@ -26,13 +23,13 @@ export function Topbar() {
       <div>
         <h1 className="m-0 text-[30px] leading-tight font-extrabold tracking-[-0.02em]">{NAV_BY_ID[page].label}</h1>
         <p className="mt-0.5 text-sm text-muted">
-          <LiveDate format="longDate" /> · {left} việc hôm nay còn lại
+          <LiveDate format="longDate" /> · <span className="tabular-nums">{now ? left : "…"}</span> việc hôm nay còn lại
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {showAdd && (
-          <Button variant="primary" onClick={isNotes ? openNewNote : addSample}>
-            {isNotes ? "+ Ghi chú mới" : "+ Thêm việc"}
+        {isNotes && (
+          <Button variant="primary" onClick={openNewNote}>
+            + Ghi chú mới
           </Button>
         )}
         <PomodoroChip />

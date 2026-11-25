@@ -8,7 +8,14 @@ import { useSettings } from "@/stores/settings-store";
 
 /** Highest point of the skyline (Landmark 81 spire) in scene units. */
 const SKYLINE_TOP = 20;
-
+/**
+ * The rowing boat sits in the river at y = 846 (scene units). Windows wider than 16:9 crop the bottom of
+ * the scene, which used to cut the boat off, so it is raised to stay BOAT_CLEARANCE above the visible
+ * bottom (the hull and oar reach about 16 units below its baseline, plus a margin), but never above BOAT_MIN_Y (the water line).
+ */
+const BOAT_Y = 846;
+const BOAT_MIN_Y = 786;
+const BOAT_CLEARANCE = 26;
 /** Wrapper that applies the motion level class and pauses animation while the tab is hidden. */
 export function SceneLayer({ children, className }: { children: ReactNode; className?: string }) {
   const level = useSettings((s) => s.level);
@@ -34,12 +41,16 @@ export function SceneLayer({ children, className }: { children: ReactNode; class
       const { width, height } = el.getBoundingClientRect();
       if (!svg || !width || !height) return;
       const visibleH = (1600 * height) / width;
+      let bottom = 900;
       if (visibleH >= 900) {
         svg.setAttribute("viewBox", "0 0 1600 900");
       } else {
         const top = Math.min(SKYLINE_TOP, 900 - visibleH);
         svg.setAttribute("viewBox", `0 ${top.toFixed(1)} 1600 ${visibleH.toFixed(1)}`);
+        bottom = top + visibleH;
       }
+      const boatY = Math.min(BOAT_Y, Math.max(BOAT_MIN_Y, bottom - BOAT_CLEARANCE));
+      svg.querySelectorAll("g.nx-veh3").forEach((g) => g.setAttribute("transform", `translate(0 ${boatY.toFixed(1)})`));
     };
     fit();
     const ro = new ResizeObserver(fit);

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DateCell } from "@/components/plan-table/date-cell";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { Dialog, DialogContent, DialogCloseButton } from "@/components/ui/dialog";
+import { ICONS } from "@/config/icons";
 import { PLAN_ICONS, PLAN_MESSAGES } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { isLate } from "@/lib/plan-date";
@@ -47,7 +48,7 @@ function TaskForm({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const { updateTask, setStatus, removeTask, addSub, toggleSub, linkNote, unlinkNote } = usePlan.getState();
+  const { updateTask, setStatus, toggleStar, removeTask, addSub, toggleSub, linkNote, unlinkNote } = usePlan.getState();
   const notes = useNotes((s) => s.notes);
   const notify = useUi((s) => s.notify);
   const [subDraft, setSubDraft] = useState("");
@@ -70,6 +71,21 @@ function TaskForm({
           onChange={(e) => set({ title: e.target.value })}
           className="min-w-0 flex-auto border-0 border-b-2 border-transparent bg-transparent py-1 text-2xl font-extrabold text-ink focus-visible:border-focus focus-visible:outline-none"
         />
+        <button
+          type="button"
+          data-star={task.star}
+          aria-pressed={task.star}
+          aria-label={task.star ? "Bỏ đánh dấu quan trọng" : "Đánh dấu quan trọng"}
+          onClick={() => toggleStar(task.id)}
+          className="group grid size-10 shrink-0 place-items-center rounded-full border-0 bg-card p-0 hover:bg-track"
+        >
+          <Icon
+            d={ICONS.star}
+            size={18}
+            strokeWidth={1.8}
+            className="fill-none text-soft group-data-[star=true]:fill-star group-data-[star=true]:text-star-line"
+          />
+        </button>
         <DialogCloseButton />
       </div>
 
