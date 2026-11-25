@@ -1,0 +1,53 @@
+import { ARRIVE_KEY } from "@/lib/storage";
+
+/**
+ * Durations and easing shared by the two halves of the sign-in transition, so they are tuned in one place:
+ * the /login card fading out on click, and the "arrival" in the app shell (the camera pulling out of the
+ * city while the sidebar and the page slide in). CSS reads them as the variables from `motionCssVars()`,
+ * set on <html> by the root layout; TypeScript reads the numbers.
+ */
+export const LEAVE = {
+  /** The card fades while the browser heads to Google. */
+  cardFadeMs: 200,
+} as const;
+
+export const ARRIVE = {
+  /** Scene pulls out from `scale` to 1 while the veil fades. */
+  zoomMs: 1200,
+  easing: "cubic-bezier(.65,.02,.25,1)",
+  scale: 2.7,
+  originY: "60%",
+  blurPx: 3,
+  /** Sidebar slides in from the left. */
+  sidebarMs: 900,
+  sidebarDelayMs: 150,
+  /** Top bar, then the first and the remaining blocks of the page, slide up in turn. */
+  itemMs: 800,
+  itemDelaysMs: [400, 550, 700],
+  /** Everything has settled; the attribute is removed. */
+  totalMs: 1600,
+  /** Reduced motion: only a short crossfade of the veil. */
+  reducedMs: 300,
+} as const;
+
+/** sessionStorage flag set on /login before leaving for Google; the app shell plays the arrival once. */
+export const ARRIVE_FLAG = ARRIVE_KEY;
+
+export function motionCssVars(): Record<string, string> {
+  const ms = (n: number) => `${n}ms`;
+  return {
+    "--leave-card": ms(LEAVE.cardFadeMs),
+    "--arrive-zoom": ms(ARRIVE.zoomMs),
+    "--arrive-ease": ARRIVE.easing,
+    "--arrive-scale": String(ARRIVE.scale),
+    "--arrive-origin-y": ARRIVE.originY,
+    "--arrive-blur": `${ARRIVE.blurPx}px`,
+    "--arrive-side": ms(ARRIVE.sidebarMs),
+    "--arrive-side-delay": ms(ARRIVE.sidebarDelayMs),
+    "--arrive-item": ms(ARRIVE.itemMs),
+    "--arrive-d1": ms(ARRIVE.itemDelaysMs[0]),
+    "--arrive-d2": ms(ARRIVE.itemDelaysMs[1]),
+    "--arrive-d3": ms(ARRIVE.itemDelaysMs[2]),
+    "--arrive-reduced": ms(ARRIVE.reducedMs),
+  };
+}

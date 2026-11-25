@@ -8,3 +8,6 @@ export const STORAGE_KEYS = {
   music: "nexus-music",
   streak: "nexus-streak",
 } as const;
+
+/** sessionStorage: set on /login before going to Google, consumed once by the app shell (see lib/motion.ts). */
+export const ARRIVE_KEY = "nx-arrive";
