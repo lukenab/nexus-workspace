@@ -144,17 +144,7 @@
   }
 }
 
-/* Tag pills and group dots read their colors from tokens via data-attributes. */
-[data-tag] {
-  background: var(--tag-bg);
-  color: var(--tag-fg);
-}
-[data-tag="design"] { --tag-bg: var(--tag-design-bg); --tag-fg: var(--tag-design-fg); }
-[data-tag="project"] { --tag-bg: var(--tag-project-bg); --tag-fg: var(--tag-project-fg); }
-[data-tag="gym"] { --tag-bg: var(--tag-gym-bg); --tag-fg: var(--tag-gym-fg); }
-[data-tag="english"] { --tag-bg: var(--tag-english-bg); --tag-fg: var(--tag-english-fg); }
-[data-tag="habit"] { --tag-bg: var(--tag-habit-bg); --tag-fg: var(--tag-habit-fg); }
-[data-tag="study"] { --tag-bg: var(--tag-study-bg); --tag-fg: var(--tag-study-fg); }
+/* Group dots read their colors from tokens via data-attributes. */
 [data-dot="over"] { background: var(--dot-overdue); }
 [data-dot="today"] { background: var(--dot-today); }
 [data-dot="soon"] { background: var(--dot-soon); }

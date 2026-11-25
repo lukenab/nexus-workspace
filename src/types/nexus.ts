@@ -19,16 +19,6 @@ export type NavItem = {
 };
 
 export type TaskGroup = "over" | "today" | "soon";
-export type TagName = "Thiết kế" | "Dự án" | "Gym" | "Tiếng Anh" | "Thói quen" | "Học tập";
-export type Task = {
-  id: string;
-  g: TaskGroup;
-  when: string;
-  title: string;
-  tag: TagName;
-  done: boolean;
-  star: boolean;
-};
 
 export type Habit = { name: string; now: number; max: number };
 
