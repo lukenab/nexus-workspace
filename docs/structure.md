@@ -4,9 +4,13 @@
 
 ```
 src/
+  auth.ts             # Auth.js config: Google provider, JWT session, email allowlist
+  proxy.ts            # guards every route (Next 16 name for middleware)
   app/
     (app)/            # pages inside the app frame: today, plan, relax, settings, note, habit, learn, gym, archive
     api/spotify/      # Route Handlers for the Spotify OAuth PKCE flow
+    api/auth/         # Auth.js (Google sign-in) route handler
+    login/            # /login: the sign-in screen
     layout.tsx        # font, no-flash boot script, AppStateSync
     globals.css       # Tailwind + tokens + variants (dark, collapsed, scenic, compact)
   assets/scene/       # city-scene.svg (rendered inline by a Server Component)
@@ -17,14 +21,16 @@ src/
     plan-table/       # Plan: task table, in-place editors (field-select, date-cell, note-cell), quote, task detail dialog
     notes/            # Notes: categories, list, new note dialog, editor
     relax/            # motion, music, Pomodoro, big clock (focus-view), music picker
+    login/            # LoginScreen (state, parallax), LoginCard, GoogleButton, LogoDraw
     settings/ pages/ providers/
     ui/               # button, slider, switch, tabs, dropdown-menu, dialog (restyled shadcn on Base UI)
   config/             # navigation, icons, options, motion levels, Pomodoro, music
   data/               # sample data
   hooks/ lib/ stores/ types/
-  styles/             # tokens.css, city-scene.css
+  styles/             # tokens.css, city-scene.css, login.css, arrive.css
 docs/
   spotify.md          # Spotify setup, deployment, troubleshooting
+  auth-setup.md       # Google sign-in setup (OAuth client, env variables, Vercel)
   nexus-handoff/      # design handoff (SPEC, reference, tokens, scene)
 ```
 
@@ -38,6 +44,8 @@ The design source of truth is [`docs/nexus-handoff/SPEC.md`](./nexus-handoff/SPE
 - **Storage.** Settings, sidebar state, plan tasks, the quote, notes, categories, the Pomodoro, and music preferences live in `localStorage`. The tasks on the Today page are still in-memory sample data.
 - **Plan table edits in place.** Only the task title and the empty space of a row open the detail dialog; the other cells edit themselves and save at once. `FieldSelect` (course, status, priority) and `DateCell` (calendar popover, date and time may be empty) are also used by the dialog, so both places behave the same. `NoteCell` (the "Mô tả" column) is a one-line button that opens a floating panel over the cell: wider than the column, solid menu background, a borderless textarea that grows to about 9 lines then scrolls, so long text never makes the row taller (Enter saves, Shift+Enter adds a line, Esc cancels, clicking outside saves). Status changes go through `setStatus` in the plan store (the tick box is `status === "done"`). While an editor is open the plan store keeps the row order (`frozen`) and releases it shortly after it closes, so a row never moves under the pointer. Courses added with "+ Môn mới…" live in `customCourses` (persisted, store version 2) and take their color from `COURSE_PALETTE`.
 - **Plan table columns and subtasks.** Column widths are one CSS variable (`--plan-cols`) on the table, built by `lib/plan-columns.ts` (pure, tested) from the defaults in `PLAN_COLUMNS` and the widths the user dragged (`planCols` in the UI store, persisted). `ColumnResizer` is a keyboard-accessible splitter on each header (drag, ←/→, Shift for big steps, double-click or Home to reset); a drag only changes the variable and saves on release. The last column ("Mô tả") takes the spare room and the table scrolls sideways when the columns are wider than the panel. A task with subtasks has a chevron that expands its subtasks as rows under it (tick them there, edit them in the dialog).
+- **Sign-in.** `src/auth.ts` (Auth.js v5, Google, JWT session, no database) lets in only the emails in `ALLOWED_EMAILS` and requires a verified email. `src/proxy.ts` (called `middleware.ts` before Next 16) applies `gateDecision` from `lib/auth-gate.ts` (pure, tested): signed-out visitors go to `/login` (API routes get 401), signed-in ones skip `/login`; with no `AUTH_*` variables dev stays open and production stays closed. The route handler rebuilds the request from the `Host` header in dev, because Next rewrites `127.0.0.1` to `localhost` in a NextRequest and the Google callback would otherwise land on a host that does not hold the sign-in cookies.
+- **Login screen and arrival.** `/login` shows the real `CityScene` (blurs into focus, skyline layers rise, city lights come on at night) under a glass card; the mouse moves the scene and the card (`useParallax`: one rAF loop that sleeps when settled, writes `style` directly, only for `pointer: fine` and without reduced motion) and lights the card edge. Clicking sets `sessionStorage[nx-arrive]` and leaves for Google; back in the app, the boot script marks `<html data-arrive>` before the first paint (veil, zoomed scene, hidden sidebar), `ArriveEffect` consumes the flag once and switches it to `play` (`styles/arrive.css`), then removes it. Reload and new tabs never replay it. Durations are in `lib/motion.ts` and reach CSS as variables on `<html>`. After sign-in the name, email and picture are kept in `localStorage[nx-last-user]` so `/login` can say "welcome back".
 - **Opening a task is discoverable.** Wherever a click opens the task dialog (the title cell of the plan table, a reminder, a timeline card) the target shows a pointer cursor, an underlined title and a small expand icon on hover or focus (`OpenHint`), plus a "Bấm để mở chi tiết" tooltip (`openTitle`).
 - **Task dialog.** `plan-table/task-dialog.tsx` composes `TaskHeader` (title, star, ⋯ menu, close), `TaskProperties` (Môn, Trạng thái, Ưu tiên, Ngày giờ in one row), the description ("Mô tả việc", the `note` field, borderless), `TaskSubtasks` (count and a + button, an empty state, a progress bar, editable rows; + opens an add row where Enter adds and Esc closes only that row) and linked notes. Everything saves as you type, so there is no footer; Ctrl/Cmd+Enter toggles done. Delete, duplicate and copy-link are in the ⋯ menu. Delete is undoable: `removeTask` returns what it removed and the toast offers "Hoàn tác" (`restoreTask`); pure helpers (progress, clone, remove/reinsert) are in `lib/plan-task.ts` with tests. `useUrlParam` has `swap`, which changes the open task without adding history (used after "Nhân bản việc").
 - **Hôm nay is a view of the plan.** Reminders and the timeline read the plan store (`lib/today.ts`: overdue = open tasks dated before today, today = dated today, soon = the next 7 days), so ticking, starring or editing a task there is the same as in Kế hoạch and counts for the streak. A task opens in the shared dialog on the same page (`/today?task=<id>`). Tasks are only created in Kế hoạch; the top bar has no "add task" button. The star is a flag on the task (`PlanTask.star`).

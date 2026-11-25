@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import type { CSSProperties } from "react";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { AppStateSync } from "@/components/providers/app-state-sync";
+import { authConfigured } from "@/lib/auth-gate";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
+import { motionCssVars } from "@/lib/motion";
 import { spotifyConfigured } from "@/lib/spotify/server";
 import "./globals.css";
 
@@ -32,6 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-theme="light"
       data-sidebar="expanded"
       data-spotify={spotifyConfigured() ? "on" : "preview"}
+      data-auth={authConfigured(process.env) ? "on" : "off"}
+      // Durations of the sign-in transition, from lib/motion.ts (one place to tune them).
+      style={motionCssVars() as CSSProperties}
       className={beVietnamPro.variable}
       suppressHydrationWarning
     >

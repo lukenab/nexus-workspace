@@ -1,0 +1,245 @@
+/* Sign-in screen (/login). Colors come from the app tokens (tokens.css); the few login-only ones live on .lg-root.
+   Motion: the intro runs once (about 2.2 s); state is carried by data-attributes, never inline style. Parallax and the
+   glow position are the only inline values (they follow the pointer). */
+
+.lg-root {
+  --lg-tile: rgb(31 111 120 / 0.1);
+  --lg-tile-line: rgb(31 111 120 / 0.25);
+  --lg-bg: #b3d4d6;
+  --lg-g-bg: #ffffff;
+  --lg-g-line: #dadce0;
+  --lg-g-ink: #1f1f1f;
+  --lg-err-bg: rgb(179 38 30 / 0.08);
+  --lg-err-line: rgb(179 38 30 / 0.3);
+  --lg-err-ink: #8c1d18;
+  --lg-ok: #1a8a4a;
+  --lg-glow: rgb(143 214 222 / 0.95);
+
+  position: relative;
+  height: 100dvh;
+  min-height: 640px;
+  overflow: hidden;
+  background: var(--lg-bg);
+  color: var(--ink);
+}
+[data-theme="dark"] .lg-root {
+  --lg-tile: rgb(143 214 222 / 0.12);
+  --lg-tile-line: rgb(143 214 222 / 0.3);
+  --lg-bg: #0e1a30;
+  --lg-g-bg: #131314;
+  --lg-g-line: #8e918f;
+  --lg-g-ink: #e3e3e3;
+  --lg-err-bg: rgb(255 138 128 / 0.12);
+  --lg-err-line: rgb(255 138 128 / 0.4);
+  --lg-err-ink: #ffb4ab;
+}
+
+/* ---- keyframes ---- */
+@keyframes lg-scene-in {
+  from { opacity: 0; filter: blur(16px); transform: scale(1.07); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes lg-rise {
+  from { opacity: 0; transform: scaleY(0.5) translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lg-up {
+  from { opacity: 0; transform: translateY(46px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lg-fade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lg-draw {
+  from { stroke-dashoffset: 140; opacity: 0; }
+  6% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes lg-shake {
+  0%, 100% { transform: none; }
+  18% { transform: translateX(-9px); }
+  36% { transform: translateX(8px); }
+  54% { transform: translateX(-5px); }
+  72% { transform: translateX(3px); }
+}
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+@keyframes lg-pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---- scene: blurs into focus, then the skyline layers rise far → near ---- */
+.lg-sc {
+  position: absolute;
+  inset: -16px;
+  animation: lg-scene-in 1.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.lg-zw,
+.lg-par {
+  position: absolute;
+  inset: 0;
+}
+.lg-par {
+  transform: scale(1.02); /* room for the parallax shift; the pointer handler overrides it */
+}
+.lg-se .nx-s1,
+.lg-se .nx-s2,
+.lg-se .nx-s3 {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.lg-se .nx-s1 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+.lg-se .nx-s2 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
+.lg-se .nx-s3 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s both; }
+/* Night: the city lights come on a moment after the scene appears (the transition itself is in city-scene.css). */
+.lg-unlit .nx-night { opacity: 0 !important; }
+.lg-unlit .nx-day { opacity: 1 !important; }
+
+/* ---- layout ---- */
+.lg-tg {
+  position: absolute;
+  z-index: 6;
+  top: 16px;
+  right: 16px;
+}
+.lg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.lg-cardin {
+  width: 100%;
+  max-width: 416px;
+  animation: lg-up 1s cubic-bezier(0.34, 1.35, 0.5, 1) 1.05s both;
+}
+
+/* ---- the glass card ---- */
+.lg-card {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 34px 34px 28px;
+  border-radius: 30px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel);
+  box-shadow: 0 24px 70px rgb(6 14 30 / 0.28);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  transition: opacity var(--leave-card, 200ms) ease, transform var(--leave-card, 200ms) ease;
+}
+.lg-card[data-shake] { animation: lg-shake 0.55s ease; }
+/* Leaving for Google: the card fades a little while the browser changes page. */
+.lg-card[data-leaving] {
+  opacity: 0.55;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+/* Light that follows the pointer along the card's edge (--mx / --my are set by the pointer handler). */
+.lg-glow {
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, -30%), var(--lg-glow), transparent 62%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* The card's content appears one piece after another. */
+.lg-st { animation: lg-fade 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.lg-d1 { animation-delay: 1.55s; }
+.lg-d2 { animation-delay: 1.7s; }
+.lg-d3 { animation-delay: 1.85s; }
+.lg-d4 { animation-delay: 2s; }
+.lg-path {
+  stroke-dasharray: 140;
+  stroke-dashoffset: 140;
+  opacity: 0;
+  animation: lg-draw 1.3s cubic-bezier(0.5, 0, 0.2, 1) 1.45s forwards;
+}
+
+/* ---- Google button (colors follow Google's branding guidelines) ---- */
+.lg-gbtn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 20px;
+  border: 1px solid var(--lg-g-line);
+  border-radius: 26px;
+  background: var(--lg-g-bg);
+  color: var(--lg-g-ink);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(8 18 36 / 0.14);
+  transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.25s ease;
+}
+.lg-gbtn:hover:not([aria-busy="true"]) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgb(8 18 36 / 0.22);
+}
+.lg-gbtn:active:not([aria-busy="true"]) {
+  transform: scale(0.97);
+  box-shadow: 0 2px 8px rgb(8 18 36 / 0.2);
+}
+.lg-gbtn[aria-busy="true"] { cursor: progress; }
+.lg-gbtn:focus-visible,
+.lg-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.lg-link:hover:not(:disabled) { background: rgb(127 127 127 / 0.16); }
+.lg-spin { animation: lg-spin 0.8s linear infinite; }
+.lg-pop { animation: lg-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+
+.lg-err {
+  background: var(--lg-err-bg);
+  border: 1px solid var(--lg-err-line);
+  color: var(--lg-err-ink);
+}
+
+/* ---- phone: the card becomes a sheet at the bottom ---- */
+@media (max-width: 560px) {
+  .lg-wrap { align-items: flex-end; padding: 0; }
+  .lg-cardin { max-width: none; }
+  .lg-card {
+    border-radius: 30px 30px 0 0;
+    padding: 30px 24px calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- reduced motion: no scene animation, parallax, shake or drawing; a short crossfade only ---- */
+@media (prefers-reduced-motion: reduce) {
+  .lg-sc,
+  .lg-se .nx-s1,
+  .lg-se .nx-s2,
+  .lg-se .nx-s3,
+  .lg-st,
+  .lg-spin,
+  .lg-card[data-shake] { animation: none; }
+  .lg-cardin { animation: lg-fade-only 0.3s ease both; }
+  .lg-par { transform: none; }
+  .lg-path { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .lg-card,
+  .lg-card[data-leaving] { transform: none; transition: opacity 0.3s ease; }
+  .lg-gbtn { transition: none; }
+  .lg-gbtn:hover:not([aria-busy="true"]),
+  .lg-gbtn:active:not([aria-busy="true"]) { transform: none; }
+}
+@keyframes lg-fade-only {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

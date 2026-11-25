@@ -1,0 +1,74 @@
+/* The "arrival" after signing in: the camera pulls out of the city, the veil lifts, then the sidebar and the
+   page slide in. Timings are the variables from lib/motion.ts (set on <html>).
+   <html data-arrive="1"> is the starting state (set by the boot script before the first paint, so the app is
+   never seen unveiled); data-arrive="play" runs the transitions; ArriveEffect removes it afterwards. */
+
+:root { --arrive-veil: #f6efe0; }
+:root[data-theme="dark"] { --arrive-veil: #0a1730; }
+
+.nx-arrive-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--arrive-veil);
+}
+
+/* start */
+html[data-arrive] .nx-arrive-veil { opacity: 1; }
+html[data-arrive] [data-shell] > .nx-scene {
+  transform: scale(var(--arrive-scale));
+  transform-origin: 50% var(--arrive-origin-y);
+  filter: blur(calc(var(--scene-blur) + var(--arrive-blur)));
+}
+html[data-arrive] [data-shell] aside {
+  opacity: 0;
+  translate: -36px 0;
+}
+html[data-arrive] [data-shell] main > * {
+  opacity: 0;
+  translate: 0 18px;
+}
+
+/* play */
+html[data-arrive="play"] .nx-arrive-veil {
+  opacity: 0;
+  transition: opacity var(--arrive-zoom) ease-out 50ms;
+}
+html[data-arrive="play"] [data-shell] > .nx-scene {
+  transform: none;
+  filter: blur(var(--scene-blur));
+  transition: transform var(--arrive-zoom) var(--arrive-ease), filter var(--arrive-zoom) ease-out;
+}
+html[data-arrive="play"] [data-shell] aside {
+  opacity: 1;
+  translate: none;
+  transition: opacity var(--arrive-side) ease var(--arrive-side-delay),
+    translate var(--arrive-side) cubic-bezier(0.2, 0.8, 0.2, 1) var(--arrive-side-delay);
+}
+html[data-arrive="play"] [data-shell] main > * {
+  opacity: 1;
+  translate: none;
+  transition: opacity var(--arrive-item) ease var(--arrive-d3),
+    translate var(--arrive-item) cubic-bezier(0.2, 0.8, 0.2, 1) var(--arrive-d3);
+}
+html[data-arrive="play"] [data-shell] main > :nth-child(1) { transition-delay: var(--arrive-d1); }
+html[data-arrive="play"] [data-shell] main > :nth-child(2) { transition-delay: var(--arrive-d2); }
+
+/* Reduced motion: nothing moves; the veil just crossfades. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-arrive] [data-shell] > .nx-scene {
+    transform: none;
+    filter: blur(var(--scene-blur));
+  }
+  html[data-arrive] [data-shell] aside,
+  html[data-arrive] [data-shell] main > * {
+    opacity: 1;
+    translate: none;
+  }
+  html[data-arrive="play"] .nx-arrive-veil { transition: opacity var(--arrive-reduced) ease; }
+  html[data-arrive="play"] [data-shell] > .nx-scene,
+  html[data-arrive="play"] [data-shell] aside,
+  html[data-arrive="play"] [data-shell] main > * { transition: none; }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { ArriveEffect } from "@/components/shell/arrive-effect";
 import { MusicDriver } from "@/components/providers/music-driver";
 import { PomodoroDriver } from "@/components/providers/pomodoro-driver";
 import { StreakDriver } from "@/components/providers/streak-driver";
@@ -103,6 +104,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       {isRelax && <ScenicOverlay active={scenic} />}
       {isRelax && <FocusView />}
       <Toaster />
+      <ArriveEffect />
       <PomodoroDriver />
       <StreakDriver />
       <StreakBreakDialog />
