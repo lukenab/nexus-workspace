@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LiveDate } from "@/components/live-date";
 import { CourseBadge } from "@/components/plan-table/course-badge";
+import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { STATUS_LABEL } from "@/config/plan";
 import { isLate } from "@/lib/plan-date";
@@ -59,6 +60,7 @@ export function TimelinePanel({ view, onOpen }: Props) {
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
                     <CourseBadge course={t.course} />
                     <span className="text-[13px] text-muted">{STATUS_LABEL[t.status]}</span>
+                    <SubProgressChip subs={t.subs} />
                   </span>
                 </button>
               </li>

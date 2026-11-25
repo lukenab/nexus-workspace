@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { Icon } from "@/components/icon";
 import { DateCell } from "@/components/plan-table/date-cell";
 import { NoteCell } from "@/components/plan-table/note-cell";
+import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
 import { PLAN_MESSAGES } from "@/config/plan";
@@ -40,7 +41,7 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
             <div role="columnheader" className={HEAD}>Trạng thái</div>
             <div role="columnheader" className={HEAD}>Ưu tiên</div>
             <div role="columnheader" className={HEAD}>Ngày giờ</div>
-            <div role="columnheader" className={HEAD}>Ghi chú</div>
+            <div role="columnheader" className={HEAD}>Mô tả</div>
           </div>
         </div>
         {now && (
@@ -96,15 +97,16 @@ function PlanRow({ task, now, late, onOpen, onEditingChange }: RowProps) {
           </span>
         </button>
       </div>
-      <div role="cell" className={`${CELL} min-w-0`}>
+      <div role="cell" className={`${CELL} min-w-0 gap-2`}>
         <button
           type="button"
           onClick={() => onOpen(task.id)}
           title={title}
-          className="block min-h-9 w-full truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
+          className="block min-h-9 min-w-0 truncate border-0 bg-transparent p-0 text-left text-sm font-bold text-ink group-data-[done=true]:line-through group-data-[done=true]:opacity-55"
         >
           {title}
         </button>
+        <SubProgressChip subs={task.subs} />
       </div>
       <div role="cell" onClick={stop} className={CELL}>
         <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} onEditingChange={onEditingChange} />
