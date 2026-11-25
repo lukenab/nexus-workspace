@@ -1,0 +1,139 @@
+"use client";
+
+import { useRef, useState, type KeyboardEvent } from "react";
+import { CreateDeckDialog } from "@/components/learn/create-deck-dialog";
+import { DecksTab } from "@/components/learn/decks-tab";
+import { DocsTab } from "@/components/learn/docs-tab";
+import { ProgressTab } from "@/components/learn/progress-tab";
+import { ReviewSession, type Session } from "@/components/learn/review-session";
+import { ReviewTab } from "@/components/learn/review-tab";
+import { SubjectSelect } from "@/components/learn/subject-select";
+import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { useLearnView } from "@/hooks/use-learn-view";
+import { buildQueue } from "@/lib/learn";
+import { useLearn } from "@/stores/learn-store";
+import { useUi } from "@/stores/ui-store";
+import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
+
+/** Học tập: one panel; Ôn tập, Bộ thẻ, Tài liệu and Tiến độ are tabs, and the subject filter applies to all of them. */
+export function LearnPage() {
+  const { today, decks, docs, log, subjects } = useLearnView();
+  const addDoc = useLearn((s) => s.addDoc);
+  const notify = useUi((s) => s.notify);
+
+  const [tab, setTab] = useState<LearnTab>("review");
+  const [subject, setSubject] = useState(ALL_SUBJECTS);
+  const [subjectOpen, setSubjectOpen] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [gen, setGen] = useState<{ id: number; docId: string | null } | null>(null);
+  const runs = useRef(0);
+  const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  if (today === null) {
+    return (
+      <section aria-label={LEARN_COPY.panel} aria-busy="true" className="lr-panel">
+        <p className="m-0 px-6 py-12 text-center text-[15px] text-muted">{LEARN_COPY.loading}</p>
+      </section>
+    );
+  }
+
+  // A subject that is no longer in the data (for example after the saved data changed) falls back to all.
+  const activeSubject = subject === ALL_SUBJECTS || subjects.includes(subject) ? subject : ALL_SUBJECTS;
+
+  const selectTab = (next: LearnTab) => {
+    setSubjectOpen(false);
+    setTab(next);
+  };
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const at = LEARN_TABS.findIndex((t) => t.id === tab);
+    const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? LEARN_TABS.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = LEARN_TABS[(to + LEARN_TABS.length) % LEARN_TABS.length].id;
+    selectTab(next);
+    tabButtons.current[next]?.focus();
+  };
+
+  const startSession = (title: string, queue: ReturnType<typeof buildQueue>) => {
+    if (queue.length === 0) return;
+    runs.current += 1;
+    setSession({ id: runs.current, title, queue });
+  };
+  /** `deck` null = everything due in the chosen subject; `review` false = go through a whole deck ahead of time. */
+  const onStart = (deck: Deck | null, review: boolean) => {
+    if (!deck) {
+      startSession(activeSubject === ALL_SUBJECTS ? LEARN_COPY.today : `${LEARN_COPY.today} · ${activeSubject}`, buildQueue(decks, today, { subject: activeSubject }));
+      return;
+    }
+    startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }));
+  };
+
+  const openCreate = (docId: string | null = null) => {
+    runs.current += 1;
+    setGen({ id: runs.current, docId });
+  };
+  const onCreated = (deck: Deck) => {
+    setGen(null);
+    if (activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subject) setSubject(deck.subject);
+    selectTab("decks");
+  };
+  const onAddDoc = () => {
+    const n = docs.filter((d) => d.name.startsWith("Tài liệu mới")).length + 1;
+    addDoc({
+      id: `f${Date.now().toString(36)}`,
+      name: `Tài liệu mới ${n}.pdf`,
+      subject: activeSubject !== ALL_SUBJECTS ? activeSubject : (subjects[0] ?? ""),
+      ext: "PDF",
+      addedAt: Date.now(),
+    });
+    notify(LEARN_COPY.docAdded);
+  };
+  const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
+
+  return (
+    <section aria-label={LEARN_COPY.panel} className="lr-panel">
+      {subjectOpen && <div aria-hidden="true" className="lr-overlay" onClick={() => setSubjectOpen(false)} />}
+
+      <div className="lr-head">
+        <div role="tablist" aria-label={LEARN_COPY.tabs} className="lr-tabs" onKeyDown={onTabKey}>
+          {LEARN_TABS.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabButtons.current[t.id] = el;
+              }}
+              id={`lr-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`lr-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              className="lr-tab"
+              onClick={() => selectTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="lr-tools">
+          <SubjectSelect subjects={subjects} value={activeSubject} onChange={setSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
+          <button type="button" className="lr-ghost" onClick={() => openCreate()}>
+            {LEARN_COPY.newDeck}
+          </button>
+        </div>
+      </div>
+
+      <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
+        {tab === "review" && <ReviewTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onSubject={setSubject} onStart={onStart} />}
+        {tab === "decks" && <DecksTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
+        {tab === "docs" && <DocsTab docs={docs} subjects={subjects} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} />}
+        {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
+      </div>
+
+      <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>
+
+      <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
+      <CreateDeckDialog request={gen} today={today} onClose={() => setGen(null)} onCreated={onCreated} />
+    </section>
+  );
+}
