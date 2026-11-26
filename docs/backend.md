@@ -50,6 +50,28 @@ The name rules (30 characters, not “Cá nhân”, unique ignoring case) and th
 
 Not done here: the settings screens show the browser copy straight away and do not show a loading or error state of their own; failures arrive as the notice described above. (`data-db="on"` on `<html>` says whether the deployment has a database; without one nothing is sent and the app stays local.)
 
+## Tasks on the server (Kế hoạch)
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/me` | `{ userId, owner }`: who the session is, and whether they are the project owner (decides who may import) |
+| `GET /api/tasks?scope=live|all&limit&cursor` | A page (at most 100) of the person's tasks, oldest position first (keyset on `position, id`). `scope=all` also returns archived and deleted ones, for the browser's copy. Each task carries `updatedAt` |
+| `POST /api/tasks` | A task → 201 `{ task }`. The browser may send its own uuid; reusing one gives 409 |
+| `PATCH /api/tasks/:id` | Only the fields that changed, plus the `updatedAt` the browser last saw. A different `updatedAt` on the server answers 409 `conflict` (the row is read with `FOR UPDATE`, so two requests cannot both pass) |
+| `DELETE /api/tasks/:id` | Removes it for good (404 when it is not the person's, or already gone) |
+| `POST /api/tasks/import` | **Owner only** (403 for anybody else), at most 500 tasks → `[{ localId, id }]`. Keeps archived and deleted times, drops subjects the person does not own |
+| `POST /api/archive/:type/:id/:action` | `type` is task, note or habit; `action` is archive, restore, delete or undo. A step that does not apply (restoring something that is not archived, say) answers 404 |
+
+Subtasks are one list saved with the task. The links from a task to notes are **not** on the server yet: they stay in the browser until Ghi chú moves.
+
+**The browser keeps a copy; the server is the truth** (`lib/tasks-sync.ts`, `lib/tasks-sync-run.ts`, `hooks/use-tasks-sync.ts`). The many places that change tasks are untouched. The engine watches the list in the plan store and, 600 ms after the last change (so typing is sent once), compares it with what the server was last known to hold (`diffTasks`): tasks to create, only the fields that changed, Lưu trữ steps (the allowed path, e.g. a task put away and deleted before the sync ran becomes archive then delete), and tasks to remove. Requests go one after another. A "too fast" answer (429) is retried twice. If the server cannot be reached the change is kept and sent again after 15 s (the person is told once); if the server refuses, the person is told why and the server's version comes back.
+
+**Meeting the server again** (after a reload, a spell offline, edits made in the first second): the browser keeps what the server held when they last agreed (`nexus-plan-base`, written when no request is on its way) and does a three-way merge (`mergeTasks(base, local, server)`): field by field, what the person changed since the base wins and anything else is the server's; a task they removed stays removed, one removed elsewhere is gone, one made offline is kept and created, one made elsewhere is added. Without a base the server wins. What the person changed is then sent straight away.
+
+**The first sync as a person:** the owner's tasks that only exist in this browser are imported once (the ids become the server's; links to notes are carried over). Everybody else starts with what the server has, which for a new person is nothing: their old browser copy is not sent anywhere but is kept under `nexus-plan-backup-<user or unsynced>` in this browser. A browser that last synced as somebody else never sends its tasks. Known limits: a task a non-owner creates in the second or so before the first sync finishes is dropped; the streak's list of "today's tasks" still holds the old local ids after an import.
+
+Tested through every route with PGlite (`app/api/tasks/routes.test.ts`, including a second person trying to reach the first one's tasks), the engine with fake timers (`lib/tasks-sync-run.test.ts`) and the pure diff and merge (`lib/tasks-sync.test.ts`); and end to end in a real browser against a real Postgres (import, edits, archive and undo, two tabs, a second browser, another person on the same browser).
+
 ## Rate limits
 
 `src/config/api.ts`: crud 120/min, ai 5/min, gmail 10/min per person; public routes 30/min per IP address. Counted by Upstash Redis when `UPSTASH_REDIS_REST_URL` and `_TOKEN` are set (shared by every instance); otherwise in memory, which is fine for development and tests but means each server instance counts for itself. If the counter fails the request is let through and the failure reported: a broken counter must not take the app down.

@@ -4,10 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { fetchSubjects } from "@/lib/subjects-api";
+import { databaseOn } from "@/lib/db-flag";
 import { applyServerSubjects } from "@/lib/subjects-sync-run";
-
-/** True when this deployment has a database (the root layout says so); without one the app keeps everything in the browser. */
-const databaseOn = () => typeof document !== "undefined" && document.documentElement.dataset.db === "on";
 
 /**
  * Keeps the subjects of this browser in step with the server: fetches them once the saved data is restored and again when the
