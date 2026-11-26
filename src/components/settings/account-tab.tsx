@@ -1,10 +1,12 @@
 "use client";
 
+import { useTransition } from "react";
 import { GmailRow } from "@/components/settings/gmail-row";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { SpotifyRow } from "@/components/settings/spotify-row";
 import { Button } from "@/components/ui/button";
 import { MESSAGES, PROFILE } from "@/config/options";
+import { signOutAction } from "@/lib/auth/sign-out";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
@@ -14,6 +16,7 @@ export function AccountTab() {
   const notify = useUi((s) => s.notify);
   const clearPlan = usePlan((s) => s.clear);
   const clearNotes = useNotes((s) => s.clear);
+  const [signingOut, startSignOut] = useTransition();
 
   return (
     <>
@@ -54,7 +57,7 @@ export function AccountTab() {
 
       <div className="mt-[18px] rounded-card border border-danger-line px-4 py-3.5">
         <SettingRow id="nx-r-out" title="Đăng xuất" description="Thoát tài khoản trên thiết bị này." className="py-0">
-          <Button variant="danger" aria-describedby="nx-r-out-desc" onClick={() => notify(MESSAGES.signOut)}>
+          <Button variant="danger" aria-describedby="nx-r-out-desc" disabled={signingOut} onClick={() => startSignOut(() => signOutAction())}>
             Đăng xuất
           </Button>
         </SettingRow>
