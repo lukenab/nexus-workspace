@@ -1,17 +1,19 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { NotFoundError } from "@/db/errors";
+import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { ConflictError, NotFoundError } from "@/db/errors";
 import { notes, planSubtasks, planTasks, subjects, taskNoteLinks } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
 import { live } from "@/db/scope";
 import { isUuid, withUser } from "@/db/with-user";
 import type { PlanPriority, PlanStatus, PlanTask, SubTask } from "@/types/nexus";
 
-/** A task without its id; `links` are note ids (uuids), `date` is 'YYYY-MM-DD' or ''. */
-export type TaskInput = Omit<PlanTask, "id">;
+/** A task without its id; `links` are note ids (uuids), `date` is 'YYYY-MM-DD' or ''. Archive and delete times are set by the archive functions, not here. */
+export type TaskInput = Omit<PlanTask, "id" | "archivedAt" | "deletedAt">;
+/** A task as the API sends it: with when it last changed (for `expectedUpdatedAt`) and its archive and delete times. */
+export type TaskRecord = PlanTask & { updatedAt: string; archivedAt: string | null; deletedAt: string | null };
 
 type TaskRow = typeof planTasks.$inferSelect;
 
-async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<PlanTask[]> {
+async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<TaskRecord[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const subs = await tx
@@ -35,6 +37,9 @@ async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<PlanTas
     star: r.starred,
     subs: subs.filter((s) => s.taskId === r.id).map((s) => ({ t: s.text, done: s.done })),
     links: links.filter((l) => l.taskId === r.id).map((l) => l.noteId),
+    updatedAt: r.updatedAt.toISOString(),
+    archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+    deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
   }));
 }
 
@@ -69,7 +74,7 @@ async function replaceChildren(tx: Tx, userId: string, taskId: string, parts: { 
   }
 }
 
-export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
+export async function listTasks(db: Db, userId: string): Promise<TaskRecord[]> {
   return withUser(db, userId, async (tx) => {
     const rows = await tx.select().from(planTasks).where(and(eq(planTasks.userId, userId), live(planTasks))).orderBy(asc(planTasks.position), asc(planTasks.createdAt));
     return hydrate(tx, userId, rows);
@@ -77,7 +82,7 @@ export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
 }
 
 /** null when the task does not exist for this person (answer 404). */
-export async function getTask(db: Db, userId: string, id: string): Promise<PlanTask | null> {
+export async function getTask(db: Db, userId: string, id: string): Promise<TaskRecord | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
     const rows = await tx.select().from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks)));
@@ -85,7 +90,42 @@ export async function getTask(db: Db, userId: string, id: string): Promise<PlanT
   });
 }
 
-export async function createTask(db: Db, userId: string, input: TaskInput): Promise<PlanTask> {
+export type TaskPage = { items: TaskRecord[]; nextCursor: string | null };
+
+/**
+ * The person's tasks a page at a time, in a stable order (position, then id) with a keyset cursor. `scope: "live"` is what the
+ * pages show; `"all"` also returns archived and deleted ones (the browser needs them for Lưu trữ and for undo).
+ */
+export async function listTasksPage(db: Db, userId: string, opts: { scope?: "live" | "all"; limit?: number; cursor?: string | null } = {}): Promise<TaskPage> {
+  const limit = Math.min(Math.max(1, Math.floor(opts.limit ?? 50)), 100);
+  const [cp, cid] = (opts.cursor ?? "").split("|");
+  const after = cp !== undefined && /^\d+$/.test(cp) && isUuid(cid) ? or(gt(planTasks.position, Number(cp)), and(eq(planTasks.position, Number(cp)), gt(planTasks.id, cid))) : undefined;
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(planTasks)
+      .where(and(eq(planTasks.userId, userId), opts.scope === "all" ? undefined : live(planTasks), after))
+      .orderBy(asc(planTasks.position), asc(planTasks.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return { items: await hydrate(tx, userId, page), nextCursor: rows.length > limit && last ? `${last.position}|${last.id}` : null };
+  });
+}
+
+export async function createTask(db: Db, userId: string, input: TaskInput, opts: { id?: string } = {}): Promise<TaskRecord> {
+  if (opts.id !== undefined && !isUuid(opts.id)) throw new NotFoundError("id");
+  try {
+    return await createTaskIn(db, userId, input, opts);
+  } catch (e) {
+    // an id that is already used (by anybody) is a conflict, not a crash
+    const code = (x: unknown) => (x && typeof x === "object" && "code" in x ? (x as { code?: unknown }).code : undefined);
+    if (code(e) === "23505" || code((e as { cause?: unknown } | null)?.cause) === "23505") throw new ConflictError();
+    throw e;
+  }
+}
+
+async function createTaskIn(db: Db, userId: string, input: TaskInput, opts: { id?: string }): Promise<TaskRecord> {
   return withUser(db, userId, async (tx) => {
     await assertOwnNotes(tx, userId, input.links);
     await assertOwnSubject(tx, userId, input.subjectId);
@@ -96,6 +136,7 @@ export async function createTask(db: Db, userId: string, input: TaskInput): Prom
     const [row] = await tx
       .insert(planTasks)
       .values({
+        ...(opts.id ? { id: opts.id } : {}),
         userId,
         title: input.title,
         subjectId: input.subjectId,
@@ -113,10 +154,19 @@ export async function createTask(db: Db, userId: string, input: TaskInput): Prom
   });
 }
 
-/** Changes the given fields (`subs` and `links` replace the whole list). null when the task is not this person's. */
-export async function updateTask(db: Db, userId: string, id: string, patch: Partial<TaskInput>): Promise<PlanTask | null> {
+/**
+ * Changes the given fields (`subs` and `links` replace the whole list). null when the task is not this person's. With
+ * `expectedUpdatedAt` (what the client last saw) the change is refused with a ConflictError when the task changed since.
+ */
+export async function updateTask(db: Db, userId: string, id: string, patch: Partial<TaskInput>, opts: { expectedUpdatedAt?: string } = {}): Promise<TaskRecord | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
+    if (opts.expectedUpdatedAt !== undefined) {
+      const [current] = await tx.select({ at: planTasks.updatedAt }).from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks))).for("update");
+      if (!current) return null;
+      const sent = new Date(opts.expectedUpdatedAt).getTime();
+      if (Number.isNaN(sent) || current.at.getTime() !== sent) throw new ConflictError();
+    }
     if (patch.links) await assertOwnNotes(tx, userId, patch.links);
     await assertOwnSubject(tx, userId, patch.subjectId);
     const set: Partial<typeof planTasks.$inferInsert> = { updatedAt: new Date() };
@@ -141,5 +191,46 @@ export async function deleteTask(db: Db, userId: string, id: string): Promise<bo
   return withUser(db, userId, async (tx) => {
     const gone = await tx.delete(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId))).returning({ id: planTasks.id });
     return gone.length > 0;
+  });
+}
+
+export type ImportTask = TaskInput & { localId: string; archivedAt?: string | null; deletedAt?: string | null };
+
+/**
+ * Brings tasks that exist only in the owner's browser into their account, once: one transaction, at most 500, each with a new
+ * uuid. A subject that is not this person's becomes "no subject"; links to notes are not imported (notes move to the server in
+ * their own step). Returns the new id for each local id.
+ */
+export async function importTasks(db: Db, userId: string, items: ImportTask[]): Promise<{ localId: string; id: string }[]> {
+  return withUser(db, userId, async (tx) => {
+    const own = new Set((await tx.select({ id: subjects.id }).from(subjects).where(eq(subjects.userId, userId))).map((s) => s.id));
+    const [{ next }] = await tx
+      .select({ next: sql<number>`coalesce(max(${planTasks.position}), 0) + 1` })
+      .from(planTasks)
+      .where(eq(planTasks.userId, userId));
+    let position = Number(next);
+    const out: { localId: string; id: string }[] = [];
+    for (const item of items.slice(0, 500)) {
+      const [row] = await tx
+        .insert(planTasks)
+        .values({
+          userId,
+          title: item.title,
+          subjectId: item.subjectId && own.has(item.subjectId) ? item.subjectId : null,
+          status: item.status,
+          prio: item.prio,
+          dueDate: item.date || null,
+          dueTime: item.time,
+          note: item.note,
+          starred: item.star,
+          position: position++,
+          archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+          deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,
+        })
+        .returning({ id: planTasks.id });
+      await replaceChildren(tx, userId, row.id, { subs: item.subs });
+      out.push({ localId: item.localId, id: row.id });
+    }
+    return out;
   });
 }

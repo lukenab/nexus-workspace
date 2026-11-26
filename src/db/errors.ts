@@ -7,6 +7,15 @@ export class NotFoundError extends Error {
   }
 }
 
+/** The row was changed by somebody (or another tab) after the client read it. The route turns it into a 409. */
+export class ConflictError extends Error {
+  readonly status = 409;
+  constructor(message = "Conflict") {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+
 /** A value the data layer refuses (not a time zone, not an e-mail address…). The route turns it into a 422. */
 export class InvalidError extends Error {
   readonly status = 422;

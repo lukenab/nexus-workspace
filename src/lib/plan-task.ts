@@ -23,6 +23,8 @@ export function cloneTask(task: PlanTask, id: string): PlanTask {
     id,
     title: task.title ? `${task.title}${COPY_SUFFIX}` : "",
     status: "todo",
+    archivedAt: null,
+    deletedAt: null,
     subs: task.subs.map((s) => ({ t: s.t, done: false })),
     links: [...task.links],
   };
