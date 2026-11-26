@@ -47,7 +47,6 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; desc
 
 /** Shown wherever a real backend would be needed. */
 export const MESSAGES = {
-  signOut: "Bản xem trước chưa có đăng nhập thật.",
   export: "Khi code thật, nút này sẽ tải về file nexus-data.json.",
   cleared: "Đã xóa dữ liệu mẫu.",
   scenicHint: "Rê chuột sang mép trái, nhấn Esc hoặc chạm màn hình để hiện lại",

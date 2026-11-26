@@ -1,15 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MESSAGES, PROFILE } from "@/config/options";
+import { PROFILE } from "@/config/options";
+import { signOutAction } from "@/lib/auth/sign-out";
 import { useUi } from "@/stores/ui-store";
 import type { SettingsTab } from "@/types/nexus";
 
 export function AvatarMenu() {
   const router = useRouter();
   const setSettingsTab = useUi((s) => s.setSettingsTab);
-  const notify = useUi((s) => s.notify);
+  const [signingOut, startSignOut] = useTransition();
 
   const openSettings = (tab: SettingsTab) => {
     setSettingsTab(tab);
@@ -31,7 +33,7 @@ export function AvatarMenu() {
         </div>
         <DropdownMenuItem onClick={() => openSettings("account")}>Tài khoản và dữ liệu</DropdownMenuItem>
         <DropdownMenuItem onClick={() => openSettings("ui")}>Cài đặt</DropdownMenuItem>
-        <DropdownMenuItem variant="danger" onClick={() => notify(MESSAGES.signOut)}>
+        <DropdownMenuItem variant="danger" disabled={signingOut} onClick={() => startSignOut(() => signOutAction())}>
           Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>
