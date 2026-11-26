@@ -7,7 +7,7 @@ import { useLearn } from "@/stores/learn-store";
 import { usePlan } from "@/stores/plan-store";
 import { useSubjects } from "@/stores/subjects-store";
 
-const makeId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const makeId = () => crypto.randomUUID();
 
 /**
  * Once, after the saved data is restored: turns the subject names that older versions saved in tasks, decks, documents and the

@@ -30,6 +30,26 @@ In this order it: waits for the request (`connection()`), refuses a change from 
 
 The browser side: `apiFetch()` (`src/lib/api/client.ts`) calls these routes and throws `ApiClientError` with the server's own message; `QueryProvider` (TanStack Query) wraps the app; a 4xx is not retried, a network or server failure is, twice. Zustand keeps screen state only.
 
+## Subjects on the server (the first module moved)
+
+Routes (all through `apiRoute`, so session, Origin check, rate limit and the one error shape apply; `DATABASE_URL` unset answers 503):
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/subjects` | `{ userId, subjects: [{ id, name, color, archivedAt, createdAt, usage: { tasks } }] }` |
+| `POST /api/subjects` | `{ id?, name, color?, archived? }` → 201 `{ subject }`. The client may send the uuid it already shows. 422 with `fields` for a bad name, id or color; 409 for a name or id already taken |
+| `PATCH /api/subjects/:id` | `{ name?, color?, archived? }` (at least one) → `{ subject }`; 404 for a subject that is not the person's |
+| `DELETE /api/subjects/:id` | 409 while a task still uses it (the foreign key backs this up), 404 if it is not the person's |
+| `POST /api/subjects/import` | `{ items: [{ name, color?, archived? }] }` (at most 200) → the id for each name; a name the person already has returns its id, so it can be called twice without making copies |
+
+The name rules (30 characters, not “Cá nhân”, unique ignoring case) and the palette are checked on the server whatever the browser did (`src/db/repos/subjects.ts`, tested through every route, with a second person trying to reach the first one's subjects).
+
+**The browser keeps a copy and the server is the truth.** `stores/subjects-store.ts` still holds the subjects (persisted, so they show at once and the app works when the server cannot be reached). Once the server has been reached (`useSubjectsSync`, TanStack Query, on load and when the window regains focus) every change is shown at once and also sent to the server, one request after another so a rename cannot overtake the create it depends on. If the server refuses (say another browser took the name), only that change is put back, the person is told why with the server's own message, and nothing else they did meanwhile is lost. Ids are uuids made in the browser.
+
+**The first sync as a person** (`lib/subjects-sync.ts`, `lib/subjects-sync-run.ts`): the subjects this browser made before they lived on the server are sent through `/import` (matched by name when the server already has them), and the tasks, decks, documents and review history that point to them are re-pointed at the server's ids. The browser remembers whom it synced with (`syncedFor`): if somebody else signs in on the same browser, what it holds is **not** imported into their account and their list is simply the server's. Tasks, decks and documents are still in the browser, so deleting a subject is refused by the browser when any of them uses it and by the server when a server task does; the server will know about all of them when those modules move.
+
+Not done here: the settings screens show the browser copy straight away and do not show a loading or error state of their own; failures arrive as the notice described above. (`data-db="on"` on `<html>` says whether the deployment has a database; without one nothing is sent and the app stays local.)
+
 ## Rate limits
 
 `src/config/api.ts`: crud 120/min, ai 5/min, gmail 10/min per person; public routes 30/min per IP address. Counted by Upstash Redis when `UPSTASH_REDIS_REST_URL` and `_TOKEN` are set (shared by every instance); otherwise in memory, which is fine for development and tests but means each server instance counts for itself. If the counter fails the request is let through and the failure reported: a broken counter must not take the app down.
