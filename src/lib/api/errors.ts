@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { InvalidError, NotFoundError } from "@/db/errors";
+import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { ForbiddenError, UnauthorizedError } from "@/lib/auth/errors";
 
 /**
@@ -51,6 +51,7 @@ export function toApiError(error: unknown): ApiError {
   if (error instanceof UnauthorizedError) return new ApiError("unauthorized");
   if (error instanceof ForbiddenError) return new ApiError("forbidden");
   if (error instanceof NotFoundError) return new ApiError("not_found"); // the same answer whether it exists or is somebody else's
+  if (error instanceof ConflictError) return new ApiError("conflict");
   if (error instanceof InvalidError) return new ApiError("validation", error.message, { [error.field]: error.message });
   if (error instanceof ZodError) {
     const fields: Record<string, string> = {};

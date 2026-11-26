@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { useDatabaseOn } from "@/hooks/use-database-on";
 import { GmailRow } from "@/components/settings/gmail-row";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { SpotifyRow } from "@/components/settings/spotify-row";
@@ -17,6 +18,8 @@ export function AccountTab() {
   const clearPlan = usePlan((s) => s.clear);
   const clearNotes = useNotes((s) => s.clear);
   const [signingOut, startSignOut] = useTransition();
+  // With a server the list is the person's real data, so a button that wipes the sample tasks must not be there.
+  const hasServer = useDatabaseOn();
 
   return (
     <>
@@ -41,18 +44,20 @@ export function AccountTab() {
             Xuất JSON
           </Button>
         </SettingRow>
-        <SettingRow id="nx-r-clr" title="Xóa dữ liệu mẫu" description="Xóa các việc mẫu để bắt đầu với danh sách của bạn.">
-          <Button
-            aria-describedby="nx-r-clr-desc"
-            onClick={() => {
-              clearPlan();
-              clearNotes();
-              notify(MESSAGES.cleared);
-            }}
-          >
-            Xóa dữ liệu mẫu
-          </Button>
-        </SettingRow>
+        {!hasServer && (
+          <SettingRow id="nx-r-clr" title="Xóa dữ liệu mẫu" description="Xóa các việc mẫu để bắt đầu với danh sách của bạn.">
+            <Button
+              aria-describedby="nx-r-clr-desc"
+              onClick={() => {
+                clearPlan();
+                clearNotes();
+                notify(MESSAGES.cleared);
+              }}
+            >
+              Xóa dữ liệu mẫu
+            </Button>
+          </SettingRow>
+        )}
       </div>
 
       <div className="mt-[18px] rounded-card border border-danger-line px-4 py-3.5">

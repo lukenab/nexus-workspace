@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { DEFAULT_QUOTE, NEW_TASK_DEFAULTS } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
+import { databaseOn } from "@/lib/db-flag";
 import { toYmd } from "@/lib/plan-date";
 import type { Lifecycle } from "@/lib/archive";
 import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
@@ -15,6 +16,10 @@ type PlanState = {
   quote: Quote;
   /** Sample data is created once, on the client (dates are relative to the visitor's today). */
   seeded: boolean;
+  /** Persisted: who the tasks above were last synced with (users.id), so another person on this browser never inherits them. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with this list; changes are sent to it (lib/tasks-sync-run.ts). */
+  remote: boolean;
   /** Session only. */
   filter: PlanFilter;
   query: string;
@@ -27,6 +32,8 @@ type PlanState = {
 
 type PlanActions = {
   seedIfNeeded: () => void;
+  /** The server's list becomes this browser's list, and from now on changes are sent to the server too. */
+  replaceFromServer: (tasks: PlanTask[], userId: string) => void;
   /** Creates a task and returns its id. */
   addTask: (title?: string) => string;
   updateTask: (id: string, patch: Partial<PlanTask>) => void;
@@ -63,7 +70,7 @@ type PlanActions = {
 const RELEASE_DELAY_MS = 250;
 let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
-const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const newId = () => crypto.randomUUID();
 
 export const usePlan = create<PlanState & PlanActions>()(
   persist(
@@ -75,13 +82,17 @@ export const usePlan = create<PlanState & PlanActions>()(
         tasks: [],
         quote: DEFAULT_QUOTE,
         seeded: false,
+        syncedFor: null,
+        remote: false,
         filter: "all",
         query: "",
         frozen: null,
 
         seedIfNeeded: () => {
-          if (!get().seeded) set({ tasks: buildSamplePlan(new Date()), seeded: true });
+          // With a server nobody gets sample tasks: a new person starts with an empty list.
+          if (!get().seeded) set(databaseOn() ? { seeded: true } : { tasks: buildSamplePlan(new Date()), seeded: true });
         },
+        replaceFromServer: (tasks, userId) => set({ tasks, syncedFor: userId, remote: true, seeded: true }),
         addTask: (title = "") => {
           const id = newId();
           const task: PlanTask = {
@@ -170,7 +181,7 @@ export const usePlan = create<PlanState & PlanActions>()(
         }
         return state;
       },
-      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, seeded: s.seeded }),
+      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, seeded: s.seeded, syncedFor: s.syncedFor }),
       onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),
