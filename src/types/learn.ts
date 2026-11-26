@@ -29,6 +29,10 @@ export type Deck = {
   items: LearnItem[];
   /** When it was last studied (ms), for "Tiếp tục học"; 0 = never. */
   lastAt: number;
+  /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
+  archivedAt?: string | null;
+  /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
+  deletedAt?: string | null;
 };
 
 export type LearnDoc = {

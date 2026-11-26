@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { DEFAULT_QUOTE, NEW_TASK_DEFAULTS } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
+import type { Lifecycle } from "@/lib/archive";
 import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
@@ -40,6 +41,10 @@ type PlanActions = {
   toggleStar: (id: string) => void;
   /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
+  /** Sets or clears archivedAt / deletedAt of one item (lib/archive.ts, stores/archive-actions.ts); nothing else about it changes. */
+  setLifecycle: (id: string, patch: Pick<Lifecycle, "archivedAt" | "deletedAt">) => void;
+  /** Wipes for good the items deleted before `cutoffMs`; returns their ids. */
+  purgeDeleted: (cutoffMs: number) => string[];
   freezeOrder: (ids: string[]) => void;
   /** Unfreezes shortly after, so moving from one editor straight into another keeps the rows still. */
   releaseOrder: () => void;
@@ -117,6 +122,12 @@ export const usePlan = create<PlanState & PlanActions>()(
         },
         toggleStar: (id) => patch(id, (t) => ({ star: !t.star })),
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
+        setLifecycle: (id, p) => patch(id, () => p),
+        purgeDeleted: (cutoffMs) => {
+          const gone = get().tasks.filter((t) => t.deletedAt && Date.parse(t.deletedAt) < cutoffMs).map((t) => t.id);
+          if (gone.length) set((s) => ({ tasks: s.tasks.filter((t) => !gone.includes(t.id)) }));
+          return gone;
+        },
         freezeOrder: (ids) => {
           clearTimeout(releaseTimer);
           set((s) => (s.frozen ? {} : { frozen: ids }));

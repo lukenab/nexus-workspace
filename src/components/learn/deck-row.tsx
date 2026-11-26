@@ -1,8 +1,13 @@
 import type { CSSProperties } from "react";
+import { Icon } from "@/components/icon";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ARCHIVE_COPY } from "@/config/archive";
+import { ICONS } from "@/config/icons";
 import { KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { dueIn, masteredIn } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
 
 type Props = {
@@ -48,9 +53,22 @@ export function DeckRow({ deck, today, subject, onStart }: Props) {
       >
         <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
-      <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
-        {verb}
-      </button>
+      <div className="flex items-center">
+        <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
+          {verb}
+        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`Thêm hành động cho ${deck.title}`}
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-[rgba(127,127,127,.16)] hover:text-ink"
+          >
+            <Icon d={ICONS.more} size={20} strokeWidth={3} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
+            <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

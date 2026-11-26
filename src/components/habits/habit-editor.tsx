@@ -1,5 +1,7 @@
 "use client";
 
+import { ARCHIVE_COPY } from "@/config/archive";
+import { archiveWithUndo } from "@/stores/archive-actions";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME } from "@/config/habits";
@@ -146,9 +148,14 @@ export function HabitEditor({ habit }: { habit: Habit }) {
         </div>
       </Group>
 
-      <Button variant="danger" onClick={() => removeHabit(habit.id)} className="self-start text-[13px] font-bold">
-        Xóa thói quen
-      </Button>
+      <div className="flex flex-wrap items-center gap-2 self-start">
+        <Button onClick={() => archiveWithUndo("habit", habit.id)} className="text-[13px] font-bold">
+          {ARCHIVE_COPY.action}
+        </Button>
+        <Button variant="danger" onClick={() => removeHabit(habit.id)} className="text-[13px] font-bold">
+          Xóa thói quen
+        </Button>
+      </div>
     </div>
   );
 }

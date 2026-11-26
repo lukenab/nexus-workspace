@@ -498,6 +498,10 @@
     flex-wrap: nowrap;
     gap: 0;
   }
+  /* Lưu trữ has five tabs with counts: they wrap instead of being cut off. */
+  .lr-tabs.lr-tabs--wrap {
+    flex-wrap: wrap;
+  }
   .lr-tab {
     padding: 0 8px;
     font-size: 14px;

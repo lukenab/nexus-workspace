@@ -11,6 +11,7 @@ import {
   SEED_DEMO,
 } from "@/config/habits";
 import { seedHabits } from "@/data/sample-habits";
+import { isLive, live, type Lifecycle } from "@/lib/archive";
 import { habitDayKey, isDone, steppedValue, toggledValue, withLogValue } from "@/lib/habits";
 import { habitsRepo } from "@/lib/habits-repo";
 import { STORAGE_KEYS } from "@/lib/storage";
@@ -40,6 +41,10 @@ type HabitsActions = {
   stepValue: (id: string, dateKey: string, delta: number) => void;
   select: (id: string) => void;
   setEditing: (editing: boolean) => void;
+  /** Sets or clears archivedAt / deletedAt of one item (lib/archive.ts, stores/archive-actions.ts); nothing else about it changes. */
+  setLifecycle: (id: string, patch: Pick<Lifecycle, "archivedAt" | "deletedAt">) => void;
+  /** Wipes for good the items deleted before `cutoffMs`; returns their ids. */
+  purgeDeleted: (cutoffMs: number) => string[];
 };
 
 const newId = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -120,6 +125,20 @@ export const useHabits = create<HabitsState & HabitsActions>()(
           if (h) get().setLog(id, dateKey, steppedValue(h, dateKey, delta));
         },
 
+        // Putting a habit away keeps its log and its place in the streak; it only leaves the lists. The panel moves to another habit.
+        setLifecycle: (id, p) =>
+          set((s) => {
+            // "Chi tiết" shows the selected habit, or the first one while none is selected.
+            const shown = s.selectedId || live(s.habits)[0]?.id;
+            const habits = s.habits.map((h) => (h.id === id ? { ...h, ...p } : h));
+            const gone = shown === id && !isLive(habits.find((h) => h.id === id) ?? {});
+            return gone ? { habits, selectedId: live(habits)[0]?.id ?? "", editing: false } : { habits };
+          }),
+        purgeDeleted: (cutoffMs) => {
+          const gone = get().habits.filter((h) => h.deletedAt && Date.parse(h.deletedAt) < cutoffMs).map((h) => h.id);
+          if (gone.length) set((s) => ({ habits: s.habits.filter((h) => !gone.includes(h.id)) }));
+          return gone;
+        },
         select: (id) => set({ selectedId: id }),
         setEditing: (editing) => set({ editing }),
       };
@@ -137,8 +156,10 @@ export const useHabits = create<HabitsState & HabitsActions>()(
 );
 
 /** The habit "Chi tiết" is about: the selected one, else the first. */
-export const selectSelectedHabit = (s: HabitsState): Habit | null =>
-  s.habits.find((h) => h.id === s.selectedId) ?? s.habits[0] ?? null;
+export const selectSelectedHabit = (s: HabitsState): Habit | null => {
+  const habits = live(s.habits);
+  return habits.find((h) => h.id === s.selectedId) ?? habits[0] ?? null;
+};
 
 /** Default values used when switching a habit to "Số lượng". */
 export const COUNT_DEFAULTS = { target: DEFAULT_COUNT_TARGET, unit: DEFAULT_COUNT_UNIT } as const;

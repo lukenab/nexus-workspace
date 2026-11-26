@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useNowMinute } from "@/hooks/use-now";
 import { useSubjectList } from "@/hooks/use-subjects";
+import { live } from "@/lib/archive";
 import { learnDay } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
 
@@ -12,7 +14,8 @@ import { useLearn } from "@/stores/learn-store";
  * offered by the filter); `byId` also finds archived ones, for the decks and documents that still use them.
  */
 export function useLearnView() {
-  const decks = useLearn((s) => s.decks);
+  const allDecks = useLearn((s) => s.decks);
+  const decks = useMemo(() => live(allDecks), [allDecks]);
   const docs = useLearn((s) => s.docs);
   const log = useLearn((s) => s.log);
   const { active, byId } = useSubjectList();

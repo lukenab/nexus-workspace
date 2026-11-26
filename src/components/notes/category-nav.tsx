@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { live } from "@/lib/archive";
+import { useState, type CSSProperties, useMemo } from "react";
 import { ALL_NOTES } from "@/config/notes";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useNotes } from "@/stores/notes-store";
@@ -12,7 +13,8 @@ export const catStyle = (color: string) => ({ "--cat": color }) as CSSProperties
 export function CategoryNav({ onSelect }: { onSelect: () => void }) {
   const hydrated = usePersistedHydrated();
   const categories = useNotes((s) => s.categories);
-  const notes = useNotes((s) => s.notes);
+  const allNotes = useNotes((s) => s.notes);
+  const notes = useMemo(() => live(allNotes), [allNotes]);
   const selected = useNotes((s) => s.selectedCat);
   const selectCategory = useNotes((s) => s.selectCategory);
   const addCategory = useNotes((s) => s.addCategory);

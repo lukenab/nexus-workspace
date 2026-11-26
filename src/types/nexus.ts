@@ -50,6 +50,10 @@ export type PlanTask = {
   star: boolean;
   subs: SubTask[];
   links: string[];
+  /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
+  archivedAt?: string | null;
+  /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
+  deletedAt?: string | null;
 };
 /** One free-text field: put the author in it too ("… — Dwayne Johnson"). */
 export type Quote = { text: string };
@@ -68,6 +72,10 @@ export type Note = {
   blocks: NoteBlock[];
   /** Where the note came from: "gmail" for an email saved from the mailbox (shown as a small label). */
   src?: "gmail";
+  /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
+  archivedAt?: string | null;
+  /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
+  deletedAt?: string | null;
 };
 export type NoteTemplateId = "blank" | "lesson" | "meet";
 

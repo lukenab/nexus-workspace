@@ -1,5 +1,6 @@
 "use client";
 
+import { live } from "@/lib/archive";
 import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
 import { CountDialog } from "@/components/habits/count-dialog";
@@ -98,7 +99,7 @@ function HabitRow({
   onCount: (habit: Habit, dayKey: string) => void;
 }) {
   const select = useHabits((s) => s.select);
-  const selected = useHabits((s) => (s.selectedId || s.habits[0]?.id) === habit.id);
+  const selected = useHabits((s) => (s.selectedId || live(s.habits)[0]?.id) === habit.id);
   const { done, total } = weekStats(habit, mondayKey, todayKey);
   const name = habit.name || HABIT_MESSAGES.untitled;
 

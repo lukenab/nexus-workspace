@@ -11,6 +11,8 @@ export type Habit = {
   unit: string;
   /** 'YYYY-MM-DD' → recorded value (a tick is 1). */
   log: Record<string, number>;
-  /** Kept for later (archiving); not used yet. */
-  archivedAt?: string;
+  /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
+  archivedAt?: string | null;
+  /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
+  deletedAt?: string | null;
 };
