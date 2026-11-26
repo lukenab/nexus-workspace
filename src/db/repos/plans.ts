@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { NotFoundError } from "@/db/errors";
 import { notes, planSubtasks, planTasks, subjects, taskNoteLinks } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
+import { live } from "@/db/scope";
 import { isUuid, withUser } from "@/db/with-user";
 import type { PlanPriority, PlanStatus, PlanTask, SubTask } from "@/types/nexus";
 
@@ -70,7 +71,7 @@ async function replaceChildren(tx: Tx, userId: string, taskId: string, parts: { 
 
 export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(planTasks).where(eq(planTasks.userId, userId)).orderBy(asc(planTasks.position), asc(planTasks.createdAt));
+    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.userId, userId), live(planTasks))).orderBy(asc(planTasks.position), asc(planTasks.createdAt));
     return hydrate(tx, userId, rows);
   });
 }
@@ -79,7 +80,7 @@ export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
 export async function getTask(db: Db, userId: string, id: string): Promise<PlanTask | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId)));
+    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks)));
     return (await hydrate(tx, userId, rows))[0] ?? null;
   });
 }
@@ -127,7 +128,7 @@ export async function updateTask(db: Db, userId: string, id: string, patch: Part
     if (patch.time !== undefined) set.dueTime = patch.time;
     if (patch.note !== undefined) set.note = patch.note;
     if (patch.star !== undefined) set.starred = patch.star;
-    const [row] = await tx.update(planTasks).set(set).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId))).returning();
+    const [row] = await tx.update(planTasks).set(set).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks))).returning();
     if (!row) return null;
     await replaceChildren(tx, userId, id, { subs: patch.subs, links: patch.links });
     return (await hydrate(tx, userId, [row]))[0];

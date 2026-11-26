@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { NotFoundError } from "@/db/errors";
 import { noteCategories, notes } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
+import { live } from "@/db/scope";
 import { isUuid, withUser } from "@/db/with-user";
 import type { NoteBlock } from "@/types/nexus";
 
@@ -76,7 +77,7 @@ export async function deleteCategory(db: Db, userId: string, id: string): Promis
 
 export async function listNotes(db: Db, userId: string): Promise<NoteRecord[]> {
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(notes).where(eq(notes.userId, userId)).orderBy(desc(notes.pinned), desc(notes.updatedAt));
+    const rows = await tx.select().from(notes).where(and(eq(notes.userId, userId), live(notes))).orderBy(desc(notes.pinned), desc(notes.updatedAt));
     return rows.map(toNote);
   });
 }
@@ -85,7 +86,7 @@ export async function listNotes(db: Db, userId: string): Promise<NoteRecord[]> {
 export async function getNote(db: Db, userId: string, id: string): Promise<NoteRecord | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
-    const [row] = await tx.select().from(notes).where(and(eq(notes.id, id), eq(notes.userId, userId)));
+    const [row] = await tx.select().from(notes).where(and(eq(notes.id, id), eq(notes.userId, userId), live(notes)));
     return row ? toNote(row) : null;
   });
 }
@@ -121,7 +122,7 @@ export async function updateNote(db: Db, userId: string, id: string, patch: Note
     if (patch.draft !== undefined) set.draft = patch.draft;
     if (patch.blocks !== undefined) set.blocks = patch.blocks;
     if (patch.source !== undefined) set.source = patch.source;
-    const [row] = await tx.update(notes).set(set).where(and(eq(notes.id, id), eq(notes.userId, userId))).returning();
+    const [row] = await tx.update(notes).set(set).where(and(eq(notes.id, id), eq(notes.userId, userId), live(notes))).returning();
     return row ? toNote(row) : null;
   });
 }

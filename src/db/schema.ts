@@ -91,6 +91,10 @@ export const planTasks = pgTable(
     note: text("note").notNull().default(""),
     starred: boolean("starred").notNull().default(false),
     position: integer("position").notNull().default(0),
+    /** Put away (Lưu trữ): hidden everywhere until restored. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** "Xóa vĩnh viễn": hidden at once, wiped for good by nexus_purge_deleted() after 24 hours so "Hoàn tác" has time. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: at("created_at"),
     updatedAt: at("updated_at"),
   },
@@ -99,6 +103,8 @@ export const planTasks = pgTable(
     foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "plan_tasks_subject_fk" }),
     index("plan_tasks_user_idx").on(t.userId),
     index("plan_tasks_user_subject_idx").on(t.userId, t.subjectId),
+    index("plan_tasks_user_archived_idx").on(t.userId, t.archivedAt),
+    index("plan_tasks_user_deleted_idx").on(t.userId, t.deletedAt),
     index("plan_tasks_user_due_idx").on(t.userId, t.dueDate),
     check("plan_tasks_status_check", sql`${t.status} in ('todo', 'doing', 'done')`),
     check("plan_tasks_prio_check", sql`${t.prio} in ('high', 'mid', 'low')`),
@@ -152,6 +158,10 @@ export const notes = pgTable(
     blocks: jsonb("blocks").$type<NoteBlock[]>().notNull().default([]),
     /** Where the note came from ('gmail' for emails saved from the mailbox). */
     source: text("source").notNull().default("manual"),
+    /** Put away (Lưu trữ): hidden everywhere until restored. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** "Xóa vĩnh viễn": hidden at once, wiped for good by nexus_purge_deleted() after 24 hours so "Hoàn tác" has time. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: at("created_at"),
     updatedAt: at("updated_at"),
   },
@@ -160,6 +170,8 @@ export const notes = pgTable(
     foreignKey({ columns: [t.userId, t.categoryId], foreignColumns: [noteCategories.userId, noteCategories.id], name: "notes_category_fk" }),
     index("notes_user_idx").on(t.userId),
     index("notes_user_category_idx").on(t.userId, t.categoryId),
+    index("notes_user_archived_idx").on(t.userId, t.archivedAt),
+    index("notes_user_deleted_idx").on(t.userId, t.deletedAt),
     check("notes_source_check", sql`${t.source} in ('manual', 'gmail')`),
   ],
 );
@@ -190,11 +202,14 @@ export const habits = pgTable(
     unit: text("unit").notNull().default(""),
     position: integer("position").notNull().default(0),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: at("created_at"),
   },
   (t) => [
     unique("habits_user_id_key").on(t.userId, t.id),
     index("habits_user_idx").on(t.userId),
+    index("habits_user_archived_idx").on(t.userId, t.archivedAt),
+    index("habits_user_deleted_idx").on(t.userId, t.deletedAt),
     check("habits_days_check", sql`cardinality(${t.days}) between 1 and 7`),
     check("habits_target_check", sql`${t.target} between 0 and 99`),
   ],
