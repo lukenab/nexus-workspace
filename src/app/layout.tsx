@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { AppStateSync } from "@/components/providers/app-state-sync";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { authConfigured } from "@/lib/auth-gate";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
 import { gmailConfigured } from "@/lib/gmail/env";
@@ -49,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <AppStateSync />
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

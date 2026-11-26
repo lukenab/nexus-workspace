@@ -78,6 +78,7 @@ describe("the daily wipe route", () => {
   it("is reachable without a session: the proxy leaves /api/cron out", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);
     expect(pattern.test("/api/cron/purge-deleted")).toBe(false);
+    expect(pattern.test("/api/health")).toBe(false);
     expect(pattern.test("/api/gmail")).toBe(true);
     expect(pattern.test("/plan")).toBe(true);
   });
