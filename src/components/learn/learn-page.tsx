@@ -124,7 +124,7 @@ export function LearnPage() {
       </div>
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
-        {tab === "review" && <ReviewTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onSubject={setSubject} onStart={onStart} />}
+        {tab === "review" && <ReviewTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onStart={onStart} />}
         {tab === "decks" && <DecksTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
         {tab === "docs" && <DocsTab docs={docs} subjects={subjects} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}

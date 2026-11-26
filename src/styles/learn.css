@@ -325,34 +325,6 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.lr-filter {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 22px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.lr-filter:hover {
-  background: rgba(127, 127, 127, 0.16);
-  color: var(--ink);
-}
-.lr-filter[aria-pressed="true"] {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--lr-accent);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 8px;
-}
-.lr-filter:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
 
 /* ---------- Tiến độ ---------- */
 .lr-stats {
