@@ -27,6 +27,8 @@ type LearnActions = {
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   addDeck: (deck: Deck) => void;
   addDoc: (doc: LearnDoc) => void;
+  /** Takes a document out of the list (with a server it was already removed there). */
+  removeDoc: (id: string) => void;
   /** Sets or clears archivedAt / deletedAt of one item (lib/archive.ts, stores/archive-actions.ts); nothing else about it changes. */
   setLifecycle: (id: string, patch: Pick<Lifecycle, "archivedAt" | "deletedAt">) => void;
   /** Wipes for good the items deleted before `cutoffMs`; returns their ids. */
@@ -76,6 +78,7 @@ export const useLearn = create<LearnState & LearnActions>()(
 
       addDeck: (deck) => set((s) => ({ decks: [deck, ...s.decks] })),
       addDoc: (doc) => set((s) => ({ docs: [doc, ...s.docs] })),
+      removeDoc: (id) => set((s) => ({ docs: s.docs.filter((d) => d.id !== id) })),
       // A deck put away keeps its items and their schedule (so restoring loses no progress); it just stops counting as due.
       setLifecycle: (id, p) => set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...p } : d)) })),
       purgeDeleted: (cutoffMs) => {

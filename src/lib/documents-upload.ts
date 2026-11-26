@@ -1,5 +1,5 @@
 import { ApiClientError } from "@/lib/api/client";
-import { completeDocumentRemote, documentUrlRemote, startDocumentRemote } from "@/lib/learn-api";
+import { completeDocumentRemote, deleteDocumentRemote, documentUrlRemote, startDocumentRemote } from "@/lib/learn-api";
 import { docFromServer } from "@/lib/learn-sync";
 import type { LearnDoc } from "@/types/learn";
 
@@ -23,6 +23,15 @@ export async function uploadDocument(file: File, subjectId: string | null): Prom
   if (!sent.ok) throw new ApiClientError(sent.status, "upload_failed", "Không tải được tệp lên. Hãy thử lại.");
   const { document } = await completeDocumentRemote(id);
   return docFromServer(document);
+}
+
+/** Removes a document and its file on the server. A document that is already gone there (404) is what was wanted. */
+export async function removeDocument(id: string): Promise<void> {
+  try {
+    await deleteDocumentRemote(id);
+  } catch (error) {
+    if (!(error instanceof ApiClientError && error.status === 404)) throw error;
+  }
 }
 
 /** Opens a document: its signed address is asked for now (it lasts five minutes) and the file is saved under its own name. */

@@ -15,6 +15,17 @@ afterEach(() => vi.useRealTimers());
 
 const deckOf = (id: string) => useLearn.getState().decks.find((d) => d.id === id)!;
 
+describe("documents", () => {
+  it("takes one document out of the list and leaves the others", () => {
+    const before = useLearn.getState().docs;
+    const [gone, ...rest] = before;
+    useLearn.getState().removeDoc(gone.id);
+    expect(useLearn.getState().docs).toEqual(rest);
+    useLearn.getState().removeDoc("not-there");
+    expect(useLearn.getState().docs).toEqual(rest);
+  });
+});
+
 describe("sample data", () => {
   it("has due items, several subjects and a week of history", () => {
     const { decks, log } = useLearn.getState();

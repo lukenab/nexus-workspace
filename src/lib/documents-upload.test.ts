@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ startDocumentRemote: vi.fn(), completeDocumentRemote: vi.fn(), documentUrlRemote: vi.fn() }));
+const api = vi.hoisted(() => ({ startDocumentRemote: vi.fn(), completeDocumentRemote: vi.fn(), documentUrlRemote: vi.fn(), deleteDocumentRemote: vi.fn() }));
 vi.mock("@/lib/learn-api", () => api);
 
 import { ApiClientError } from "@/lib/api/client";
-import { openDocument, uploadDocument } from "@/lib/documents-upload";
+import { openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 
 const doc = { id: "d1", name: "Đề cương.pdf", subjectId: null, ext: "PDF", sizeBytes: 3, hasFile: true, status: "ready" as const, createdAt: "2026-11-20T00:00:00.000Z" };
 const file = () => new File(["abc"], "Đề cương.pdf", { type: "application/pdf" });
@@ -46,6 +46,20 @@ describe("adding a document with its file", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await expect(uploadDocument(file(), null)).rejects.toThrow("mạng");
     expect(api.completeDocumentRemote).not.toHaveBeenCalled();
+  });
+});
+
+describe("removing a document", () => {
+  it("asks the server to remove it, and treats 'already gone' as done", async () => {
+    api.deleteDocumentRemote.mockResolvedValueOnce({ ok: true });
+    await removeDocument("d1");
+    expect(api.deleteDocumentRemote).toHaveBeenCalledWith("d1");
+    api.deleteDocumentRemote.mockRejectedValueOnce(new ApiClientError(404, "not_found", "Không tìm thấy."));
+    await expect(removeDocument("d1")).resolves.toBeUndefined();
+  });
+  it("passes on any other refusal, so the document stays on the screen", async () => {
+    api.deleteDocumentRemote.mockRejectedValueOnce(new ApiClientError(0, "network", "Không kết nối được máy chủ."));
+    await expect(removeDocument("d1")).rejects.toThrow("Không kết nối");
   });
 });
 

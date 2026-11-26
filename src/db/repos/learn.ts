@@ -12,7 +12,10 @@ import { isUuid, withUser } from "@/db/with-user";
 
 export const MAX_DECKS = 200;
 export const MAX_ITEMS_PER_DECK = 500;
-export const MAX_DOCUMENTS = 500;
+/** What one person may keep: at most this many documents and this many bytes in all (the bucket's free space is shared by everybody). */
+export const MAX_DOCUMENTS = 100;
+export const MAX_DOCUMENT_BYTES_PER_USER = 200 * 1024 * 1024;
+const mb = (bytes: number) => `${Math.max(0.1, Math.round(bytes / 104_857.6) / 10)} MB`;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** 'YYYY-MM-DD' that is a real calendar day. */
@@ -252,8 +255,15 @@ export async function createDocument(
   try {
     return await withUser(db, userId, async (tx) => {
       await assertOwnSubject(tx, userId, input.subjectId);
-      const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(documents).where(eq(documents.userId, userId));
-      if (Number(count) >= MAX_DOCUMENTS) throw new InvalidError("name", "Bạn đã có quá nhiều tài liệu.");
+      // an upload that never finished (the browser was closed, the network dropped) stops counting after an hour
+      const [{ count, bytes }] = await tx
+        .select({ count: sql<number>`count(*)::int`, bytes: sql<number>`coalesce(sum(${documents.sizeBytes}), 0)::bigint` })
+        .from(documents)
+        .where(and(eq(documents.userId, userId), sql`(${documents.status} <> 'uploading' or ${documents.createdAt} > now() - interval '1 hour')`));
+      if (Number(count) >= MAX_DOCUMENTS) throw new InvalidError("size", `Bạn đã có ${MAX_DOCUMENTS} tài liệu, là mức tối đa. Hãy xóa bớt rồi thử lại.`);
+      if (Number(bytes) + input.sizeBytes > MAX_DOCUMENT_BYTES_PER_USER) {
+        throw new InvalidError("size", `Không đủ chỗ: bạn đã dùng ${mb(Number(bytes))} trên ${mb(MAX_DOCUMENT_BYTES_PER_USER)}. Hãy xóa bớt tài liệu rồi thử lại.`);
+      }
       const [row] = await tx
         .insert(documents)
         .values({ id: input.id, userId, subjectId: input.subjectId, name: input.name, ext: input.ext, sizeBytes: input.sizeBytes, storageKey: input.storageKey, status: input.storageKey ? "uploading" : "nofile" })

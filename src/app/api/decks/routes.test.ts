@@ -425,6 +425,46 @@ describe("documents", () => {
     as(B);
     expect((await importDocumentsRoute(req("POST", { documents: [] }, "https://nexus.test/api/documents/import"))).status).toBe(403);
   });
+  it("keeps one person to 200 MB and 100 documents in all, says how much is used, and frees the space when a document is removed", async () => {
+    const D = await upsertUser(t.db, { email: "ld@example.com", name: "D" });
+    EMAIL[D] = "ld@example.com";
+    const MB = 1024 * 1024;
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const res = await create(D, { name: `lon-${i}.pdf`, size: 20 * MB });
+      expect(res.status, `file ${i}`).toBe(201);
+      ids.push((await json(res)).document.id);
+    }
+    const refused = await create(D, { name: "them.pdf", size: 1 });
+    expect(refused.status).toBe(422);
+    const message = (await json(refused)).error.message as string;
+    expect(message).toMatch(/200 MB/);
+    expect(message).toMatch(/xóa bớt/);
+    as(D);
+    expect((await deleteDocumentRoute(req("DELETE"), ctx(ids[0]))).status).toBe(200);
+    expect((await create(D, { name: "vua-du.pdf", size: 20 * MB })).status).toBe(201);
+    expect((await create(D, { name: "qua.pdf", size: 1 })).status).toBe(422);
+  });
+  it("does not count an upload that never finished once it is an hour old", async () => {
+    const E = await upsertUser(t.db, { email: "le@example.com", name: "E" });
+    EMAIL[E] = "le@example.com";
+    const MB = 1024 * 1024;
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) ids.push((await json(await create(E, { name: `dang-${i}.pdf`, size: 20 * MB }))).document.id);
+    expect((await create(E, { name: "chan.pdf", size: 20 * MB })).status).toBe(422);
+    await t.asOwner();
+    await t.raw.execute(`update documents set created_at = now() - interval '2 hours' where user_id = '${E}'` as never);
+    await t.asApp();
+    expect((await create(E, { name: "duoc.pdf", size: 20 * MB })).status).toBe(201);
+  });
+  it("allows at most 100 documents, however small", async () => {
+    const F = await upsertUser(t.db, { email: "lf@example.com", name: "F" });
+    EMAIL[F] = "lf@example.com";
+    for (let i = 0; i < 100; i++) expect((await create(F, { name: `nho-${i}.pdf`, size: 10 })).status, `doc ${i}`).toBe(201);
+    const refused = await create(F, { name: "101.pdf", size: 10 });
+    expect(refused.status).toBe(422);
+    expect((await json(refused)).error.message).toMatch(/100 tài liệu/);
+  });
   it("is kept by a document: the subject cannot be deleted while one uses it", async () => {
     const id = await subject(A, "Môn có tài liệu");
     await create(A, { subjectId: id });

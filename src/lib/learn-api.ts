@@ -50,4 +50,5 @@ export const importTallyRemote = (entries: ServerTally[]) => apiFetch<{ saved: n
 export type UploadTicket = { document: ServerDoc; upload: { url: string; method: "PUT"; headers: Record<string, string> } };
 export const startDocumentRemote = (body: { id: string; name: string; subjectId: string | null; size: number; type: string }) => apiFetch<UploadTicket>("/api/documents", { method: "POST", body });
 export const completeDocumentRemote = (id: string) => apiFetch<{ document: ServerDoc }>(`/api/documents/${id}/complete`, { method: "POST" });
+export const deleteDocumentRemote = (id: string) => apiFetch<{ ok: true }>(`/api/documents/${id}`, { method: "DELETE" });
 export const documentUrlRemote = async (id: string) => (await apiFetch<{ url: string }>(`/api/documents/${id}/url`)).url;

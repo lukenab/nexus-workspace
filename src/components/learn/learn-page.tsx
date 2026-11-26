@@ -11,7 +11,7 @@ import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
-import { DOCUMENT_ACCEPT, openDocument, uploadDocument } from "@/lib/documents-upload";
+import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
 import { buildQueue } from "@/lib/learn";
@@ -24,6 +24,7 @@ export function LearnPage() {
   const { today, decks, docs, log, subjects, byId } = useLearnView();
   const createSubject = useSubjects((s) => s.create);
   const addDoc = useLearn((s) => s.addDoc);
+  const removeDoc = useLearn((s) => s.removeDoc);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -115,6 +116,16 @@ export function LearnPage() {
   const onOpenDoc = (doc: LearnDoc) => {
     openDocument(doc.id).catch((error: unknown) => notify(error instanceof Error ? error.message : "Không mở được tệp."));
   };
+  const onRemoveDoc = async (doc: LearnDoc) => {
+    if (!window.confirm(LEARN_COPY.confirmRemoveDoc(doc.name))) return;
+    try {
+      if (hasServer) await removeDocument(doc.id);
+      removeDoc(doc.id);
+      notify(LEARN_COPY.docRemoved(doc.name));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không xóa được tài liệu.");
+    }
+  };
   const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
   const onCreateSubject = (name: string) => {
     const result = createSubject(name);
@@ -163,7 +174,7 @@ export function LearnPage() {
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
         {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} />}
         {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
-        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} />}
+        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={(doc) => void onRemoveDoc(doc)} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
 
