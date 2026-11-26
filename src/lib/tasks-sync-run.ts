@@ -1,6 +1,6 @@
 import { ApiClientError } from "@/lib/api/client";
 import { settleNotes } from "@/lib/notes-sync-run";
-import { withRetry } from "@/lib/sync-retry";
+import { createSyncCore, type Step } from "@/lib/sync-core";
 import {
   createTaskRemote,
   deleteTaskRemote,
@@ -11,140 +11,80 @@ import {
   type LifecycleAction,
   type ServerTask,
 } from "@/lib/tasks-api";
-import { diffTasks, fieldsOf, isEmptyOps, mergeTasks } from "@/lib/tasks-sync";
+import { diffTasks, fieldsOf, mergeTasks } from "@/lib/tasks-sync";
 import { usePlan } from "@/stores/plan-store";
-import { useUi } from "@/stores/ui-store";
+import { useStreak } from "@/stores/streak-store";
 import type { PlanTask } from "@/types/nexus";
 
 /**
  * Keeps the server's copy of the person's tasks in step with the browser's, without touching the many places that change tasks.
- * It watches the task list, works out what differs from what the server was last known to hold (lib/tasks-sync.ts: create, patch
- * only the changed fields, lifecycle, remove) a moment after the last change (so typing is sent once, not per letter), and sends
- * it one request after another. The server stays the truth: if it refuses something, the person is told why and the server's
- * version comes back.
+ * It works out what differs from what the server was last known to hold (lib/tasks-sync.ts: create, patch only the changed fields,
+ * lifecycle, remove) and sends it through the shared engine (lib/sync-core.ts). The server stays the truth.
  */
-
-const DEBOUNCE_MS = 600;
-const RETRY_NETWORK_MS = 15_000;
 
 /** What the server was last known to hold, per task (fields and archive/delete state), and the `updatedAt` it gave. */
 const known = new Map<string, PlanTask>();
 const versions = new Map<string, string>();
-
-let timer: ReturnType<typeof setTimeout> | undefined;
-let chain: Promise<void> = Promise.resolve();
-let inflight = 0;
-let started = false;
-let informed = false;
 /** The server's list has been adopted in this page load, so `known` is a real base. */
 let adopted = false;
-let resyncHandler: (() => void) | null = null;
+let applying: Promise<void> | null = null;
 
-/** The hook gives a way to fetch the server's list again (used after a refusal). */
-export const setResyncHandler = (fn: (() => void) | null) => void (resyncHandler = fn);
-export const pendingRequests = () => inflight;
-export const hasUnsyncedChanges = () => !isEmptyOps(diffTasks(known, usePlan.getState().tasks));
-
-/** For tests: forgets everything the engine knows and stops its timers. */
-export function resetTaskSync() {
-  clearTimeout(timer);
-  known.clear();
-  versions.clear();
-  chain = Promise.resolve();
-  inflight = 0;
-  informed = false;
-  adopted = false;
-  applying = null;
+/** The archive and delete times the server will have after one step (it sets them; the browser's own are close enough to compare states). */
+function stateAfter(step: LifecycleAction, before: PlanTask, target: PlanTask): Pick<PlanTask, "archivedAt" | "deletedAt"> {
+  const stamp = target.deletedAt ?? target.archivedAt ?? new Date().toISOString();
+  if (step === "archive") return { archivedAt: target.archivedAt ?? stamp, deletedAt: null };
+  if (step === "restore") return { archivedAt: null, deletedAt: null };
+  if (step === "delete") return { archivedAt: before.archivedAt ?? target.archivedAt ?? stamp, deletedAt: target.deletedAt ?? stamp };
+  return { archivedAt: before.archivedAt ?? target.archivedAt ?? stamp, deletedAt: null }; // undo
 }
 
-const schedule = (ms = DEBOUNCE_MS) => {
-  clearTimeout(timer);
-  timer = setTimeout(() => void flush(), ms);
-};
-
-/** Starts watching the task list (once). Changes are sent only while the store says the server has been reached. */
-export function startTaskSync() {
-  if (started || typeof document === "undefined") return;
-  started = true;
-  usePlan.subscribe((state, prev) => {
-    if (state.remote && state.tasks !== prev.tasks) schedule();
-  });
-  // leaving the page: send what is waiting now, not after the delay
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && usePlan.getState().remote) void flush();
-  });
-}
-
-function fail(error: unknown, rollback: () => void) {
-  const notify = useUi.getState().notify;
-  if (error instanceof ApiClientError && (error.status === 0 || error.status >= 500)) {
-    // The server could not be reached (or broke): keep the change, it is sent again later.
-    rollback();
-    if (!informed) notify("Chưa lưu được lên máy chủ. Nexus sẽ thử lại.");
-    informed = true;
-    schedule(RETRY_NETWORK_MS);
-    return;
-  }
-  const message = error instanceof ApiClientError ? (error.status === 409 && error.code === "conflict" ? "Việc này đã được sửa ở nơi khác. Đã tải bản mới nhất." : error.message) : "Không lưu được thay đổi.";
-  notify(message);
-  resyncHandler?.();
-}
-
-function enqueue(run: () => Promise<void>, rollback: () => void) {
-  inflight++;
-  chain = chain
-    .then(() => withRetry(run))
-    .then(() => void (informed = false))
-    .catch((error: unknown) => fail(error, rollback))
-    .finally(() => {
-      inflight--;
-      if (inflight === 0) saveBase();
-    });
-}
-
-/** Sends what differs between the browser and the server now. */
-export async function flush(): Promise<void> {
-  if (!usePlan.getState().remote) return;
-  // links point to notes by id: the notes that were just made or changed reach the server first
-  await settleNotes();
-  if (!usePlan.getState().remote) return;
+function plan(): Step[] {
   const current = usePlan.getState().tasks;
   const ops = diffTasks(known, current);
-  if (isEmptyOps(ops)) return;
   const byId = new Map(current.map((t) => [t.id, t]));
+  const steps: Step[] = [];
 
   for (const task of ops.create) {
     const fields = fieldsOf(task);
-    known.set(task.id, { ...task, archivedAt: null, deletedAt: null });
-    enqueue(
-      async () => void versions.set(task.id, (await createTaskRemote(task.id, fields)).task.updatedAt),
-      () => void known.delete(task.id),
-    );
+    steps.push({
+      apply: () => void known.set(task.id, { ...task, archivedAt: null, deletedAt: null }),
+      run: async () => void versions.set(task.id, (await createTaskRemote(task.id, fields)).task.updatedAt),
+      rollback: () => void known.delete(task.id),
+    });
   }
   for (const { id, fields } of ops.patch) {
-    const before = known.get(id)!;
-    known.set(id, { ...before, ...fields });
-    enqueue(
-      async () => void versions.set(id, (await patchTaskRemote(id, fields, versions.get(id))).task.updatedAt),
-      () => void known.set(id, before),
-    );
+    let before: PlanTask;
+    steps.push({
+      apply: () => {
+        before = known.get(id)!;
+        known.set(id, { ...before, ...fields });
+      },
+      run: async () => void versions.set(id, (await patchTaskRemote(id, fields, versions.get(id))).task.updatedAt),
+      rollback: () => void known.set(id, before),
+    });
   }
-  for (const { id, steps } of ops.lifecycle) {
+  for (const { id, steps: sequence } of ops.lifecycle) {
     const target = byId.get(id)!;
-    for (const step of steps) {
-      const before = known.get(id)!;
-      known.set(id, { ...before, ...stateAfter(step, before, target) });
-      enqueue(
-        () => lifecycleRemote(id, step).then(() => undefined),
-        () => void known.set(id, before),
-      );
+    for (const step of sequence) {
+      let before: PlanTask;
+      steps.push({
+        apply: () => {
+          before = known.get(id)!;
+          known.set(id, { ...before, ...stateAfter(step, before, target) });
+        },
+        run: () => lifecycleRemote(id, step).then(() => undefined),
+        rollback: () => void known.set(id, before),
+      });
     }
   }
   for (const id of ops.remove) {
-    const before = known.get(id)!;
-    known.delete(id);
-    enqueue(
-      () =>
+    let before: PlanTask;
+    steps.push({
+      apply: () => {
+        before = known.get(id)!;
+        known.delete(id);
+      },
+      run: () =>
         deleteTaskRemote(id).then(
           () => undefined,
           (e: unknown) => {
@@ -152,18 +92,35 @@ export async function flush(): Promise<void> {
             throw e;
           },
         ),
-      () => void known.set(id, before),
-    );
+      rollback: () => void known.set(id, before),
+    });
   }
+  return steps;
 }
 
-/** The archive and delete times the server will have after one step (they are set by the server; the browser's own are close enough to compare states). */
-function stateAfter(step: LifecycleAction, before: PlanTask, target: PlanTask): Pick<PlanTask, "archivedAt" | "deletedAt"> {
-  const stamp = target.deletedAt ?? target.archivedAt ?? new Date().toISOString();
-  if (step === "archive") return { archivedAt: target.archivedAt ?? stamp, deletedAt: null };
-  if (step === "restore") return { archivedAt: null, deletedAt: null };
-  if (step === "delete") return { archivedAt: before.archivedAt ?? target.archivedAt ?? stamp, deletedAt: target.deletedAt ?? stamp };
-  return { archivedAt: before.archivedAt ?? target.archivedAt ?? stamp, deletedAt: null }; // undo
+const core = createSyncCore({
+  isRemote: () => usePlan.getState().remote,
+  subscribe: (onChange) => void usePlan.subscribe((state, prev) => state.tasks !== prev.tasks && onChange()),
+  plan,
+  // links point to notes by id: the notes that were just made or changed reach the server first
+  before: settleNotes,
+  onSettled: () => saveBase(),
+  messages: { offline: "Chưa lưu được lên máy chủ. Nexus sẽ thử lại.", conflict: "Việc này đã được sửa ở nơi khác. Đã tải bản mới nhất." },
+});
+
+export const setResyncHandler = core.setResync;
+export const pendingRequests = core.pending;
+export const hasUnsyncedChanges = core.unsynced;
+export const flush = core.flush;
+export const startTaskSync = core.start;
+
+/** For tests: forgets everything the engine knows and stops its timers. */
+export function resetTaskSync() {
+  core.reset();
+  known.clear();
+  versions.clear();
+  adopted = false;
+  applying = null;
 }
 
 /** A task as the server sent it, without the server's bookkeeping: what the browser keeps. */
@@ -213,7 +170,7 @@ function adopt(server: ServerTask[], local: PlanTask[], userId: string) {
   usePlan.getState().replaceFromServer(merged, userId);
   saveBase();
   // what the person changed here (offline, or in the first second after loading) goes to the server now, not after the pause
-  if (hasUnsyncedChanges()) schedule(0);
+  if (core.unsynced()) core.schedule(0);
 }
 
 const BACKUP_KEY = "nexus-plan-backup";
@@ -226,8 +183,6 @@ function backUp(tasks: PlanTask[], syncedFor: string | null) {
   }
 }
 
-let applying: Promise<void> | null = null;
-
 /**
  * Makes the browser agree with the server. The first time as a person: the owner's tasks that only exist in this browser are sent
  * to the server once (everybody else starts with what the server has; their old browser copy is kept aside, see backUp); a browser
@@ -237,25 +192,29 @@ let applying: Promise<void> | null = null;
 export function applyServerTasks(data: { userId: string; owner: boolean; tasks: ServerTask[] }): Promise<void> {
   if (applying) return applying;
   const run = (async () => {
-    const plan = usePlan.getState();
-    if (inflight > 0) return;
-    let local = plan.tasks;
+    const current = usePlan.getState();
+    if (core.pending() > 0) return;
+    let local = current.tasks;
     let server = data.tasks;
 
-    if (plan.syncedFor !== data.userId) {
-      const foreign = plan.syncedFor !== null;
+    if (current.syncedFor !== data.userId) {
+      const foreign = current.syncedFor !== null;
       const onServer = new Set(server.map((t) => t.id));
       const toSend = local.filter((t) => !onServer.has(t.id));
       known.clear();
       if (!foreign && data.owner && toSend.length) {
+        const idMap = new Map<string, string>();
         for (let i = 0; i < toSend.length; i += 500) {
           const chunk = toSend.slice(i, i + 500);
-          await importTasksRemote(chunk.map((t) => ({ localId: t.id, ...fieldsOf(t), archivedAt: t.archivedAt ?? null, deletedAt: t.deletedAt ?? null })));
+          const sent = await importTasksRemote(chunk.map((t) => ({ localId: t.id, ...fieldsOf(t), archivedAt: t.archivedAt ?? null, deletedAt: t.deletedAt ?? null })));
+          for (const m of sent?.tasks ?? []) idMap.set(m.localId, m.id);
         }
         server = await fetchAllTasks();
         local = server.map((s) => plainTask(s));
+        // the streak remembers which tasks were done today by id: they have the server's ids now
+        if (idMap.size) useStreak.setState((s) => ({ todayTaskIds: s.todayTaskIds.map((id) => idMap.get(id) ?? id) }));
       } else {
-        if (local.length) backUp(local, plan.syncedFor);
+        if (local.length) backUp(local, current.syncedFor);
         local = [];
       }
     } else if (!adopted) {
