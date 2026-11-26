@@ -1,0 +1,360 @@
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
+import { deckItems, decks, documents, subjects } from "@/db/schema";
+import type { Db, Tx } from "@/db/types";
+import { live } from "@/db/scope";
+import { isUuid, withUser } from "@/db/with-user";
+
+/**
+ * Học tập on the server: decks with their cards or questions (and where each one is in the spaced repetition), the documents the
+ * person added, and the numbers of Tiến độ. Everything goes through withUser(), so a person only ever reaches their own rows.
+ */
+
+export const MAX_DECKS = 200;
+export const MAX_ITEMS_PER_DECK = 500;
+/** What one person may keep: at most this many documents and this many bytes in all (the bucket's free space is shared by everybody). */
+export const MAX_DOCUMENTS = 100;
+export const MAX_DOCUMENT_BYTES_PER_USER = 200 * 1024 * 1024;
+const mb = (bytes: number) => `${Math.max(0.1, Math.round(bytes / 104_857.6) / 10)} MB`;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** 'YYYY-MM-DD' that is a real calendar day. */
+export const isRealDay = (day: string) => DAY.test(day) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
+
+const codeOf = (x: unknown) => (x && typeof x === "object" && "code" in x ? (x as { code?: unknown }).code : undefined);
+const hasCode = (e: unknown, code: string) => codeOf(e) === code || codeOf((e as { cause?: unknown } | null)?.cause) === code;
+
+export type ItemRecord = {
+  id: string;
+  q: string;
+  a: string;
+  opts?: string[];
+  ans?: number;
+  ex?: string;
+  ease: number;
+  ivl: number;
+  /** The day it is due, 'YYYY-MM-DD'. */
+  dueDate: string;
+};
+export type ItemInput = Omit<ItemRecord, "id"> & { id?: string };
+export type DeckRecord = {
+  id: string;
+  subjectId: string | null;
+  title: string;
+  kind: "cards" | "quiz";
+  items: ItemRecord[];
+  /** When it was last studied (ISO), null = never. */
+  lastAt: string | null;
+  archivedAt: string | null;
+  deletedAt: string | null;
+};
+export type DeckInput = { subjectId: string | null; title: string; kind: "cards" | "quiz"; items: ItemInput[]; lastAt?: string | null };
+
+const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
+  id: r.id,
+  q: r.question,
+  a: r.answer,
+  ...(r.options ? { opts: r.options } : {}),
+  ...(r.answerIndex !== null ? { ans: r.answerIndex } : {}),
+  ...(r.explanation ? { ex: r.explanation } : {}),
+  ease: r.ease,
+  ivl: r.intervalDays,
+  dueDate: r.dueDate,
+});
+
+const toDeck = (d: typeof decks.$inferSelect, items: (typeof deckItems.$inferSelect)[]): DeckRecord => ({
+  id: d.id,
+  subjectId: d.subjectId,
+  title: d.title,
+  kind: d.kind === "quiz" ? "quiz" : "cards",
+  items: items.filter((i) => i.deckId === d.id).map(toItem),
+  lastAt: d.lastAt ? d.lastAt.toISOString() : null,
+  archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
+  deletedAt: d.deletedAt ? d.deletedAt.toISOString() : null,
+});
+
+/** A subject must be this person's (or none); anything else is "not found". */
+async function assertOwnSubject(tx: Tx, userId: string, subjectId: string | null | undefined) {
+  if (subjectId === null || subjectId === undefined) return;
+  if (!isUuid(subjectId)) throw new NotFoundError("subject");
+  const [row] = await tx.select({ id: subjects.id }).from(subjects).where(and(eq(subjects.userId, userId), eq(subjects.id, subjectId)));
+  if (!row) throw new NotFoundError("subject");
+}
+
+const itemRow = (userId: string, deckId: string, i: ItemInput, position: number) => ({
+  ...(i.id ? { id: i.id } : {}),
+  userId,
+  deckId,
+  position,
+  question: i.q,
+  answer: i.a,
+  options: i.opts ?? null,
+  answerIndex: i.ans ?? null,
+  explanation: i.ex ?? null,
+  ease: i.ease,
+  intervalDays: i.ivl,
+  dueDate: i.dueDate,
+});
+
+/** The person's decks with their items. `scope: "all"` also returns the archived and the deleted ones (the browser needs them for Lưu trữ and Hoàn tác). */
+export async function listDecks(db: Db, userId: string, opts: { scope?: "live" | "all" } = {}): Promise<DeckRecord[]> {
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(decks)
+      .where(and(eq(decks.userId, userId), opts.scope === "all" ? undefined : live(decks)))
+      .orderBy(asc(decks.createdAt), asc(decks.id));
+    if (!rows.length) return [];
+    const items = await tx
+      .select()
+      .from(deckItems)
+      .where(and(eq(deckItems.userId, userId), inArray(deckItems.deckId, rows.map((r) => r.id))))
+      .orderBy(asc(deckItems.position), asc(deckItems.id));
+    return rows.map((r) => toDeck(r, items));
+  });
+}
+
+/** A new deck with its items (the browser may send the uuids it already shows; an id already used, by anybody, is a ConflictError). */
+export async function createDeck(db: Db, userId: string, input: DeckInput, opts: { id?: string } = {}): Promise<DeckRecord> {
+  if (opts.id !== undefined && !isUuid(opts.id)) throw new NotFoundError("id");
+  if (input.items.length > MAX_ITEMS_PER_DECK) throw new InvalidError("items", "Bộ thẻ có quá nhiều mục.");
+  try {
+    return await withUser(db, userId, async (tx) => {
+      await assertOwnSubject(tx, userId, input.subjectId);
+      const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(decks).where(eq(decks.userId, userId));
+      if (Number(count) >= MAX_DECKS) throw new InvalidError("title", "Bạn đã có quá nhiều bộ thẻ.");
+      const [deck] = await tx
+        .insert(decks)
+        .values({ ...(opts.id ? { id: opts.id } : {}), userId, subjectId: input.subjectId, title: input.title, kind: input.kind, lastAt: input.lastAt ? new Date(input.lastAt) : null })
+        .returning();
+      const items = input.items.length ? await tx.insert(deckItems).values(input.items.map((i, p) => itemRow(userId, deck.id, i, p))).returning() : [];
+      return toDeck(deck, items);
+    });
+  } catch (e) {
+    if (hasCode(e, "23505")) throw new ConflictError();
+    throw e;
+  }
+}
+
+export type DeckPatch = { title?: string; subjectId?: string | null; lastAt?: string | null };
+
+/** null when the deck is not this person's. */
+export async function updateDeck(db: Db, userId: string, id: string, patch: DeckPatch): Promise<DeckRecord | null> {
+  if (!isUuid(id)) return null;
+  return withUser(db, userId, async (tx) => {
+    await assertOwnSubject(tx, userId, patch.subjectId);
+    const set: Partial<typeof decks.$inferInsert> = { updatedAt: new Date() };
+    if (patch.title !== undefined) set.title = patch.title;
+    if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
+    if (patch.lastAt !== undefined) set.lastAt = patch.lastAt ? new Date(patch.lastAt) : null;
+    const [row] = await tx.update(decks).set(set).where(and(eq(decks.id, id), eq(decks.userId, userId), live(decks))).returning();
+    if (!row) return null;
+    const items = await tx.select().from(deckItems).where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, id))).orderBy(asc(deckItems.position), asc(deckItems.id));
+    return toDeck(row, items);
+  });
+}
+
+/** Where one item is in the spaced repetition. false when the deck or the item is not this person's. */
+export async function setItemState(db: Db, userId: string, deckId: string, itemId: string, state: { ease: number; ivl: number; dueDate: string }): Promise<boolean> {
+  if (!isUuid(deckId) || !isUuid(itemId) || !isRealDay(state.dueDate)) return false;
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx
+      .update(deckItems)
+      .set({ ease: state.ease, intervalDays: state.ivl, dueDate: state.dueDate, updatedAt: new Date() })
+      .where(and(eq(deckItems.id, itemId), eq(deckItems.deckId, deckId), eq(deckItems.userId, userId)))
+      .returning({ id: deckItems.id });
+    return rows.length > 0;
+  });
+}
+
+/** Deletes a deck and its items for good. true when a deck was deleted. */
+export async function deleteDeck(db: Db, userId: string, id: string): Promise<boolean> {
+  if (!isUuid(id)) return false;
+  return withUser(db, userId, async (tx) => {
+    const gone = await tx.delete(decks).where(and(eq(decks.id, id), eq(decks.userId, userId))).returning({ id: decks.id });
+    return gone.length > 0;
+  });
+}
+
+export type ImportDeck = DeckInput & { localId: string; archivedAt?: string | null; deletedAt?: string | null };
+
+/**
+ * Brings the decks of the owner's browser into their account, once: one transaction, at most 50, each with new uuids for the deck
+ * and its items, its schedule, and its archive and delete times. A subject that is not theirs becomes "no subject".
+ */
+export async function importDecks(db: Db, userId: string, items: ImportDeck[]): Promise<{ localId: string; id: string }[]> {
+  return withUser(db, userId, async (tx) => {
+    const own = new Set((await tx.select({ id: subjects.id }).from(subjects).where(eq(subjects.userId, userId))).map((s) => s.id));
+    const out: { localId: string; id: string }[] = [];
+    for (const d of items.slice(0, 50)) {
+      const [row] = await tx
+        .insert(decks)
+        .values({
+          userId,
+          subjectId: d.subjectId && own.has(d.subjectId) ? d.subjectId : null,
+          title: d.title,
+          kind: d.kind,
+          lastAt: d.lastAt ? new Date(d.lastAt) : null,
+          archivedAt: d.archivedAt ? new Date(d.archivedAt) : null,
+          deletedAt: d.deletedAt ? new Date(d.deletedAt) : null,
+        })
+        .returning({ id: decks.id });
+      const list = d.items.slice(0, MAX_ITEMS_PER_DECK);
+      if (list.length) await tx.insert(deckItems).values(list.map((i, p) => itemRow(userId, row.id, { ...i, id: undefined }, p)));
+      out.push({ localId: d.localId, id: row.id });
+    }
+    return out;
+  });
+}
+
+/* ---------- documents ---------- */
+
+export type DocumentRecord = {
+  id: string;
+  name: string;
+  subjectId: string | null;
+  /** "PDF", "PPTX", "DOCX" or "ẢNH". */
+  ext: string;
+  sizeBytes: number;
+  /** A file is stored for it (it can be opened). */
+  hasFile: boolean;
+  status: "uploading" | "ready" | "nofile";
+  createdAt: string;
+};
+type DocRow = typeof documents.$inferSelect;
+const toDocument = (r: DocRow): DocumentRecord => ({
+  id: r.id,
+  name: r.name,
+  subjectId: r.subjectId,
+  ext: r.ext,
+  sizeBytes: r.sizeBytes,
+  hasFile: r.status === "ready" && !!r.storageKey,
+  status: r.status === "ready" ? "ready" : r.status === "nofile" ? "nofile" : "uploading",
+  createdAt: r.createdAt.toISOString(),
+});
+
+/** The documents the person can use: the ones with a file there, and the ones noted down with no file. A file still being uploaded is not listed. */
+export async function listDocuments(db: Db, userId: string): Promise<DocumentRecord[]> {
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(documents)
+      .where(and(eq(documents.userId, userId), sql`${documents.status} <> 'uploading'`))
+      .orderBy(asc(documents.createdAt), asc(documents.id));
+    return rows.map(toDocument);
+  });
+}
+
+/** A document about to be uploaded (status 'uploading'), or noted down with no file. `storageKey` is made by the route, from the person's id and this id. */
+export async function createDocument(
+  db: Db,
+  userId: string,
+  input: { id: string; name: string; ext: string; sizeBytes: number; subjectId: string | null; storageKey: string | null },
+): Promise<DocumentRecord> {
+  if (!isUuid(input.id)) throw new NotFoundError("id");
+  try {
+    return await withUser(db, userId, async (tx) => {
+      await assertOwnSubject(tx, userId, input.subjectId);
+      // an upload that never finished (the browser was closed, the network dropped) stops counting after an hour
+      const [{ count, bytes }] = await tx
+        .select({ count: sql<number>`count(*)::int`, bytes: sql<number>`coalesce(sum(${documents.sizeBytes}), 0)::bigint` })
+        .from(documents)
+        .where(and(eq(documents.userId, userId), sql`(${documents.status} <> 'uploading' or ${documents.createdAt} > now() - interval '1 hour')`));
+      if (Number(count) >= MAX_DOCUMENTS) throw new InvalidError("size", `Bạn đã có ${MAX_DOCUMENTS} tài liệu, là mức tối đa. Hãy xóa bớt rồi thử lại.`);
+      if (Number(bytes) + input.sizeBytes > MAX_DOCUMENT_BYTES_PER_USER) {
+        throw new InvalidError("size", `Không đủ chỗ: bạn đã dùng ${mb(Number(bytes))} trên ${mb(MAX_DOCUMENT_BYTES_PER_USER)}. Hãy xóa bớt tài liệu rồi thử lại.`);
+      }
+      const [row] = await tx
+        .insert(documents)
+        .values({ id: input.id, userId, subjectId: input.subjectId, name: input.name, ext: input.ext, sizeBytes: input.sizeBytes, storageKey: input.storageKey, status: input.storageKey ? "uploading" : "nofile" })
+        .returning();
+      return toDocument(row);
+    });
+  } catch (e) {
+    if (hasCode(e, "23505")) throw new ConflictError();
+    throw e;
+  }
+}
+
+/** The storage key of one of the person's documents (null when it is not theirs or has no file). */
+export async function getDocumentKey(db: Db, userId: string, id: string): Promise<{ key: string; name: string; status: string } | null> {
+  if (!isUuid(id)) return null;
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx.select().from(documents).where(and(eq(documents.id, id), eq(documents.userId, userId)));
+    return row?.storageKey ? { key: row.storageKey, name: row.name, status: row.status } : null;
+  });
+}
+
+/** The file has arrived (the route checked it in storage): the document can be used. null when it is not the person's. */
+export async function markDocumentReady(db: Db, userId: string, id: string, sizeBytes: number): Promise<DocumentRecord | null> {
+  if (!isUuid(id)) return null;
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx
+      .update(documents)
+      .set({ status: "ready", sizeBytes })
+      .where(and(eq(documents.id, id), eq(documents.userId, userId), sql`${documents.storageKey} is not null`))
+      .returning();
+    return row ? toDocument(row) : null;
+  });
+}
+
+/** Removes the row of a document (and returns its key, so the route can remove the file). null when it is not the person's. */
+export async function deleteDocument(db: Db, userId: string, id: string): Promise<{ key: string | null } | null> {
+  if (!isUuid(id)) return null;
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx.delete(documents).where(and(eq(documents.id, id), eq(documents.userId, userId))).returning({ key: documents.storageKey });
+    return row ? { key: row.key } : null;
+  });
+}
+
+/** Documents noted down in the owner's browser (no file), brought in once. A subject that is not theirs becomes "no subject". */
+export async function importDocuments(
+  db: Db,
+  userId: string,
+  items: { localId: string; name: string; ext: string; subjectId: string | null; addedAt?: string | null }[],
+): Promise<{ localId: string; id: string }[]> {
+  return withUser(db, userId, async (tx) => {
+    const own = new Set((await tx.select({ id: subjects.id }).from(subjects).where(eq(subjects.userId, userId))).map((s) => s.id));
+    const out: { localId: string; id: string }[] = [];
+    for (const d of items.slice(0, 200)) {
+      const [row] = await tx
+        .insert(documents)
+        .values({ userId, subjectId: d.subjectId && own.has(d.subjectId) ? d.subjectId : null, name: d.name, ext: d.ext, status: "nofile", ...(d.addedAt ? { createdAt: new Date(d.addedAt) } : {}) })
+        .returning({ id: documents.id });
+      out.push({ localId: d.localId, id: row.id });
+    }
+    return out;
+  });
+}
+
+/* ---------- review numbers ---------- */
+
+export type TallyRecord = { day: string; subjectId: string | null; n: number; right: number };
+
+/** The numbers of the last `days` days (60 by default, what the browser keeps). */
+export async function listTally(db: Db, userId: string, opts: { days?: number } = {}): Promise<TallyRecord[]> {
+  const days = Math.min(Math.max(1, Math.floor(opts.days ?? 60)), 400);
+  return withUser(db, userId, async (tx) => {
+    const res = await tx.execute(
+      sql`select day::text as day, subject_id as "subjectId", n, "right" from review_tally where user_id = ${userId} and day > current_date - ${days}::int order by day, subject_id nulls first`,
+    );
+    return (res.rows as { day: string; subjectId: string | null; n: number; right: number }[]).map((r) => ({ day: r.day, subjectId: r.subjectId, n: Number(r.n), right: Number(r.right) }));
+  });
+}
+
+/** Sets what was reviewed on one day for one subject (null = none); 0 items removes the entry. `right` cannot be more than `n`. */
+export async function setTally(db: Db, userId: string, entry: TallyRecord): Promise<void> {
+  if (!isRealDay(entry.day) || (entry.subjectId !== null && !isUuid(entry.subjectId))) throw new NotFoundError("tally");
+  if (entry.right > entry.n || entry.n < 0 || entry.right < 0) throw new InvalidError("right", "Số lần nhớ đúng không thể nhiều hơn số lần ôn.");
+  await withUser(db, userId, async (tx) => {
+    await assertOwnSubject(tx, userId, entry.subjectId);
+    const nil = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
+    if (entry.n === 0) {
+      await tx.execute(sql`delete from review_tally where user_id = ${userId} and day = ${entry.day}::date and coalesce(subject_id, ${nil}) = coalesce(${entry.subjectId}::uuid, ${nil})`);
+      return;
+    }
+    await tx.execute(sql`
+      insert into review_tally (user_id, day, subject_id, n, "right") values (${userId}, ${entry.day}::date, ${entry.subjectId}::uuid, ${entry.n}, ${entry.right})
+      on conflict (user_id, day, (coalesce(subject_id, ${nil}))) do update set n = excluded.n, "right" = excluded."right"`);
+  });
+}

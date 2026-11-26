@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { habitLogs, habits } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { live, notDeleted } from "@/db/scope";
@@ -14,6 +15,8 @@ export type HabitRecord = {
   unit: string;
   log: Record<string, number>;
   archivedAt?: string;
+  /** Only listed with `scope: "all"`: the browser keeps deleted habits for 24 hours so "Hoàn tác" works. */
+  deletedAt?: string;
 };
 export type HabitInput = Pick<HabitRecord, "name" | "color" | "days" | "target" | "unit">;
 
@@ -28,15 +31,24 @@ const toRecord = (h: typeof habits.$inferSelect, logs: (typeof habitLogs.$inferS
   unit: h.unit,
   log: Object.fromEntries(logs.filter((l) => l.habitId === h.id).map((l) => [l.day, l.value])),
   ...(h.archivedAt ? { archivedAt: h.archivedAt.toISOString() } : {}),
+  ...(h.deletedAt ? { deletedAt: h.deletedAt.toISOString() } : {}),
 });
+
+/** A habit is created with at most this many days of history, and a person has at most this many habits. */
+export const MAX_HABITS = 200;
+const codeOf = (x: unknown) => (x && typeof x === "object" && "code" in x ? (x as { code?: unknown }).code : undefined);
+const isUniqueViolation = (e: unknown) => codeOf(e) === "23505" || codeOf((e as { cause?: unknown } | null)?.cause) === "23505";
+
+/** 'YYYY-MM-DD' that is a real calendar day. */
+export const isRealDay = (day: string) => DAY.test(day) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 
 /**
  * The habits in use. `includeArchived` also returns the ones put away, with their whole history: progress and the streak
  * keep counting a habit's past while it is archived. Deleted habits are never returned.
  */
-export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean } = {}): Promise<HabitRecord[]> {
+export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean; includeDeleted?: boolean } = {}): Promise<HabitRecord[]> {
   return withUser(db, userId, async (tx) => {
-    const scope = opts.includeArchived ? notDeleted(habits) : live(habits);
+    const scope = opts.includeDeleted ? undefined : opts.includeArchived ? notDeleted(habits) : live(habits);
     const rows = await tx.select().from(habits).where(and(eq(habits.userId, userId), scope)).orderBy(asc(habits.position), asc(habits.createdAt));
     if (!rows.length) return [];
     const logs = await tx
@@ -57,18 +69,32 @@ export async function getHabit(db: Db, userId: string, id: string): Promise<Habi
   });
 }
 
-export async function createHabit(db: Db, userId: string, input: HabitInput): Promise<HabitRecord> {
-  return withUser(db, userId, async (tx) => {
-    const [{ next }] = await tx
-      .select({ next: sql<number>`coalesce(max(${habits.position}), 0) + 1` })
-      .from(habits)
-      .where(eq(habits.userId, userId));
-    const [row] = await tx
-      .insert(habits)
-      .values({ userId, name: input.name, color: input.color, days: input.days, target: input.target, unit: input.target > 0 ? input.unit : "", position: Number(next) })
-      .returning();
-    return toRecord(row, []);
-  });
+/**
+ * A new habit; the client may send the uuid it already shows (an id already used, by anybody, is a ConflictError) and the days of
+ * history it already has. At most 200 habits per person.
+ */
+export async function createHabit(db: Db, userId: string, input: HabitInput, opts: { id?: string; log?: Record<string, number> } = {}): Promise<HabitRecord> {
+  if (opts.id !== undefined && !isUuid(opts.id)) throw new NotFoundError("id");
+  try {
+    return await withUser(db, userId, async (tx) => {
+      const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(habits).where(eq(habits.userId, userId));
+      if (Number(count) >= MAX_HABITS) throw new InvalidError("name", "Bạn đã có quá nhiều thói quen.");
+      const [{ next }] = await tx
+        .select({ next: sql<number>`coalesce(max(${habits.position}), 0) + 1` })
+        .from(habits)
+        .where(eq(habits.userId, userId));
+      const [row] = await tx
+        .insert(habits)
+        .values({ ...(opts.id ? { id: opts.id } : {}), userId, name: input.name, color: input.color, days: input.days, target: input.target, unit: input.target > 0 ? input.unit : "", position: Number(next) })
+        .returning();
+      const entries = Object.entries(opts.log ?? {}).filter(([day, value]) => isRealDay(day) && value > 0);
+      if (entries.length) await tx.insert(habitLogs).values(entries.map(([day, value]) => ({ userId, habitId: row.id, day, value: Math.round(value) })));
+      return toRecord(row, entries.map(([day, value]) => ({ userId, habitId: row.id, day, value: Math.round(value) })));
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new ConflictError();
+    throw e;
+  }
 }
 
 /** null when the habit is not this person's. */
@@ -102,7 +128,7 @@ export async function deleteHabit(db: Db, userId: string, id: string): Promise<b
 
 /** Records `value` for a day (0 or less clears it). false when the habit is not this person's or the day is not 'YYYY-MM-DD'. */
 export async function setHabitLog(db: Db, userId: string, habitId: string, day: string, value: number): Promise<boolean> {
-  if (!isUuid(habitId) || !DAY.test(day)) return false;
+  if (!isUuid(habitId) || !isRealDay(day)) return false;
   return withUser(db, userId, async (tx) => {
     const [own] = await tx.select({ id: habits.id }).from(habits).where(and(eq(habits.id, habitId), eq(habits.userId, userId), live(habits)));
     if (!own) return false;
@@ -115,5 +141,42 @@ export async function setHabitLog(db: Db, userId: string, habitId: string, day: 
         .onConflictDoUpdate({ target: [habitLogs.userId, habitLogs.habitId, habitLogs.day], set: { value: Math.round(value) } });
     }
     return true;
+  });
+}
+
+export type ImportHabit = HabitInput & { localId: string; log: Record<string, number>; archivedAt?: string | null; deletedAt?: string | null };
+
+/**
+ * Brings the habits of the owner's browser into their account, once: one transaction, at most 100, each with a new uuid and its
+ * whole history, archived and deleted times kept. Returns the new id for each local id.
+ */
+export async function importHabits(db: Db, userId: string, items: ImportHabit[]): Promise<{ localId: string; id: string }[]> {
+  return withUser(db, userId, async (tx) => {
+    const [{ next }] = await tx
+      .select({ next: sql<number>`coalesce(max(${habits.position}), 0) + 1` })
+      .from(habits)
+      .where(eq(habits.userId, userId));
+    let position = Number(next);
+    const out: { localId: string; id: string }[] = [];
+    for (const item of items.slice(0, 100)) {
+      const [row] = await tx
+        .insert(habits)
+        .values({
+          userId,
+          name: item.name,
+          color: item.color,
+          days: item.days,
+          target: item.target,
+          unit: item.target > 0 ? item.unit : "",
+          position: position++,
+          archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
+          deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,
+        })
+        .returning({ id: habits.id });
+      const entries = Object.entries(item.log).filter(([day, value]) => isRealDay(day) && value > 0);
+      if (entries.length) await tx.insert(habitLogs).values(entries.map(([day, value]) => ({ userId, habitId: row.id, day, value: Math.round(value) })));
+      out.push({ localId: item.localId, id: row.id });
+    }
+    return out;
   });
 }

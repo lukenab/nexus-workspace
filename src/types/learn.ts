@@ -43,6 +43,8 @@ export type LearnDoc = {
   ext: string;
   /** When it was added (ms). */
   addedAt: number;
+  /** With a server: a file is stored for it and can be opened. */
+  hasFile?: boolean;
 };
 
 /** What was reviewed on one day for one subject. */

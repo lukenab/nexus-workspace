@@ -13,6 +13,7 @@ import {
 import { seedHabits } from "@/data/sample-habits";
 import { isLive, live, type Lifecycle } from "@/lib/archive";
 import { habitDayKey, isDone, steppedValue, toggledValue, withLogValue } from "@/lib/habits";
+import { databaseOn } from "@/lib/db-flag";
 import { habitsRepo } from "@/lib/habits-repo";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
@@ -22,6 +23,12 @@ import type { Habit } from "@/types/habits";
 type HabitsState = {
   /** Persisted. */
   habits: Habit[];
+  /** Demo habits are made once, on the client, and never with a server (a new person starts with none). */
+  seeded: boolean;
+  /** Persisted: who the habits above were last synced with (users.id), so another person on this browser never inherits them. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with these habits; changes are sent to it (lib/habits-sync-run.ts). */
+  remote: boolean;
   /** Session only: the habit shown in "Chi tiết" (the first one when it is empty or gone). */
   selectedId: string;
   /** Session only: the edit panel of "Chi tiết" is open. */
@@ -29,6 +36,9 @@ type HabitsState = {
 };
 
 type HabitsActions = {
+  seedIfNeeded: () => void;
+  /** The server's habits become this browser's, and from now on changes are sent to the server too. */
+  replaceFromServer: (habits: Habit[], userId: string) => void;
   /** Creates a habit (every day, tick once), selects it, and returns its id. */
   addHabit: (name?: string) => string;
   updateHabit: (id: string, patch: Partial<Omit<Habit, "id" | "log">>) => void;
@@ -47,7 +57,7 @@ type HabitsActions = {
   purgeDeleted: (cutoffMs: number) => string[];
 };
 
-const newId = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const newId = () => crypto.randomUUID();
 const streakKey = (id: string) => `habit:${id}`;
 
 /**
@@ -77,9 +87,18 @@ export const useHabits = create<HabitsState & HabitsActions>()(
       };
 
       return {
-        habits: SEED_DEMO ? seedHabits(habitDayKey(new Date())) : [],
+        habits: [],
+        seeded: false,
+        syncedFor: null,
+        remote: false,
         selectedId: "",
         editing: false,
+
+        seedIfNeeded: () => {
+          if (get().seeded) return;
+          set({ seeded: true, habits: SEED_DEMO && !databaseOn() ? seedHabits(habitDayKey(new Date())) : [] });
+        },
+        replaceFromServer: (habits, userId) => set((s) => ({ habits, syncedFor: userId, remote: true, seeded: true, selectedId: habits.some((h) => h.id === s.selectedId) ? s.selectedId : "" })),
 
         addHabit: (name = NEW_HABIT_NAME) => {
           const id = newId();
@@ -145,12 +164,15 @@ export const useHabits = create<HabitsState & HabitsActions>()(
     },
     {
       name: STORAGE_KEYS.habits,
-      version: 1,
+      version: 2,
+      // What was saved before demo habits were made on the client is somebody's own data: never replace it with demos.
+      migrate: (persisted) => ({ ...(persisted as object), seeded: true }) as HabitsState & HabitsActions,
       storage: createJSONStorage(() => habitsRepo),
       // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
       skipHydration: true,
       // What is saved wins over the demo habits, so deleting them all stays deleted.
-      partialize: (s) => ({ habits: s.habits }),
+      partialize: (s) => ({ habits: s.habits, seeded: s.seeded, syncedFor: s.syncedFor }),
+      onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),
 );

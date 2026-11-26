@@ -13,153 +13,80 @@ import {
   type ServerCategory,
   type ServerNote,
 } from "@/lib/notes-api";
-import { diffNotes, isEmptyNoteOps, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, toCategoryId } from "@/lib/notes-sync";
-import { withRetry } from "@/lib/sync-retry";
+import { diffNotes, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, toCategoryId } from "@/lib/notes-sync";
+import { chunkBySize, createSyncCore, type Step } from "@/lib/sync-core";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
-import { useUi } from "@/stores/ui-store";
 import type { Note, NoteCategory } from "@/types/nexus";
 
 /**
  * Keeps the server's copy of the person's notes and categories in step with the browser's. The same idea as the tasks
- * (lib/tasks-sync-run.ts): it watches the store, works out what differs from what the server was last known to hold, sends it a
- * moment after the last change (so typing is sent once, not per letter) one request after another, and the server stays the truth.
- * A category is sent before the notes that are in it.
+ * (lib/tasks-sync-run.ts), through the shared engine (lib/sync-core.ts): it works out what differs from what the server was last
+ * known to hold and sends it; the server stays the truth. A category is sent before the notes that are in it.
  */
-
-const DEBOUNCE_MS = 600;
-const RETRY_NETWORK_MS = 15_000;
-const IMPORT_CHUNK_NOTES = 100;
-const IMPORT_CHUNK_CHARS = 180_000;
 
 const known = new Map<string, Note>();
 const versions = new Map<string, string>();
 let knownCats = new Set<string>();
-
-let timer: ReturnType<typeof setTimeout> | undefined;
-let chain: Promise<void> = Promise.resolve();
-let inflight = 0;
-let started = false;
-let informed = false;
 let adopted = false;
-let resyncHandler: (() => void) | null = null;
 let applying: Promise<void> | null = null;
 
-export const setNotesResyncHandler = (fn: (() => void) | null) => void (resyncHandler = fn);
-export const pendingNoteRequests = () => inflight;
-
-const unsynced = () => {
-  const { notes, categories } = useNotes.getState();
-  return !isEmptyNoteOps(diffNotes(known, notes)) || newCategories(knownCats, categories).length > 0;
-};
-export const hasUnsyncedNotes = unsynced;
-
-/** For tests: forgets everything the engine knows and stops its timers. */
-export function resetNoteSync() {
-  clearTimeout(timer);
-  known.clear();
-  versions.clear();
-  knownCats = new Set();
-  chain = Promise.resolve();
-  inflight = 0;
-  informed = false;
-  adopted = false;
-  applying = null;
-}
-
-const schedule = (ms = DEBOUNCE_MS) => {
-  clearTimeout(timer);
-  timer = setTimeout(() => void flush(), ms);
-};
-
-/** Starts watching the notes (once). Changes are sent only while the store says the server has been reached. */
-export function startNoteSync() {
-  if (started || typeof document === "undefined") return;
-  started = true;
-  useNotes.subscribe((state, prev) => {
-    if (state.remote && (state.notes !== prev.notes || state.categories !== prev.categories)) schedule();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && useNotes.getState().remote) void flush();
-  });
-}
-
-function fail(error: unknown, rollback: () => void) {
-  const notify = useUi.getState().notify;
-  if (error instanceof ApiClientError && (error.status === 0 || error.status >= 500)) {
-    rollback();
-    if (!informed) notify("Chưa lưu được ghi chú lên máy chủ. Nexus sẽ thử lại.");
-    informed = true;
-    schedule(RETRY_NETWORK_MS);
-    return;
-  }
-  const message = error instanceof ApiClientError ? (error.status === 409 && error.code === "conflict" ? "Ghi chú này đã được sửa ở nơi khác. Đã tải bản mới nhất." : error.message) : "Không lưu được thay đổi.";
-  notify(message);
-  resyncHandler?.();
-}
-
-function enqueue(run: () => Promise<void>, rollback: () => void) {
-  inflight++;
-  chain = chain
-    .then(() => withRetry(run))
-    .then(() => void (informed = false))
-    .catch((error: unknown) => fail(error, rollback))
-    .finally(() => {
-      inflight--;
-      if (inflight === 0) saveBase();
-    });
-}
-
-/** Sends what differs between the browser and the server now. */
-export async function flush(): Promise<void> {
+function plan(): Step[] {
   const store = useNotes.getState();
-  if (!store.remote) return;
+  const steps: Step[] = [];
 
   for (const c of newCategories(knownCats, store.categories)) {
-    knownCats.add(c.id);
-    enqueue(
-      async () => void (await createCategoryRemote({ id: c.id, name: c.name, color: c.color })),
-      () => void knownCats.delete(c.id),
-    );
+    steps.push({
+      apply: () => void knownCats.add(c.id),
+      run: async () => void (await createCategoryRemote({ id: c.id, name: c.name, color: c.color })),
+      rollback: () => void knownCats.delete(c.id),
+    });
   }
 
   const ops = diffNotes(known, store.notes);
-  if (isEmptyNoteOps(ops)) return;
   const byId = new Map(store.notes.map((n) => [n.id, n]));
-
   for (const note of ops.create) {
     const fields = noteFieldsOf(note);
-    known.set(note.id, { ...note, archivedAt: null, deletedAt: null });
-    enqueue(
-      async () => void versions.set(note.id, (await createNoteRemote(note.id, fields, note.src === "gmail" ? "gmail" : "manual")).note.updatedAt),
-      () => void known.delete(note.id),
-    );
+    steps.push({
+      apply: () => void known.set(note.id, { ...note, archivedAt: null, deletedAt: null }),
+      run: async () => void versions.set(note.id, (await createNoteRemote(note.id, fields, note.src === "gmail" ? "gmail" : "manual")).note.updatedAt),
+      rollback: () => void known.delete(note.id),
+    });
   }
   for (const { id, fields } of ops.patch) {
-    const before = known.get(id)!;
-    known.set(id, applyFields(before, fields));
-    enqueue(
-      async () => void versions.set(id, (await patchNoteRemote(id, fields, versions.get(id))).note.updatedAt),
-      () => void known.set(id, before),
-    );
+    let before: Note;
+    steps.push({
+      apply: () => {
+        before = known.get(id)!;
+        known.set(id, applyFields(before, fields));
+      },
+      run: async () => void versions.set(id, (await patchNoteRemote(id, fields, versions.get(id))).note.updatedAt),
+      rollback: () => void known.set(id, before),
+    });
   }
-  for (const { id, steps } of ops.lifecycle) {
+  for (const { id, steps: sequence } of ops.lifecycle) {
     const target = byId.get(id)!;
-    for (const step of steps) {
-      const before = known.get(id)!;
-      known.set(id, { ...before, ...stateAfter(step, before, target) });
-      enqueue(
-        () => lifecycleNoteRemote(id, step).then(() => undefined),
-        () => void known.set(id, before),
-      );
+    for (const step of sequence) {
+      let before: Note;
+      steps.push({
+        apply: () => {
+          before = known.get(id)!;
+          known.set(id, { ...before, ...stateAfter(step, before, target) });
+        },
+        run: () => lifecycleNoteRemote(id, step).then(() => undefined),
+        rollback: () => void known.set(id, before),
+      });
     }
   }
   for (const id of ops.remove) {
-    const before = known.get(id)!;
-    known.delete(id);
-    enqueue(
-      () =>
+    let before: Note;
+    steps.push({
+      apply: () => {
+        before = known.get(id)!;
+        known.delete(id);
+      },
+      run: () =>
         deleteNoteRemote(id).then(
           () => undefined,
           (e: unknown) => {
@@ -167,19 +94,39 @@ export async function flush(): Promise<void> {
             throw e;
           },
         ),
-      () => void known.set(id, before),
-    );
+      rollback: () => void known.set(id, before),
+    });
   }
+  return steps;
 }
 
+const core = createSyncCore({
+  isRemote: () => useNotes.getState().remote,
+  subscribe: (onChange) => void useNotes.subscribe((state, prev) => (state.notes !== prev.notes || state.categories !== prev.categories) && onChange()),
+  plan,
+  onSettled: () => saveBase(),
+  messages: { offline: "Chưa lưu được ghi chú lên máy chủ. Nexus sẽ thử lại.", conflict: "Ghi chú này đã được sửa ở nơi khác. Đã tải bản mới nhất." },
+});
+
+export const setNotesResyncHandler = core.setResync;
+export const pendingNoteRequests = core.pending;
+export const hasUnsyncedNotes = core.unsynced;
+export const flush = core.flush;
+export const startNoteSync = core.start;
 /**
  * Waits until what the browser changed in the notes has reached the server. The tasks wait for this before they send their links,
  * so that a link never reaches the server before the note it points to.
  */
-export async function settleNotes(): Promise<void> {
-  if (!useNotes.getState().remote) return;
-  await flush();
-  await chain;
+export const settleNotes = core.settle;
+
+/** For tests: forgets everything the engine knows and stops its timers. */
+export function resetNoteSync() {
+  core.reset();
+  known.clear();
+  versions.clear();
+  knownCats = new Set();
+  adopted = false;
+  applying = null;
 }
 
 /** The note as the server will hold it after a patch (a category change keeps `cat` in the browser's own words). */
@@ -258,27 +205,11 @@ function adopt(serverNotes: ServerNote[], serverCats: ServerCategory[], local: {
   useNotes.getState().replaceFromServer(notes, categories, userId);
   saveBase();
   // what the person changed here (offline, or in the first second after loading) goes to the server now, not after the pause
-  if (unsynced()) schedule(0);
+  if (core.unsynced()) core.schedule(0);
 }
 
 /** Splits notes into calls the server accepts: at most 100 notes and about 180 KB of text each. */
-export function chunkNotes<T>(items: T[]): T[][] {
-  const out: T[][] = [];
-  let cur: T[] = [];
-  let size = 0;
-  for (const item of items) {
-    const n = JSON.stringify(item).length;
-    if (cur.length && (cur.length >= IMPORT_CHUNK_NOTES || size + n > IMPORT_CHUNK_CHARS)) {
-      out.push(cur);
-      cur = [];
-      size = 0;
-    }
-    cur.push(item);
-    size += n;
-  }
-  if (cur.length) out.push(cur);
-  return out;
-}
+export const chunkNotes = <T,>(items: T[]): T[][] => chunkBySize(items);
 
 /**
  * The owner's notes and categories that only exist in this browser are sent once. The tasks that link to those notes are re-pointed
@@ -319,7 +250,7 @@ export function applyServerNotes(data: { userId: string; owner: boolean; notes: 
   if (applying) return applying;
   const run = (async () => {
     const store = useNotes.getState();
-    if (inflight > 0) return;
+    if (core.pending() > 0) return;
     let local = { notes: store.notes, categories: store.categories };
     let serverNotes = data.notes;
     let serverCats = data.categories;

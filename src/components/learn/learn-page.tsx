@@ -9,7 +9,9 @@ import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
+import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
 import { buildQueue } from "@/lib/learn";
@@ -22,7 +24,10 @@ export function LearnPage() {
   const { today, decks, docs, log, subjects, byId } = useLearnView();
   const createSubject = useSubjects((s) => s.create);
   const addDoc = useLearn((s) => s.addDoc);
+  const removeDoc = useLearn((s) => s.removeDoc);
   const notify = useUi((s) => s.notify);
+  const hasServer = useDatabaseOn();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<LearnTab>("review");
   const [subject, setSubject] = useState(ALL_SUBJECTS);
@@ -80,7 +85,12 @@ export function LearnPage() {
     if (activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subjectId) setSubject(deck.subjectId ?? ALL_SUBJECTS);
     selectTab("decks");
   };
+  /** With a server the person picks a real file; the file goes to the private bucket (lib/documents-upload.ts). */
   const onAddDoc = () => {
+    if (hasServer) {
+      fileInput.current?.click();
+      return;
+    }
     const n = docs.filter((d) => d.name.startsWith("Tài liệu mới")).length + 1;
     addDoc({
       id: `f${Date.now().toString(36)}`,
@@ -91,6 +101,30 @@ export function LearnPage() {
       addedAt: Date.now(),
     });
     notify(LEARN_COPY.docAdded);
+  };
+  const onFilePicked = async (file: File | undefined) => {
+    if (fileInput.current) fileInput.current.value = "";
+    if (!file) return;
+    notify(LEARN_COPY.docUploading(file.name));
+    try {
+      addDoc(await uploadDocument(file, activeSubject !== ALL_SUBJECTS ? activeSubject : (subjects[0]?.id ?? null)));
+      notify(LEARN_COPY.docUploaded(file.name));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không tải được tệp lên.");
+    }
+  };
+  const onOpenDoc = (doc: LearnDoc) => {
+    openDocument(doc.id).catch((error: unknown) => notify(error instanceof Error ? error.message : "Không mở được tệp."));
+  };
+  const onRemoveDoc = async (doc: LearnDoc) => {
+    if (!window.confirm(LEARN_COPY.confirmRemoveDoc(doc.name))) return;
+    try {
+      if (hasServer) await removeDocument(doc.id);
+      removeDoc(doc.id);
+      notify(LEARN_COPY.docRemoved(doc.name));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không xóa được tài liệu.");
+    }
   };
   const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
   const onCreateSubject = (name: string) => {
@@ -140,11 +174,12 @@ export function LearnPage() {
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
         {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} />}
         {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
-        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} />}
+        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={(doc) => void onRemoveDoc(doc)} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
 
-      <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>
+      <input ref={fileInput} type="file" hidden accept={DOCUMENT_ACCEPT} aria-label="Chọn tài liệu" onChange={(e) => void onFilePicked(e.target.files?.[0])} />
+      <p className="m-0 px-[22px] pb-4 text-xs text-muted">{hasServer ? LEARN_COPY.serverNote : LEARN_COPY.previewNote}</p>
 
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
       <CreateDeckDialog request={gen} today={today} onClose={() => setGen(null)} onCreated={onCreated} />

@@ -24,8 +24,16 @@ export async function getStreak(db: Db, userId: string): Promise<StreakState> {
   });
 }
 
-/** Replaces the person's streak (one row per person). */
-export async function saveStreak(db: Db, userId: string, state: StreakState): Promise<void> {
+/** The streak and when it was last saved (null before the first save), so a browser can tell whether another one saved since. */
+export async function getStreakVersion(db: Db, userId: string): Promise<{ state: StreakState; updatedAt: string | null }> {
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx.select().from(streakState).where(eq(streakState.userId, userId));
+    return row ? { state: toState(row), updatedAt: row.updatedAt.toISOString() } : { state: { ...INITIAL_STREAK }, updatedAt: null };
+  });
+}
+
+/** Replaces the person's streak (one row per person) and returns the time it was saved. */
+export async function saveStreak(db: Db, userId: string, state: StreakState): Promise<string> {
   const values = {
     userId,
     count: state.count,
@@ -40,4 +48,5 @@ export async function saveStreak(db: Db, userId: string, state: StreakState): Pr
     updatedAt: new Date(),
   };
   await withUser(db, userId, (tx) => tx.insert(streakState).values(values).onConflictDoUpdate({ target: streakState.userId, set: values }));
+  return values.updatedAt.toISOString();
 }

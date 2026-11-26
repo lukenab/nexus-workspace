@@ -80,7 +80,7 @@ describe("list and create", () => {
     as(A);
     const list = await json(await GET(req("GET")));
     expect(list.userId).toBe(A);
-    expect(list.subjects).toEqual([expect.objectContaining({ id, name: "Toán rời rạc", usage: { tasks: 0 } })]);
+    expect(list.subjects).toEqual([expect.objectContaining({ id, name: "Toán rời rạc", usage: { tasks: 0, decks: 0, documents: 0 } })]);
   });
   it("creates without an id too, with a given color or already archived", async () => {
     const s = await make(A, "Có màu", { color: SUBJECT_PALETTE[3], archived: true });
@@ -166,7 +166,7 @@ describe("change and delete", () => {
     expect((await json(refused)).error).toMatchObject({ code: "conflict", message: "Môn đang có dữ liệu. Hãy lưu trữ thay vì xóa." });
     expect((await DELETE(req("DELETE"), ctx(free.id))).status).toBe(404); // already gone
     const list = (await json(await GET(req("GET")))).subjects as { id: string; usage: { tasks: number } }[];
-    expect(list.find((s) => s.id === used.id)?.usage).toEqual({ tasks: 1 });
+    expect(list.find((s) => s.id === used.id)?.usage).toEqual({ tasks: 1, decks: 0, documents: 0 });
   });
 });
 

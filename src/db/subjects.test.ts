@@ -102,7 +102,7 @@ describe("archiving and deleting", () => {
     await plansRepo.createTask(t.db, A, task(s.id));
     await plansRepo.createTask(t.db, A, task(s.id));
     const row = (await subjectsRepo.listSubjects(t.db, A)).find((x) => x.id === s.id);
-    expect(row?.usage).toEqual({ tasks: 2 });
+    expect(row?.usage).toEqual({ tasks: 2, decks: 0, documents: 0 });
   });
 });
 

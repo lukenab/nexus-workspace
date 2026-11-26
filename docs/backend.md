@@ -95,6 +95,68 @@ Known limits: a category that the server refuses (a name taken in another browse
 
 Tested through every route with PGlite (`app/api/notes/routes.test.ts`, including a second person trying to reach the first one's notes and the links from tasks), the engine with fake timers (`lib/notes-sync-run.test.ts`) and the pure diff and merge (`lib/notes-sync.test.ts`); and end to end in a real browser against a real Postgres (import, edits, archive and undo, a link made in the task dialog, reload, a second browser, two tabs, another person on the same browser).
 
+## Habits and the streak on the server (Thói quen)
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/habits?scope=live|all` | The person's habits, each with its whole history in `log` (`{ "YYYY-MM-DD": value }`). `scope=all` also returns archived and deleted ones (`archivedAt`, `deletedAt` only when set). No paging: a person has at most 200 habits |
+| `POST /api/habits` | A habit (201), with the uuid the browser chose (reused id: 409) and the history it already has. 422 for a bad color, no days, repeated days, a target above 99, a unit over 12 characters |
+| `PATCH /api/habits/:id` | Only the fields that changed (`name`, `color`, `days`, `target`, `unit`); a habit that is no longer counted loses its unit. There is **no version check** on habits: the history is per day, so two browsers ticking different days never meet, and two edits of the same field are last-write-wins |
+| `PUT /api/habits/:id/logs/:day` | What was done on one day, any day (also an old one, for filling in what was forgotten); `value` 0 clears it. 404 for a day that is not a real date |
+| `DELETE /api/habits/:id` | Removes it and its history for good |
+| `POST /api/habits/import` | **Owner only**, at most 100 a call (the browser makes several, about 150 KB each), with the history, archive and delete times |
+| `GET /api/streak`, `PUT /api/streak` | The streak as the browser computes it (`lib/streak.ts`), and when it was saved (`updatedAt`, null before the first save). One row per person, the last save wins; the body is checked field by field |
+| `/api/archive/habit/:id/...` | The same Lưu trữ calls as for tasks. A habit that is only put away keeps its history, so progress and the streak keep counting it |
+
+**One engine for the three lists.** The tasks, the notes and the habits send their changes through `lib/sync-core.ts`: it waits for a pause in the changes, asks the list what differs from what the server holds (`plan()`: steps with `apply`, `run` and `rollback`), sends one request after another, retries "too fast" answers, keeps a change and tries again after 15 s when the server cannot be reached (telling the person once), and tells the person why when the server refuses. Each list only says what to send (`lib/tasks-sync.ts`, `lib/notes-sync.ts`, `lib/habits-sync.ts`) and how to take the server's list (the first sync, the three-way merge against its `nexus-*-base`, the backup for anybody but the owner). For habits the history is merged day by day: a day the person changed here wins, anything else is the server's.
+
+**The streak** (`lib/streak-sync-run.ts`) goes through the same engine as one step: the whole state when it differs from what the server holds. The first sync as a person: the owner's streak is sent when the server has none; everybody else keeps their own aside (`nexus-streak-backup-*`) and takes the server's. After a reload the server's streak is taken unless the person changed it here and it was not sent (compared with `nexus-streak-base`). `StreakDriver` waits (at most 10 seconds) for that before it rolls the streak over, so a browser that was closed for days never counts from an old copy. The streak remembers "done today" by id (`habit:<id>` for habits): when tasks and habits are first imported those ids are re-pointed at the server's.
+
+**Order of the first sync:** subjects, then notes, tasks and the learn material (decks, documents, numbers: they all point to subjects); habits start with the person (they point to nothing); the streak starts after the tasks and the habits.
+
+New people start with no habits (the demo habits exist only without a database, `seedIfNeeded`). Known limits: two browsers saving the streak at the same time keep the later one; a habit name edited in two tabs at once keeps the later one.
+
+Tested through every route with PGlite (`app/api/habits/routes.test.ts`, with a second person trying to reach the first one's habits, history and streak), the engines with fake timers (`lib/habits-sync-run.test.ts`, `lib/streak-sync-run.test.ts`), the pure diff and merge (`lib/habits-sync.test.ts`); and end to end in a real browser against a real Postgres (import with history, ticks, a new habit, archive and undo, reload, a second browser with the same streak, another person, the same browser for another person).
+
+## Học tập on the server (bộ thẻ, tài liệu, tiến độ)
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/decks?scope=live\|all` | The person's decks with their cards or questions and where each one is in the spaced repetition (`ease`, `ivl` in days, `dueDate` as a real date). `scope=all` also returns the archived and deleted ones. No paging: at most 200 decks and 500 items each |
+| `POST /api/decks` | A deck with its items (201), with the uuids the browser chose (reused id: 409). A subject that is not the person's answers 404; a quiz whose right answer is not one of its options answers 422 |
+| `PATCH /api/decks/:id` | `title`, `subjectId`, `lastAt` (when it was last studied). No version check: last write wins |
+| `PUT /api/decks/:id/items/:itemId` | Where one item is after it was graded: `ease`, `ivl`, `dueDate` |
+| `DELETE /api/decks/:id` | Removes it and its items for good |
+| `POST /api/decks/import` | **Owner only**, at most 50 decks a call (about 150 KB each), with the schedule, archive and delete times. The items get new ids |
+| `GET /api/learn/log`, `PUT /api/learn/log` | The numbers of Tiến độ: per day and subject how many items were reviewed and how many remembered right (last 60 days). `PUT` sets one (day, subject) to the totals the browser holds; `n` 0 removes it. One row per (person, day, subject), also for "no subject" (a unique index on `coalesce(subject_id, nil uuid)`) |
+| `POST /api/learn/log/import` | **Owner only**; a day it cannot take is skipped |
+| `/api/archive/deck/:id/...` | The same Lưu trữ calls as for the other lists; a deck put away keeps its schedule. `nexus_purge_deleted()` wipes a deck deleted more than 24 hours ago |
+| `GET /api/documents`, `POST /api/documents` | The documents (a file still being uploaded is not listed). `POST` checks the name, the type (PDF, PPTX, DOCX, PNG, JPG, WEBP) and the size (at most 20 MB), makes the row (status `uploading`) and answers with a signed address to PUT the file to: `{ document, upload: { url, method, headers } }`. 503 while R2 is not set up |
+| `POST /api/documents/:id/complete` | The browser says the file was sent. The server looks for it in the bucket: missing or bigger than allowed removes the document (422), otherwise it is `ready` with its real size |
+| `GET /api/documents/:id/url` | A signed address valid for 5 minutes to open one of the person's documents (404 for anybody else's, or one with no file) |
+| `DELETE /api/documents/:id` | Removes the row and the file |
+| `POST /api/documents/import` | **Owner only**: documents noted down in the browser before (they have no file, status `nofile`) |
+
+**The review numbers are counters**, so the browser merges them by adding: for each day and subject the result is the server's number plus what this browser added since the base. A grade is at most three small requests (the item's place in the schedule, the numbers of the day, and "last studied", which is only sent when it moved by more than five minutes). Same engine as the other lists (`lib/learn-sync-run.ts`, `lib/learn-sync.ts`, `hooks/use-learn-sync.ts`): three-way merge against `nexus-learn-base`, backup under `nexus-learn-backup-*` for anybody but the owner, a subject must be synced first. The first sync of the owner sends the decks, the documents noted down and the numbers once; the item ids are new, so the browser takes the server's list afterwards. New people start with no sample decks (`seedIfNeeded`; samples exist only without a database).
+
+**Deviation from the first plan:** the review history is kept as daily totals (`review_tally`), not as one row per answer (`review_log`): every number on Tiến độ is a total per day and subject, and nothing needs a single answer.
+
+### The files (Cloudflare R2)
+
+The bucket is **private**. The browser never gets the keys: the server (`lib/object-store.ts`) makes a signed address for one file and the browser uses it directly, so a file never passes through the server.
+
+- A key is `u/<user id>/<document id>/<safe file name>`: always under the person's id. The name is made safe (no folders, no `..`, at most 80 characters).
+- Upload: `POST /api/documents` (checks, makes the row, signs a PUT valid 10 minutes for exactly that size and type) → the browser PUTs the file to R2 → `POST /api/documents/:id/complete` (the server looks at the object). Download: `GET /api/documents/:id/url` signs a GET valid 5 minutes with the file name for saving.
+- Variables: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Without all four the document routes answer 503 ("Chưa bật tính năng tải tệp lên") and nothing else is affected.
+- The bucket needs a **CORS rule** so the browser may PUT to it from the site (allowed origins: the production address and, to try it, `http://localhost:3100`; methods `PUT` and `GET`; allowed headers `Content-Type`; expose nothing). It is worth adding a **lifecycle rule** that deletes incomplete multipart uploads: a row whose upload never finished is cleared by `nexus_purge_deleted()` after a day, but its object (if any) stays until something removes it.
+- Not tested against a real bucket from here (there is none yet): the signing is tested for its shape (host, path, expiry, signed headers) and the routes with a fake store.
+
+**What one person may keep** (so the bucket's free 10 GB cannot be used up by a few people): 20 MB a file, **200 MB and 100 documents in all** (`MAX_DOCUMENT_BYTES_PER_USER`, `MAX_DOCUMENTS` in `db/repos/learn.ts`). Past that, `POST /api/documents` answers 422 with how much is used and "hãy xóa bớt". An upload that never finished stops counting after an hour. The "Xóa" button of a document row removes the row and the file, which gives the space back. Cloudflare has no hard spending cap for R2, so these limits (and a budget alert in Cloudflare) are the protection; beyond the free 10 GB R2 costs about $0.015 per GB a month.
+
+Known limits: documents cannot be renamed or moved to another subject yet; a document is not removed from the screen when only its file is gone; "Tạo bộ thẻ từ tài liệu" still makes sample questions (the AI step is next).
+
+Tested through every route with PGlite and a fake store (`app/api/decks/routes.test.ts`, with a second person trying to reach the first one's decks, items, numbers and documents), the engine with fake timers (`lib/learn-sync-run.test.ts`), the pure diff and merge (`lib/learn-sync.test.ts`), the upload steps (`lib/documents-upload.test.ts`) and the signing (`lib/object-store.test.ts`); and end to end in a real browser against a real Postgres (import with schedules, a review session, a file upload answering "not set up", Lưu trữ for decks, reload, a second browser, another person, the same browser for another person).
+
 ## Rate limits
 
 `src/config/api.ts`: crud 120/min, ai 5/min, gmail 10/min per person; public routes 30/min per IP address. Counted by Upstash Redis when `UPSTASH_REDIS_REST_URL` and `_TOKEN` are set (shared by every instance); otherwise in memory, which is fine for development and tests but means each server instance counts for itself. If the counter fails the request is let through and the failure reported: a broken counter must not take the app down.

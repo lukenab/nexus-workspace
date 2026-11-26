@@ -15,11 +15,17 @@ import {
 import { useUi } from "@/stores/ui-store";
 
 type StreakStore = StreakState & {
+  /** Persisted: who the streak above was last synced with (users.id), so another person on this browser never inherits it. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with this streak; changes are sent to it (lib/streak-sync-run.ts). */
+  remote: boolean;
   /** The "Chuỗi đã đứt" dialog. Not persisted: it opens again each time the web app is opened while pending. */
   breakDialogOpen: boolean;
 };
 
 type StreakActions = {
+  /** The server's streak becomes this browser's, and from now on changes are sent to the server too. */
+  replaceFromServer: (state: StreakState, userId: string) => void;
   /** A task became "Xong" (tick box or status menu). */
   recordTaskDone: (taskId: string) => void;
   /** A task is no longer "Xong". Never takes back a day that was already counted. */
@@ -76,7 +82,11 @@ export const useStreak = create<StreakStore & StreakActions>()(
 
       return {
         ...INITIAL_STREAK,
+        syncedFor: null,
+        remote: false,
         breakDialogOpen: false,
+
+        replaceFromServer: (state, userId) => set({ ...pick(state), syncedFor: userId, remote: true }),
 
         recordTaskDone: (taskId) => apply(recordTaskDone(pick(get()), taskId, new Date())),
         unrecordTask: (taskId) => set(unrecordTask(pick(get()), taskId)),
@@ -92,7 +102,7 @@ export const useStreak = create<StreakStore & StreakActions>()(
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       migrate: (persisted) => persisted as StreakState,
-      partialize: (s) => pick(s),
+      partialize: (s) => ({ ...pick(s), syncedFor: s.syncedFor }),
     },
   ),
 );
