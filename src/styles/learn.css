@@ -84,6 +84,7 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 :root[data-theme="dark"] .lr-ghost {
   --lr-accent: var(--focus);
@@ -207,18 +208,33 @@
   flex-direction: column;
 }
 .lr-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 120px auto;
   align-items: center;
   gap: 4px 14px;
   min-height: 60px;
-  padding: 6px 6px 6px 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 18px;
+  transition: background-color 0.2s ease;
 }
-.lr-row + .lr-row {
-  border-top: 1px solid var(--card-line);
+/* The line between rows is inset, so it never pokes out of the rounded hover; it fades away around the row under the pointer. */
+.lr-row + .lr-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: var(--card-line);
+  transition: opacity 0.2s ease;
 }
 .lr-row:hover {
   background: var(--hover);
+}
+.lr-row:hover::before,
+.lr-row:hover + .lr-row::before {
+  opacity: 0;
 }
 .lr-row--doc {
   grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -459,7 +475,10 @@
   font-weight: 800;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lr-choice {
+  .lr-choice,
+  .lr-row,
+  .lr-row::before,
+  .lr-ghost {
     transition: none;
   }
 }
