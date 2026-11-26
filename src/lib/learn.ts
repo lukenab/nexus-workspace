@@ -152,7 +152,7 @@ export const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "");
 /** The few sample items the preview "generates" (real generation would come from the document). */
 export function sampleItems(deckId: string, title: string, kind: DeckKind, count: number, today: number): LearnItem[] {
   return Array.from({ length: count }, (_, i) => {
-    const base = { id: `${deckId}-${i}`, ease: START_EASE, ivl: 0, dueDay: today };
+    const base = { id: crypto.randomUUID(), ease: START_EASE, ivl: 0, dueDay: today };
     const n = i + 1;
     if (kind === "cards") {
       return { ...base, q: `Ý chính ${n} của “${title}”?`, a: `Nội dung mẫu ${n}. Khi làm thật, đáp án sẽ lấy từ tài liệu bạn chọn.` };

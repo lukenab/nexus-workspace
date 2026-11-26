@@ -1,0 +1,53 @@
+import { apiFetch } from "@/lib/api/client";
+import type { LifecycleAction } from "@/lib/tasks-api";
+
+/** A card or question as /api/decks sends it: the day it is due is a date ('YYYY-MM-DD'). */
+export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; ex?: string; ease: number; ivl: number; dueDate: string };
+export type ServerDeck = {
+  id: string;
+  subjectId: string | null;
+  title: string;
+  kind: "cards" | "quiz";
+  items: ServerItem[];
+  /** When it was last studied (ISO), null = never. */
+  lastAt: string | null;
+  archivedAt: string | null;
+  deletedAt: string | null;
+};
+export type ServerDoc = {
+  id: string;
+  name: string;
+  subjectId: string | null;
+  ext: string;
+  sizeBytes: number;
+  hasFile: boolean;
+  status: "uploading" | "ready" | "nofile";
+  createdAt: string;
+};
+export type ServerTally = { day: string; subjectId: string | null; n: number; right: number };
+export type ItemState = { ease: number; ivl: number; dueDate: string };
+export type DeckFields = { subjectId: string | null; title: string };
+
+export const fetchAllDecks = async () => (await apiFetch<{ decks: ServerDeck[] }>("/api/decks?scope=all")).decks;
+export const fetchDocuments = async () => (await apiFetch<{ documents: ServerDoc[] }>("/api/documents")).documents;
+export const fetchTally = async () => (await apiFetch<{ entries: ServerTally[] }>("/api/learn/log")).entries;
+
+export const createDeckRemote = (deck: Omit<ServerDeck, "archivedAt" | "deletedAt">) => apiFetch<{ deck: ServerDeck }>("/api/decks", { method: "POST", body: deck });
+export const patchDeckRemote = (id: string, patch: Partial<DeckFields> & { lastAt?: string | null }) => apiFetch<{ deck: ServerDeck }>(`/api/decks/${id}`, { method: "PATCH", body: patch });
+export const deleteDeckRemote = (id: string) => apiFetch<{ ok: true }>(`/api/decks/${id}`, { method: "DELETE" });
+export const lifecycleDeckRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/deck/${id}/${action}`, { method: "POST" });
+export const setItemRemote = (deckId: string, itemId: string, state: ItemState) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PUT", body: state });
+export const putTallyRemote = (entry: ServerTally) => apiFetch<{ ok: true }>("/api/learn/log", { method: "PUT", body: entry });
+
+export const importDecksRemote = (decks: (Omit<ServerDeck, "id" | "archivedAt" | "deletedAt"> & { localId: string; archivedAt: string | null; deletedAt: string | null })[]) =>
+  apiFetch<{ decks: { localId: string; id: string }[] }>("/api/decks/import", { method: "POST", body: { decks } });
+export const importDocumentsRemote = (documents: { localId: string; name: string; ext: string; subjectId: string | null; addedAt: string }[]) =>
+  apiFetch<{ documents: { localId: string; id: string }[] }>("/api/documents/import", { method: "POST", body: { documents } });
+export const importTallyRemote = (entries: ServerTally[]) => apiFetch<{ saved: number }>("/api/learn/log/import", { method: "POST", body: { entries } });
+
+/* ---------- documents: the file goes straight to the private bucket ---------- */
+
+export type UploadTicket = { document: ServerDoc; upload: { url: string; method: "PUT"; headers: Record<string, string> } };
+export const startDocumentRemote = (body: { id: string; name: string; subjectId: string | null; size: number; type: string }) => apiFetch<UploadTicket>("/api/documents", { method: "POST", body });
+export const completeDocumentRemote = (id: string) => apiFetch<{ document: ServerDoc }>(`/api/documents/${id}/complete`, { method: "POST" });
+export const documentUrlRemote = async (id: string) => (await apiFetch<{ url: string }>(`/api/documents/${id}/url`)).url;

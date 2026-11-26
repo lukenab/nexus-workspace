@@ -14,10 +14,12 @@ type Props = {
   today: number;
   onAdd: () => void;
   onMakeQuestions: (doc: LearnDoc) => void;
+  /** Opens the file of a document (only offered when it has one). */
+  onOpen: (doc: LearnDoc) => void;
 };
 
 /** Tài liệu: search, add, and turn a document into questions. */
-export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions }: Props) {
+export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions, onOpen }: Props) {
   const [query, setQuery] = useState("");
   const shown = docs.filter((d) => inSubject(d.subjectId, subject) && (!query.trim() || matchesQuery(d.name, query)));
   return (
@@ -58,6 +60,11 @@ export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions }: 
                   </span>
                 </span>
               </div>
+              {doc.hasFile && (
+                <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.openDoc} ${doc.name}`} onClick={() => onOpen(doc)}>
+                  {LEARN_COPY.openDoc}
+                </button>
+              )}
               <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.makeQuestions} từ ${doc.name}`} onClick={() => onMakeQuestions(doc)}>
                 {LEARN_COPY.makeQuestions}
               </button>

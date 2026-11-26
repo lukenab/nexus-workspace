@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
+import { databaseOn } from "@/lib/db-flag";
 import { addReview, gradeItem, learnDay } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { Deck, Grade, LearnDoc, ReviewLog } from "@/types/learn";
@@ -10,9 +11,18 @@ type LearnState = {
   decks: Deck[];
   docs: LearnDoc[];
   log: ReviewLog;
+  /** Sample material is made once, on the client, and never with a server (a new person starts with nothing). */
+  seeded: boolean;
+  /** Persisted: who the material above was last synced with (users.id), so another person on this browser never inherits it. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with it; changes are sent to it (lib/learn-sync-run.ts). */
+  remote: boolean;
 };
 
 type LearnActions = {
+  seedIfNeeded: () => void;
+  /** The server's decks, documents and review numbers become this browser's, and from now on changes are sent to the server too. */
+  replaceFromServer: (data: { decks: Deck[]; docs: LearnDoc[]; log: ReviewLog }, userId: string) => void;
   /** Grades one item on `today`: new interval and due day, the log, and "last studied" of its deck. `right` = remembered. */
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   addDeck: (deck: Deck) => void;
@@ -26,21 +36,31 @@ type LearnActions = {
 /** Sample decks on the very first run (the preview); NEXT_PUBLIC_LEARN_SEED=off starts empty. */
 const SEED = process.env.NEXT_PUBLIC_LEARN_SEED !== "off";
 
-function initial(): LearnState {
-  if (!SEED) return { decks: [], docs: [], log: {} };
+function samples(): Pick<LearnState, "decks" | "docs" | "log"> {
   const now = Date.now();
   const today = learnDay(new Date(now));
   return { decks: seedDecks(today, now), docs: seedDocs(now), log: seedLog(today) };
 }
 
 /**
- * Học tập, saved in this browser only (a preview: nothing goes to a server yet). The decks, the documents and the
- * history of reviewed items; the spaced repetition rules are pure functions in lib/learn.ts.
+ * Học tập: the decks, the documents and the history of reviewed items; the spaced repetition rules are pure functions in lib/learn.ts.
+ * Saved in this browser; with a server the browser's copy is sent on and the server's is the truth (lib/learn-sync-run.ts).
  */
 export const useLearn = create<LearnState & LearnActions>()(
   persist(
     (set, get) => ({
-      ...initial(),
+      decks: [],
+      docs: [],
+      log: {},
+      seeded: false,
+      syncedFor: null,
+      remote: false,
+
+      seedIfNeeded: () => {
+        if (get().seeded) return;
+        set({ seeded: true, ...(SEED && !databaseOn() ? samples() : {}) });
+      },
+      replaceFromServer: ({ decks, docs, log }, userId) => set({ decks, docs, log, syncedFor: userId, remote: true, seeded: true }),
 
       grade: (deckId, itemId, grade, right, today) =>
         set((s) => {
@@ -66,11 +86,14 @@ export const useLearn = create<LearnState & LearnActions>()(
     }),
     {
       name: STORAGE_KEYS.learn,
-      version: 1,
+      version: 2,
+      // What was saved before samples were made on the client is somebody's own material: never replace it with samples.
+      migrate: (persisted) => ({ ...(persisted as object), seeded: true }) as LearnState & LearnActions,
       storage: createJSONStorage(() => localStorage),
       // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
       skipHydration: true,
-      partialize: (s) => ({ decks: s.decks, docs: s.docs, log: s.log }),
+      partialize: (s) => ({ decks: s.decks, docs: s.docs, log: s.log, seeded: s.seeded, syncedFor: s.syncedFor }),
+      onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),
 );

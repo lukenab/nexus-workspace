@@ -51,7 +51,7 @@ function Body({ docId, today, onCreated }: { docId: string | null; today: number
     if (!doc || busy) return;
     setBusy(true);
     timer.current = setTimeout(() => {
-      const id = `g${Date.now().toString(36)}`;
+      const id = crypto.randomUUID();
       const title = `${baseName(doc.name)} (mới)`;
       const deck: Deck = { id, subjectId: doc.subjectId, title, kind, lastAt: 0, items: sampleItems(id, baseName(doc.name), kind, GEN_SAMPLE_ITEMS, today) };
       addDeck(deck);

@@ -1,0 +1,212 @@
+import type { ItemState, ServerDeck, ServerDoc, ServerItem, ServerTally } from "@/lib/learn-api";
+import type { LifecycleAction } from "@/lib/tasks-api";
+import { lifecycleSteps } from "@/lib/tasks-sync";
+import type { Deck, LearnDoc, LearnItem, ReviewLog, Tally } from "@/types/learn";
+
+const DAY_MS = 86_400_000;
+
+/** A day number (days since 1970-01-01, see `learnDay`) as the date the server keeps, and back. */
+export const dayToDate = (day: number): string => new Date(day * DAY_MS).toISOString().slice(0, 10);
+export const dateToDay = (date: string): number => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+/* ---------- a deck as the server and the browser see it ---------- */
+
+export const itemFromServer = (s: ServerItem): LearnItem => ({
+  id: s.id,
+  q: s.q,
+  a: s.a,
+  ...(s.opts ? { opts: [...s.opts] } : {}),
+  ...(s.ans !== undefined ? { ans: s.ans } : {}),
+  ...(s.ex ? { ex: s.ex } : {}),
+  ease: s.ease,
+  ivl: s.ivl,
+  dueDay: dateToDay(s.dueDate),
+});
+
+export const itemToServer = (i: LearnItem): ServerItem => ({
+  id: i.id,
+  q: i.q,
+  a: i.a,
+  ...(i.opts ? { opts: [...i.opts] } : {}),
+  ...(i.ans !== undefined ? { ans: i.ans } : {}),
+  ...(i.ex ? { ex: i.ex } : {}),
+  ease: i.ease,
+  ivl: i.ivl,
+  dueDate: dayToDate(i.dueDay),
+});
+
+export const deckFromServer = (s: ServerDeck): Deck => ({
+  id: s.id,
+  subjectId: s.subjectId,
+  title: s.title,
+  kind: s.kind,
+  items: s.items.map(itemFromServer),
+  lastAt: s.lastAt ? Date.parse(s.lastAt) : 0,
+  archivedAt: s.archivedAt,
+  deletedAt: s.deletedAt,
+});
+
+export const docFromServer = (s: ServerDoc): LearnDoc => ({ id: s.id, name: s.name, subjectId: s.subjectId, ext: s.ext, addedAt: Date.parse(s.createdAt), hasFile: s.hasFile });
+
+/** What the browser holds of a deck for the server: the whole deck, for a create or an import. */
+export const deckToServer = (d: Deck) => ({
+  id: d.id,
+  subjectId: d.subjectId,
+  title: d.title,
+  kind: d.kind,
+  lastAt: d.lastAt > 0 ? new Date(d.lastAt).toISOString() : null,
+  items: d.items.map(itemToServer),
+});
+
+/** The parts of a deck that are changed with a patch (the items go one at a time). */
+export const deckFieldsOf = (d: Deck) => ({ subjectId: d.subjectId, title: d.title });
+const DECK_FIELD_KEYS = ["subjectId", "title"] as const;
+
+/** "Last studied" changes with every answer: it is only sent when it moved by more than this (the order of "Tiếp tục học" does not need seconds). */
+const LAST_AT_SLACK_MS = 5 * 60_000;
+
+const stateOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}`;
+
+/* ---------- what to send ---------- */
+
+export type DeckOps = {
+  create: Deck[];
+  patch: { id: string; fields: Partial<ReturnType<typeof deckFieldsOf>> & { lastAt?: string | null } }[];
+  items: { deckId: string; itemId: string; state: ItemState }[];
+  lifecycle: { id: string; steps: LifecycleAction[] }[];
+  remove: string[];
+};
+
+/** What has to be sent so that the server holds the decks the browser holds now (see diffTasks: the same idea). */
+export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
+  const ops: DeckOps = { create: [], patch: [], items: [], lifecycle: [], remove: [] };
+  const seen = new Set<string>();
+  for (const deck of current) {
+    seen.add(deck.id);
+    const before = known.get(deck.id);
+    if (!before) {
+      ops.create.push(deck);
+      const steps = lifecycleSteps({}, deck);
+      if (steps.length) ops.lifecycle.push({ id: deck.id, steps });
+      continue;
+    }
+    const fields: DeckOps["patch"][number]["fields"] = {};
+    const now = deckFieldsOf(deck);
+    const was = deckFieldsOf(before);
+    for (const key of DECK_FIELD_KEYS) if (now[key] !== was[key]) (fields as Record<string, unknown>)[key] = now[key];
+    if (Math.abs(deck.lastAt - before.lastAt) >= LAST_AT_SLACK_MS) fields.lastAt = deck.lastAt > 0 ? new Date(deck.lastAt).toISOString() : null;
+    if (Object.keys(fields).length) ops.patch.push({ id: deck.id, fields });
+    const was2 = new Map(before.items.map((i) => [i.id, i]));
+    for (const item of deck.items) {
+      const b = was2.get(item.id);
+      if (b && stateOf(b) !== stateOf(item)) ops.items.push({ deckId: deck.id, itemId: item.id, state: { ease: item.ease, ivl: item.ivl, dueDate: dayToDate(item.dueDay) } });
+    }
+    const steps = lifecycleSteps(before, deck);
+    if (steps.length) ops.lifecycle.push({ id: deck.id, steps });
+  }
+  for (const id of known.keys()) if (!seen.has(id)) ops.remove.push(id);
+  return ops;
+}
+
+export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.length && !o.items.length && !o.lifecycle.length && !o.remove.length;
+
+/** The review numbers (day number → subject → tally) as a list of rows the server keeps, and back. */
+export function tallyRows(log: ReviewLog): ServerTally[] {
+  const rows: ServerTally[] = [];
+  for (const [day, subjects] of Object.entries(log)) {
+    for (const [subject, t] of Object.entries(subjects)) rows.push({ day: dayToDate(Number(day)), subjectId: subject === "" ? null : subject, n: t.n, right: t.right });
+  }
+  return rows;
+}
+export function logFromRows(rows: ServerTally[]): ReviewLog {
+  const log: ReviewLog = {};
+  for (const r of rows) {
+    const key = String(dateToDay(r.day));
+    (log[key] ??= {})[r.subjectId ?? ""] = { n: r.n, right: r.right };
+  }
+  return log;
+}
+
+/** The days (and subjects) whose numbers the browser holds differently from `known`. Days the browser has dropped (older than it keeps) are not "changes". */
+export function diffLog(known: ReviewLog, current: ReviewLog): ServerTally[] {
+  const out: ServerTally[] = [];
+  for (const row of tallyRows(current)) {
+    const was = known[String(dateToDay(row.day))]?.[row.subjectId ?? ""];
+    if (!was || was.n !== row.n || was.right !== row.right) out.push(row);
+  }
+  return out;
+}
+
+/* ---------- meeting the server again ---------- */
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The browser meets the server again after a while (see mergeTasks, the same idea): the title and the subject of a deck, and each item's
+ * place in the spaced repetition (its three numbers together), go the way of whoever changed them since `base`; "last studied" is the
+ * later of the two. A deck the browser removed stays removed, one removed elsewhere is gone, one made offline is kept, one made
+ * elsewhere is added. Without a base the server wins.
+ */
+export function mergeDecks(base: Map<string, Deck>, local: Deck[], server: Deck[]): Deck[] {
+  const hasBase = base.size > 0;
+  const localById = new Map(local.map((d) => [d.id, d]));
+  const out: Deck[] = [];
+  for (const s of server) {
+    const l = localById.get(s.id);
+    const b = base.get(s.id);
+    if (!l) {
+      if (!b || !hasBase) out.push(s);
+      continue;
+    }
+    if (!b) {
+      out.push(s);
+      continue;
+    }
+    const merged: Deck = { ...s, items: s.items.map((i) => ({ ...i })) };
+    const lf = deckFieldsOf(l);
+    const bf = deckFieldsOf(b);
+    for (const key of DECK_FIELD_KEYS) if (!same(lf[key], bf[key])) (merged as unknown as Record<string, unknown>)[key] = lf[key];
+    merged.lastAt = Math.max(l.lastAt, s.lastAt);
+    const localItems = new Map(l.items.map((i) => [i.id, i]));
+    const baseItems = new Map(b.items.map((i) => [i.id, i]));
+    merged.items = merged.items.map((item) => {
+      const li = localItems.get(item.id);
+      const bi = baseItems.get(item.id);
+      return li && bi && stateOf(li) !== stateOf(bi) ? { ...item, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay } : item;
+    });
+    if (lifecycleSteps(b, l).length) {
+      merged.archivedAt = l.archivedAt ?? null;
+      merged.deletedAt = l.deletedAt ?? null;
+    }
+    out.push(merged);
+  }
+  const onServer = new Set(server.map((d) => d.id));
+  for (const l of local) if (!onServer.has(l.id) && !(hasBase && base.has(l.id))) out.push(l);
+  return out;
+}
+
+/**
+ * The review numbers are counters, so two browsers that each reviewed some items add up: for each day and subject the result is the
+ * server's number plus what this browser added since `base`. Without a base the server wins.
+ */
+export function mergeLog(base: ReviewLog, local: ReviewLog, server: ReviewLog): ReviewLog {
+  const hasBase = Object.keys(base).length > 0;
+  const out: ReviewLog = {};
+  for (const [day, subjects] of Object.entries(server)) out[day] = Object.fromEntries(Object.entries(subjects).map(([k, t]) => [k, { ...t }]));
+  if (!hasBase) {
+    for (const [day, subjects] of Object.entries(local)) for (const [k, t] of Object.entries(subjects)) if (!out[day]?.[k]) (out[day] ??= {})[k] = { ...t };
+    return out;
+  }
+  for (const [day, subjects] of Object.entries(local)) {
+    for (const [k, l] of Object.entries(subjects)) {
+      const b: Tally = base[day]?.[k] ?? { n: 0, right: 0 };
+      const dn = l.n - b.n;
+      const dr = l.right - b.right;
+      if (dn === 0 && dr === 0) continue;
+      const s: Tally = out[day]?.[k] ?? { n: 0, right: 0 };
+      const n = Math.max(0, s.n + dn);
+      (out[day] ??= {})[k] = { n, right: Math.min(n, Math.max(0, s.right + dr)) };
+    }
+  }
+  return out;
+}

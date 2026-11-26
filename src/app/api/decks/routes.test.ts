@@ -254,19 +254,22 @@ describe("import (owner only)", () => {
     const res = await importRoute(
       req("POST", {
         decks: [
-          { localId: "d1", subjectId: mine, title: "Một", kind: "cards", items: [card(1, { ivl: 3, dueDate: "2026-12-01" }), card(2)], lastAt: "2026-11-20T00:00:00.000Z" },
+          { localId: "d1", subjectId: mine, title: "Một", kind: "cards", items: [card(1, { id: "d1-1", ivl: 3, dueDate: "2026-12-01" }), card(2, { id: "old-2" })], lastAt: "2026-11-20T00:00:00.000Z" },
+          { localId: "d3", subjectId: "old-local-subject", title: "Ba", kind: "cards", items: [] },
           { localId: "d2", subjectId: theirs, title: "Hai", kind: "quiz", items: [quiz(1)], archivedAt: "2026-11-25T01:00:00.000Z" },
         ],
       }, "https://nexus.test/api/decks/import"),
     );
     expect(res.status).toBe(200);
     const ids = (await json(res)).decks as { localId: string; id: string }[];
-    expect(ids.map((i) => i.localId)).toEqual(["d1", "d2"]);
+    expect(ids.map((i) => i.localId)).toEqual(["d1", "d3", "d2"]);
     const all = await listAll(A);
     expect(all.find((d) => d.id === ids[0].id)).toMatchObject({ title: "Một", subjectId: mine, lastAt: "2026-11-20T00:00:00.000Z" });
     expect(all.find((d) => d.id === ids[0].id)?.items[0]).toMatchObject({ ivl: 3, dueDate: "2026-12-01" });
-    expect(all.find((d) => d.id === ids[1].id)).toMatchObject({ subjectId: null, kind: "quiz" });
-    expect(all.find((d) => d.id === ids[1].id)?.archivedAt).toBeTruthy();
+    expect(all.find((d) => d.id === ids[1].id)).toMatchObject({ title: "Ba", subjectId: null });
+    expect(all.find((d) => d.id === ids[2].id)).toMatchObject({ subjectId: null, kind: "quiz" });
+    expect(all.find((d) => d.id === ids[2].id)?.archivedAt).toBeTruthy();
+    expect(all.find((d) => d.id === ids[0].id)?.items.every((i) => /^[0-9a-f]{8}-/.test(i.id))).toBe(true);
     as(B);
     expect((await importRoute(req("POST", { decks: [] }, "https://nexus.test/api/decks/import"))).status).toBe(403);
     as(A);
