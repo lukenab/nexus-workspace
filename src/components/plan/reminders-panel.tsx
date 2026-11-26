@@ -79,7 +79,7 @@ function TaskRow({ task, group, now, onOpen }: { task: PlanTask; group: TaskGrou
     <li
       data-done={done}
       data-star={task.star}
-      className="group flex items-center gap-0.5 rounded-nav px-1 py-0.5 hover:bg-hover"
+      className="group flex items-center gap-0.5 rounded-nav px-1 py-0.5 transition-colors duration-200 hover:bg-hover motion-reduce:transition-none"
     >
       <TaskRing
         status={task.status}
