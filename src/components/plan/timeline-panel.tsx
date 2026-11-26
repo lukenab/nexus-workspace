@@ -54,7 +54,7 @@ export function TimelinePanel({ view, onOpen }: Props) {
                   onClick={() => onOpen(t.id)}
                   aria-haspopup="dialog"
                   title={openTitle(t.title || "Chưa đặt tên")}
-                  className="group/open block min-w-0 flex-auto cursor-pointer rounded-card border border-card-line bg-card px-4 py-3 text-left text-ink hover:border-accent hover:bg-hover group-data-[done=true]:opacity-65"
+                  className="group/open block min-w-0 flex-auto cursor-pointer rounded-card border border-card-line bg-card px-4 py-3 text-left text-ink transition-colors duration-200 hover:bg-hover motion-reduce:transition-none group-data-[done=true]:opacity-65"
                 >
                   <span className="flex items-center gap-2">
                     <span className="min-w-0 flex-auto text-[15px] leading-[1.35] font-bold group-data-[done=true]:line-through">
