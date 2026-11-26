@@ -18,20 +18,16 @@ describe("registerSignIn", () => {
     const user = await getUser(t.db, first);
     expect(user).toMatchObject({ email: "new.person@example.com", name: "New Person", image: "https://example.com/p.png" });
     expect(user?.onboardedAt).toBeInstanceOf(Date);
-    expect(await listHabits(t.db, first)).toHaveLength(4);
+    expect(await listHabits(t.db, first)).toEqual([]); // nobody gets sample habits
 
     const again = await registerSignIn(t.db, { email: "new.person@example.com", name: "Renamed", picture: null });
     expect(again).toBe(first);
     expect((await getUser(t.db, first))?.name).toBe("Renamed");
-    expect(await listHabits(t.db, first)).toHaveLength(4); // not created a second time
   });
 
-  it("two different people never share an id or data", async () => {
+  it("two different people never share an id", async () => {
     const x = await registerSignIn(t.db, { email: "x@example.com" });
     const y = await registerSignIn(t.db, { email: "y@example.com" });
     expect(x).not.toBe(y);
-    const hx = await listHabits(t.db, x);
-    const hy = await listHabits(t.db, y);
-    expect(hx.map((h) => h.id).filter((id) => hy.some((o) => o.id === id))).toEqual([]);
   });
 });

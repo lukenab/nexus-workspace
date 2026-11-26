@@ -64,6 +64,20 @@
       "when": 1795671687819,
       "tag": "0008_purge_deleted",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795674386764,
+      "tag": "0009_allowed_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795674389016,
+      "tag": "0010_allowed_emails_functions",
+      "breakpoints": true
     }
   ]
 }

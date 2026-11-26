@@ -120,11 +120,11 @@ describe("B cannot reach A's data through any repository function", () => {
   });
   it("streak and settings are per person", async () => {
     expect(await streakRepo.getStreak(t.db, B)).toEqual(INITIAL_STREAK);
-    expect(await settingsRepo.getSettings(t.db, B)).toEqual({ settings: {}, quote: "" });
+    expect(await settingsRepo.getSettings(t.db, B)).toEqual({ settings: {}, quote: "", tz: "Asia/Ho_Chi_Minh" });
     await streakRepo.saveStreak(t.db, B, { ...INITIAL_STREAK, count: 1 });
     await settingsRepo.saveSettings(t.db, B, { quote: "B quote" });
     expect((await streakRepo.getStreak(t.db, A)).count).toBe(5);
-    expect(await settingsRepo.getSettings(t.db, A)).toEqual({ settings: { themeMode: "dark" }, quote: "A quote" });
+    expect(await settingsRepo.getSettings(t.db, A)).toEqual({ settings: { themeMode: "dark" }, quote: "A quote", tz: "Asia/Ho_Chi_Minh" });
   });
   it("ids that are not uuids are just \"not found\" (no 500)", async () => {
     expect(await plansRepo.getTask(t.db, A, "p1")).toBeNull();
@@ -190,37 +190,26 @@ describe("the database itself (row level security), without the repositories", (
 });
 
 describe("first sign-in (onboarding)", () => {
-  it("creates linked sample data once, only for that person", async () => {
+  it("marks the person as set up once and gives them empty screens: no sample data", async () => {
     const C = await upsertUser(t.db, { email: "c@example.com", name: "C" });
-    const before = (await plansRepo.listTasks(t.db, B)).length;
     expect(await onboardUser(t.db, C, new Date("2026-11-25T05:00:00Z"))).toBe(true);
     expect(await onboardUser(t.db, C)).toBe(false);
     expect((await getUser(t.db, C))?.onboardedAt).toBeInstanceOf(Date);
 
-    const tasks = await plansRepo.listTasks(t.db, C);
-    const notes = await notesRepo.listNotes(t.db, C);
-    const cats = await notesRepo.listCategories(t.db, C);
-    const habitsList = await habitsRepo.listHabits(t.db, C);
-    expect(tasks).toHaveLength(12);
-    expect(notes).toHaveLength(7);
-    expect(cats).toHaveLength(8);
-    expect(habitsList).toHaveLength(4);
-    expect(habitsList.every((h) => Object.keys(h.log).length > 0)).toBe(true);
-    // the sample task that linked to a sample note now links to C's own note
-    const linked = tasks.filter((x) => x.links.length > 0);
-    expect(linked.length).toBeGreaterThan(0);
-    for (const task of linked) expect(task.links.every((id) => notes.some((n) => n.id === id))).toBe(true);
-    expect((await settingsRepo.getSettings(t.db, C)).quote).toMatch(/consistency/);
-
-    // nobody else got anything
-    expect((await plansRepo.listTasks(t.db, B)).length).toBe(before);
-    expect((await plansRepo.listTasks(t.db, A)).length).toBe(1);
+    expect(await plansRepo.listTasks(t.db, C)).toEqual([]);
+    expect(await notesRepo.listNotes(t.db, C)).toEqual([]);
+    expect(await notesRepo.listCategories(t.db, C)).toEqual([]);
+    expect(await habitsRepo.listHabits(t.db, C)).toEqual([]);
+    expect(await subjectsRepo.listSubjects(t.db, C)).toEqual([]);
+    const settings = await settingsRepo.getSettings(t.db, C);
+    expect(settings.quote).toMatch(/consistency/);
+    expect(settings.tz).toBe("Asia/Ho_Chi_Minh");
+    expect(await streakRepo.getStreak(t.db, C)).toEqual(INITIAL_STREAK);
   });
 
-  it("two sign-ins at the same moment still create it once", async () => {
+  it("two sign-ins at the same moment still do it once", async () => {
     const D = await upsertUser(t.db, { email: "d@example.com", name: "D" });
     const results = await Promise.all([onboardUser(t.db, D), onboardUser(t.db, D)]);
     expect(results.filter(Boolean)).toHaveLength(1);
-    expect(await plansRepo.listTasks(t.db, D)).toHaveLength(12);
   });
 });

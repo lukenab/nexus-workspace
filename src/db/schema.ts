@@ -42,11 +42,33 @@ export const users = pgTable("users", {
 
 const owner = () => userId().references(() => users.id, { onDelete: "cascade" });
 
+/**
+ * Who may sign in while SIGNUP_MODE is "invite", and who may use the Gmail trial. Not personal data (no `user_id`): it is the
+ * guest list the owner keeps. The app role has no direct access: it reads and changes it only through the SECURITY DEFINER
+ * functions nexus_allowed_email(), nexus_allow_email(), nexus_disallow_email() and nexus_list_allowed_emails() (drizzle/0010).
+ */
+export const allowedEmails = pgTable(
+  "allowed_emails",
+  {
+    email: text("email").primaryKey(),
+    role: text("role").notNull().default("member"),
+    gmailBeta: boolean("gmail_beta").notNull().default(false),
+    note: text("note").notNull().default(""),
+    invitedAt: at("invited_at"),
+  },
+  (t) => [
+    check("allowed_emails_email_check", sql`${t.email} = lower(btrim(${t.email})) and ${t.email} like '_%@_%._%'`),
+    check("allowed_emails_role_check", sql`${t.role} in ('owner', 'member')`),
+  ],
+);
+
 /** Personal settings (the settings store) and the quote shown above the plan table. */
 export const userSettings = pgTable("user_settings", {
   userId: owner().primaryKey(),
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
   quote: text("quote").notNull().default(""),
+  /** IANA time zone: what "today" means for this person (Asia/Ho_Chi_Minh unless they change it). */
+  tz: text("tz").notNull().default("Asia/Ho_Chi_Minh"),
   updatedAt: at("updated_at"),
 });
 
