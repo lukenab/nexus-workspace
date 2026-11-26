@@ -124,3 +124,22 @@ export function createSyncCore(options: SyncCoreOptions) {
 }
 
 export type SyncCore = ReturnType<typeof createSyncCore>;
+
+/** Splits what is sent in one import into calls the server accepts: at most `maxCount` items and about `maxChars` characters (its body limit is 256 KB). */
+export function chunkBySize<T>(items: T[], maxCount = 100, maxChars = 180_000): T[][] {
+  const out: T[][] = [];
+  let cur: T[] = [];
+  let size = 0;
+  for (const item of items) {
+    const n = JSON.stringify(item).length;
+    if (cur.length && (cur.length >= maxCount || size + n > maxChars)) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(item);
+    size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}

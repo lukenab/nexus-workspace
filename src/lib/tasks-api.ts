@@ -25,6 +25,6 @@ export const patchTaskRemote = (id: string, patch: Partial<Fields>, updatedAt?: 
   apiFetch<{ task: ServerTask }>(`/api/tasks/${id}`, { method: "PATCH", body: { ...patch, ...(updatedAt ? { updatedAt } : {}) } });
 export const deleteTaskRemote = (id: string) => apiFetch<{ ok: true }>(`/api/tasks/${id}`, { method: "DELETE" });
 export type LifecycleAction = "archive" | "restore" | "delete" | "undo";
-export const lifecycleRemote = (id: string, action: LifecycleAction, type: "task" | "note" = "task") => apiFetch<{ ok: true }>(`/api/archive/${type}/${id}/${action}`, { method: "POST" });
+export const lifecycleRemote = (id: string, action: LifecycleAction, type: "task" | "note" | "habit" = "task") => apiFetch<{ ok: true }>(`/api/archive/${type}/${id}/${action}`, { method: "POST" });
 export const importTasksRemote = (tasks: (Fields & { localId: string; archivedAt: string | null; deletedAt: string | null })[]) =>
   apiFetch<{ tasks: { localId: string; id: string }[] }>("/api/tasks/import", { method: "POST", body: { tasks } });

@@ -14,7 +14,7 @@ import {
   type ServerNote,
 } from "@/lib/notes-api";
 import { diffNotes, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, toCategoryId } from "@/lib/notes-sync";
-import { createSyncCore, type Step } from "@/lib/sync-core";
+import { chunkBySize, createSyncCore, type Step } from "@/lib/sync-core";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
@@ -25,9 +25,6 @@ import type { Note, NoteCategory } from "@/types/nexus";
  * (lib/tasks-sync-run.ts), through the shared engine (lib/sync-core.ts): it works out what differs from what the server was last
  * known to hold and sends it; the server stays the truth. A category is sent before the notes that are in it.
  */
-
-const IMPORT_CHUNK_NOTES = 100;
-const IMPORT_CHUNK_CHARS = 180_000;
 
 const known = new Map<string, Note>();
 const versions = new Map<string, string>();
@@ -212,23 +209,7 @@ function adopt(serverNotes: ServerNote[], serverCats: ServerCategory[], local: {
 }
 
 /** Splits notes into calls the server accepts: at most 100 notes and about 180 KB of text each. */
-export function chunkNotes<T>(items: T[]): T[][] {
-  const out: T[][] = [];
-  let cur: T[] = [];
-  let size = 0;
-  for (const item of items) {
-    const n = JSON.stringify(item).length;
-    if (cur.length && (cur.length >= IMPORT_CHUNK_NOTES || size + n > IMPORT_CHUNK_CHARS)) {
-      out.push(cur);
-      cur = [];
-      size = 0;
-    }
-    cur.push(item);
-    size += n;
-  }
-  if (cur.length) out.push(cur);
-  return out;
-}
+export const chunkNotes = <T,>(items: T[]): T[][] => chunkBySize(items);
 
 /**
  * The owner's notes and categories that only exist in this browser are sent once. The tasks that link to those notes are re-pointed

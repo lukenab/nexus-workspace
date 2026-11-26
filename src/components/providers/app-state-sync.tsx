@@ -5,6 +5,8 @@ import { PERSISTED_STORES, usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useArchivePurge } from "@/hooks/use-archive-purge";
 import { useResolvedTheme } from "@/hooks/use-resolved-theme";
 import { useNotesSync } from "@/hooks/use-notes-sync";
+import { useHabitsSync } from "@/hooks/use-habits-sync";
+import { useStreakSync } from "@/hooks/use-streak-sync";
 import { useSubjectMigration } from "@/hooks/use-subject-migration";
 import { useSubjectsSync } from "@/hooks/use-subjects-sync";
 import { useTasksSync } from "@/hooks/use-tasks-sync";
@@ -21,6 +23,8 @@ export function AppStateSync() {
   useSubjectsSync();
   useNotesSync();
   useTasksSync();
+  useHabitsSync();
+  useStreakSync();
   useArchivePurge();
   const theme = useResolvedTheme();
   const collapsed = useUi((s) => s.collapsed);

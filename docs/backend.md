@@ -95,6 +95,29 @@ Known limits: a category that the server refuses (a name taken in another browse
 
 Tested through every route with PGlite (`app/api/notes/routes.test.ts`, including a second person trying to reach the first one's notes and the links from tasks), the engine with fake timers (`lib/notes-sync-run.test.ts`) and the pure diff and merge (`lib/notes-sync.test.ts`); and end to end in a real browser against a real Postgres (import, edits, archive and undo, a link made in the task dialog, reload, a second browser, two tabs, another person on the same browser).
 
+## Habits and the streak on the server (Thói quen)
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/habits?scope=live|all` | The person's habits, each with its whole history in `log` (`{ "YYYY-MM-DD": value }`). `scope=all` also returns archived and deleted ones (`archivedAt`, `deletedAt` only when set). No paging: a person has at most 200 habits |
+| `POST /api/habits` | A habit (201), with the uuid the browser chose (reused id: 409) and the history it already has. 422 for a bad color, no days, repeated days, a target above 99, a unit over 12 characters |
+| `PATCH /api/habits/:id` | Only the fields that changed (`name`, `color`, `days`, `target`, `unit`); a habit that is no longer counted loses its unit. There is **no version check** on habits: the history is per day, so two browsers ticking different days never meet, and two edits of the same field are last-write-wins |
+| `PUT /api/habits/:id/logs/:day` | What was done on one day, any day (also an old one, for filling in what was forgotten); `value` 0 clears it. 404 for a day that is not a real date |
+| `DELETE /api/habits/:id` | Removes it and its history for good |
+| `POST /api/habits/import` | **Owner only**, at most 100 a call (the browser makes several, about 150 KB each), with the history, archive and delete times |
+| `GET /api/streak`, `PUT /api/streak` | The streak as the browser computes it (`lib/streak.ts`), and when it was saved (`updatedAt`, null before the first save). One row per person, the last save wins; the body is checked field by field |
+| `/api/archive/habit/:id/...` | The same Lưu trữ calls as for tasks. A habit that is only put away keeps its history, so progress and the streak keep counting it |
+
+**One engine for the three lists.** The tasks, the notes and the habits send their changes through `lib/sync-core.ts`: it waits for a pause in the changes, asks the list what differs from what the server holds (`plan()`: steps with `apply`, `run` and `rollback`), sends one request after another, retries "too fast" answers, keeps a change and tries again after 15 s when the server cannot be reached (telling the person once), and tells the person why when the server refuses. Each list only says what to send (`lib/tasks-sync.ts`, `lib/notes-sync.ts`, `lib/habits-sync.ts`) and how to take the server's list (the first sync, the three-way merge against its `nexus-*-base`, the backup for anybody but the owner). For habits the history is merged day by day: a day the person changed here wins, anything else is the server's.
+
+**The streak** (`lib/streak-sync-run.ts`) goes through the same engine as one step: the whole state when it differs from what the server holds. The first sync as a person: the owner's streak is sent when the server has none; everybody else keeps their own aside (`nexus-streak-backup-*`) and takes the server's. After a reload the server's streak is taken unless the person changed it here and it was not sent (compared with `nexus-streak-base`). `StreakDriver` waits (at most 10 seconds) for that before it rolls the streak over, so a browser that was closed for days never counts from an old copy. The streak remembers "done today" by id (`habit:<id>` for habits): when tasks and habits are first imported those ids are re-pointed at the server's.
+
+**Order of the first sync:** subjects, notes, tasks; habits start with the person (they point to nothing); the streak starts after the tasks and the habits.
+
+New people start with no habits (the demo habits exist only without a database, `seedIfNeeded`). Known limits: two browsers saving the streak at the same time keep the later one; a habit name edited in two tabs at once keeps the later one.
+
+Tested through every route with PGlite (`app/api/habits/routes.test.ts`, with a second person trying to reach the first one's habits, history and streak), the engines with fake timers (`lib/habits-sync-run.test.ts`, `lib/streak-sync-run.test.ts`), the pure diff and merge (`lib/habits-sync.test.ts`); and end to end in a real browser against a real Postgres (import with history, ticks, a new habit, archive and undo, reload, a second browser with the same streak, another person, the same browser for another person).
+
 ## Rate limits
 
 `src/config/api.ts`: crud 120/min, ai 5/min, gmail 10/min per person; public routes 30/min per IP address. Counted by Upstash Redis when `UPSTASH_REDIS_REST_URL` and `_TOKEN` are set (shared by every instance); otherwise in memory, which is fine for development and tests but means each server instance counts for itself. If the counter fails the request is let through and the failure reported: a broken counter must not take the app down.
