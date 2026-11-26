@@ -1,76 +1,137 @@
-# Nexus
+<div align="center">
 
-A personal schedule web app in Vietnamese that combines day-to-day planning with a calm Relax corner and an animated Saigon skyline.
+  <img src="docs/images/banner.png" alt="Nexus" width="100%" />
 
-## Overview
+  <h3><i>"Plan, learn and unwind. Saigon lights on your mind."</i></h3>
 
-Nexus brings tasks, plans, and notes into one workspace, plus a Relax page for music and Pomodoro focus sessions. It is currently a browser-only UI: data is stored in `localStorage`, there is no backend, and sign-in is not real yet.
+  <img src="https://img.shields.io/badge/NEXT.JS_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/REACT_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/TYPESCRIPT-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TAILWIND_CSS-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/POSTGRES-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="Postgres" />
+  <img src="https://img.shields.io/badge/ZUSTAND-433E38?style=for-the-badge" alt="Zustand" />
+  <br />
+  <a href="https://www.nexusworkspace.id.vn"><img src="https://img.shields.io/badge/LIVE-nexusworkspace.id.vn-FF6F61?style=for-the-badge&logo=vercel&logoColor=white" alt="Live at nexusworkspace.id.vn" /></a>
+  <img src="https://img.shields.io/badge/UI-VIETNAMESE-1F6F78?style=for-the-badge" alt="Vietnamese UI" />
+  <img src="https://img.shields.io/badge/THEMES-LIGHT_%2B_DARK-14201F?style=for-the-badge" alt="Light and dark themes" />
+  <img src="https://img.shields.io/badge/A11Y-WCAG_AA-3F8A6A?style=for-the-badge" alt="WCAG AA" />
 
-## Core Features
+  <br /><br />
 
-- Today: reminders, timeline, and this week's habits
-- Habits: today's round tick buttons (tick or count), a weekly table, and per-habit details with streaks and a month calendar; finishing one counts for the daily streak
-- Learn (preview): one panel with tabs (Ôn tập, Bộ thẻ, Tài liệu, Tiến độ) and a subject filter; spaced repetition over flip cards and quizzes, saved in this browser with sample content (no AI card generation yet)
-- Subjects (môn): one list shared by Kế hoạch and Học tập, managed in Cài đặt → Môn học (add, rename, recolor, archive, delete when unused)
-- Lưu trữ: put tasks, notes, habits and decks away without deleting them; restore them, or delete them for good with a few seconds to undo
-- Plan: task table you edit in place (course, status, priority, date and time, description), with filters, search, quick add, user-added courses, and a task dialog with subtasks and a progress bar
-- Notes: categories, block-based notes, and two-way links with tasks
-- Relax: animated city scene with adjustable motion, plus ambient sounds
-- Pomodoro (50/10, 25/5, or custom) with a top bar chip and a full-screen big clock
-- Daily streak: finish at least one task a day to keep a flame lit in the top bar (days start at 04:00, Asia/Saigon)
-- Spotify: play your own playlists inside Nexus (Web Playback SDK)
-- Sign-in with Google (allowlist of emails): a full-screen city scene with a glass card, and a camera zoom out of the city once you are in
-- Light and dark themes, adjustable scene veil and blur, WCAG AA accessibility
+  <blockquote>
+    📅 <b>Nexus</b> is a calm personal planner in Vietnamese: tasks, habits, notes and spaced-repetition
+    study in one place, with an animated Saigon skyline and a Pomodoro corner to keep you focused.
+  </blockquote>
 
-## Technology Stack
+  🌐 <a href="https://www.nexusworkspace.id.vn">Live Demo</a> · 🧩 <a href="#-architecture">Architecture</a> · 🚀 <a href="#-quick-start">Quick start</a> · 🐛 <a href="../../issues">Report a bug</a>
 
-| Layer             | Technologies                                                  |
-| ----------------- | ------------------------------------------------------------- |
-| Frontend          | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| UI                | shadcn/ui on Base UI, Zustand                                 |
-| Backend           | Next.js Route Handlers (Spotify OAuth PKCE, Auth.js sign-in)  |
-| Storage           | `localStorage` now; Postgres (Neon) + Drizzle ORM is ready      |
-| Development tools | ESLint                                                        |
+</div>
 
-## Getting Started
+<!--
+  TODO (needs real captures, not generated):
+  1. docs/images/demo.gif        a 10-15 s clip: add a task, flip a deck, archive and undo
+  2. docs/images/today.png, plan.png, learn.png, relax.png   (light + dark if possible)
+  Then uncomment the "Screenshots" section below.
+-->
 
-### Prerequisites
+## ✨ Features
 
-- Node.js 20.9 or later, and npm
-- Git
-- Optional: a Spotify Premium account to play real music
+| | |
+|---|---|
+| 📆 **Today**<br/>Reminders, a timeline and this week's habits | 🗂️ **Plan**<br/>A task table you edit in place, with subtasks and progress |
+| 🔁 **Habits**<br/>Daily ticks, weekly table, streaks and a month calendar | 📝 **Notes**<br/>Block-based notes, categories and two-way links with tasks |
+| 🧠 **Learn**<br/>Flip cards and quizzes with spaced repetition, per subject | 📥 **Inbox**<br/>Save your latest Gmail messages as notes (read-only access) |
+| 🌆 **Relax**<br/>Animated Saigon skyline, ambient sounds and Spotify | ⏱️ **Pomodoro**<br/>50/10, 25/5 or custom, with a full-screen big clock |
+| 🔥 **Daily streak**<br/>Finish one task a day to keep the flame lit | 🗃️ **Archive**<br/>Put things away, restore them, or delete with undo |
 
-### Run
+<!--
+## 🖼️ Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/images/today.png" alt="Today" /></td>
+    <td><img src="docs/images/plan.png" alt="Plan" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/learn.png" alt="Learn" /></td>
+    <td><img src="docs/images/relax.png" alt="Relax" /></td>
+  </tr>
+</table>
+-->
+
+## 🧩 Architecture
+
+Browser → Next.js Route Handlers → Neon Postgres (Drizzle, row level security), with Google sign-in, Spotify and Gmail on the side.
+
+```
+src/
+├── app/                      # Next.js App Router
+│   ├── (app)/                # pages: today, plan, habit, note, learn, relax, archive, settings
+│   ├── (legal)/              # public privacy policy and terms
+│   ├── api/                  # Route Handlers: auth, subjects, gmail, spotify, cron, health
+│   └── login/                # Google sign-in screen over the city scene
+├── components/
+│   ├── shell/                # app frame: sidebar, top bar, avatar menu, toasts
+│   ├── plan-table/           # task table edited in place, task dialog, subtasks
+│   ├── habits/               # daily ticks, weekly table, month calendar
+│   ├── notes/                # block-based notes, categories, links to tasks
+│   ├── learn/                # decks, spaced-repetition review, documents, progress
+│   ├── relax/                # Pomodoro, big clock, music picker
+│   ├── archive/              # archive page: restore, delete with undo
+│   ├── scene/                # animated Saigon skyline (day and night)
+│   └── ui/                   # shadcn on Base UI, restyled
+├── db/                       # Drizzle schema, row level security, per-person repos
+├── lib/                      # pure rules (streak, habits, spaced repetition), all tested
+├── stores/                   # Zustand stores (plan, habits, notes, learn, streak, ...)
+├── styles/                   # design tokens and per-feature CSS
+├── auth.ts                   # Auth.js: Google sign-in and sign-in policy
+└── proxy.ts                  # guards every route (Next 16 name for middleware)
+drizzle/                      # SQL migrations
+docs/                         # setup guides and the design handoff
+```
+
+> Screens still save to `localStorage`; the multi-user backend is built and tested, and is being connected screen by screen. More detail: [docs/structure.md](./docs/structure.md)
+
+## 🚀 Quick start
 
 ```bash
+git clone https://github.com/lukenab/nexus-workspace.git
+cd nexus-workspace
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback IP redirect URIs, and the Spotify session cookie belongs to that exact host. Other commands: `npm run lint`, `npm test`, `npm run build`, `npm start` (also port 3100).
+Open **http://127.0.0.1:3100** (use the IP, not `localhost`: Spotify only accepts loopback IP redirects). Requires Node.js 20.9+.
 
-### Sign-in with Google
+| I want to… | Read |
+|---|---|
+| Sign in with Google | [docs/auth-setup.md](./docs/auth-setup.md) |
+| Use Postgres and many users | [docs/database.md](./docs/database.md) · [docs/backend.md](./docs/backend.md) |
+| Bring in Gmail | [docs/gmail-setup.md](./docs/gmail-setup.md) |
+| Play real music | [docs/spotify.md](./docs/spotify.md) |
 
-Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are set (then `/login` works for real); a production build without them lets nobody in. Who may sign in is the owner (`OWNER_EMAIL`), the guest list in the database (`npm run db:allow`) or everybody (`SIGNUP_MODE=open`). Setup: [docs/auth-setup.md](./docs/auth-setup.md).
+Other commands: `npm test` · `npm run lint` · `npm run build`
 
-### Database and many users (optional, in progress)
+## 👥 Contributors
 
-The screens still keep their data in `localStorage`. The server side for many people is already in place and tested: a Postgres schema where every personal table has `user_id`, row level security, a per-person data layer, and a shared base for the API routes (one error shape, validation, rate limits, error reports; see [docs/backend.md](./docs/backend.md)). New people start empty. It is switched on by `DATABASE_URL`; without it nothing changes. Setting up Neon, the limited `nexus_app` role (the app must not connect as the table owner) and the migrations: [docs/database.md](./docs/database.md).
+Thanks to everyone who has contributed to Nexus!
 
-### Gmail in Hộp thư (optional)
+<a href="https://github.com/lukenab" title="Luke">
+  <img src="https://github.com/lukenab.png?size=120" width="60" height="60" alt="Luke" />
+</a>
 
-Hộp thư can bring in your 10 latest emails (sender, subject, a short extract: never the body) so you can save them as notes. Nexus only has permission to read. It needs the database above and the Google sign-in variables; without them Hộp thư shows a clearly labelled preview with sample emails. What you do once (the code cannot do it for you):
+Want to see your avatar here? Read the [structure and conventions guide](./docs/structure.md) and open a PR.
 
-1. **Google Cloud Console** (the project of your sign-in OAuth client): enable the **Gmail API**; on the OAuth consent screen add the scope `https://www.googleapis.com/auth/gmail.readonly`, keep the app in **Testing**, and add **every tester's email** under *Test users*; on the OAuth client add the redirect URI of this flow (it is not the sign-in one): `http://127.0.0.1:3100/api/gmail/callback` and `https://<your-domain>/api/gmail/callback`.
-2. **Environment** (`.env.local` and Vercel): `GMAIL_TOKEN_KEY` (32 random bytes, base64; generator in `.env.example`), `GMAIL_REDIRECT_URI` (the exact URI of that environment from step 1), and add the testers' emails to `ALLOWED_EMAILS`. Only names go in `.env.example`, never values.
-3. **Tell the testers** before they connect: they will see Google's "app not verified" warning (Advanced, then continue), and while the app is in Testing mode Google expires the refresh token after about 7 days, so Hộp thư will show "Kết nối lại" and they connect again.
+---
 
-How it behaves, and the API: [docs/database.md](./docs/database.md).
+<div align="center">
 
-### Spotify (optional)
+  Built with 💚 by <a href="https://github.com/lukenab">Luke</a>
 
-Without configuration, the Spotify tab on Relax runs a preview (simulated, no audio). To play real music, see [docs/spotify.md](./docs/spotify.md).
+  <b>Nexus</b>: plan, learn and unwind.
 
-## Contributing
+  <a href="https://www.nexusworkspace.id.vn"><img src="https://img.shields.io/badge/VISIT-nexusworkspace.id.vn-FF6F61?style=for-the-badge&logo=vercel&logoColor=white" alt="Visit nexusworkspace.id.vn" /></a>
+  <img src="https://img.shields.io/github/stars/lukenab/nexus-workspace?style=for-the-badge&logo=github&label=STARS&color=1F6F78" alt="Stars" />
 
-Please read the [structure and conventions guide](./docs/structure.md).
+</div>

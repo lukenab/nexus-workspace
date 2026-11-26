@@ -5,6 +5,7 @@ import { AppStateSync } from "@/components/providers/app-state-sync";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { authConfigured } from "@/lib/auth-gate";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
+import { databaseConfigured } from "@/db/client";
 import { gmailConfigured } from "@/lib/gmail/env";
 import { motionCssVars } from "@/lib/motion";
 import { spotifyConfigured } from "@/lib/spotify/server";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-spotify={spotifyConfigured() ? "on" : "preview"}
       data-auth={authConfigured(process.env) ? "on" : "off"}
       data-gmail={gmailConfigured() ? "on" : "preview"}
+      data-db={databaseConfigured() ? "on" : "off"}
       // Durations of the sign-in transition, from lib/motion.ts (one place to tune them).
       style={motionCssVars() as CSSProperties}
       className={beVietnamPro.variable}
@@ -49,8 +51,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </head>
       <body>
-        <AppStateSync />
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <AppStateSync />
+          {children}
+        </QueryProvider>
       </body>
     </html>
   );
