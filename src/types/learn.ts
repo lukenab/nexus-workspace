@@ -22,18 +22,23 @@ export type LearnItem = {
 export type Deck = {
   id: string;
   /** Name of the subject ("SWD392", "Tiếng Anh", …). */
-  subject: string;
+  /** Id of the subject (types/subjects.ts); null = none. */
+  subjectId: string | null;
   title: string;
   kind: DeckKind;
   items: LearnItem[];
   /** When it was last studied (ms), for "Tiếp tục học"; 0 = never. */
   lastAt: number;
+  /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
+  archivedAt?: string | null;
+  /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
+  deletedAt?: string | null;
 };
 
 export type LearnDoc = {
   id: string;
   name: string;
-  subject: string;
+  subjectId: string | null;
   /** "PDF" | "PPTX" | "DOCX" | "ẢNH" */
   ext: string;
   /** When it was added (ms). */
@@ -42,6 +47,7 @@ export type LearnDoc = {
 
 /** What was reviewed on one day for one subject. */
 export type Tally = { n: number; right: number };
+/** day number → subject id ("" = no subject) → tally. */
 export type ReviewLog = Record<string, Record<string, Tally>>;
 
 export type LearnTab = "review" | "decks" | "docs" | "progress";

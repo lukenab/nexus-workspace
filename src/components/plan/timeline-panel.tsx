@@ -63,7 +63,7 @@ export function TimelinePanel({ view, onOpen }: Props) {
                     <OpenHint />
                   </span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <CourseBadge course={t.course} />
+                    <CourseBadge subjectId={t.subjectId} />
                     <span className="text-[13px] text-muted">{STATUS_LABEL[t.status]}</span>
                     <SubProgressChip subs={t.subs} />
                   </span>

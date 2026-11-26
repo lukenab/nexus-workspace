@@ -1,5 +1,6 @@
 "use client";
 
+import { live } from "@/lib/archive";
 import { useMemo } from "react";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useNowMinute } from "@/hooks/use-now";
@@ -15,7 +16,8 @@ const FILTER_FNS: Record<PlanFilter, (t: PlanTask, now: Date) => boolean> = {
 
 /** Filtered + searched + sorted tasks, filter counts, and the current minute (null before hydration). */
 export function usePlanView() {
-  const tasks = usePlan((s) => s.tasks);
+  const allTasks = usePlan((s) => s.tasks);
+  const tasks = useMemo(() => live(allTasks), [allTasks]);
   const filter = usePlan((s) => s.filter);
   const query = usePlan((s) => s.query);
   const frozen = usePlan((s) => s.frozen);

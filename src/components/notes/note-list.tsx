@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+import { live } from "@/lib/archive";
 import { Icon } from "@/components/icon";
 import { catStyle } from "@/components/notes/category-nav";
 import { GmailSection } from "@/components/notes/gmail-section";
@@ -17,7 +19,8 @@ const sectionLabel = "text-[13px] font-bold tracking-[.06em] text-muted";
 /** Word-like document list: pinned cards + all rows. */
 export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
   const hydrated = usePersistedHydrated();
-  const notes = useNotes((s) => s.notes);
+  const allNotes = useNotes((s) => s.notes);
+  const notes = useMemo(() => live(allNotes), [allNotes]);
   const categories = useNotes((s) => s.categories);
   const selected = useNotes((s) => s.selectedCat);
   const query = useNotes((s) => s.query);

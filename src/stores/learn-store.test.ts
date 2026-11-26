@@ -19,7 +19,8 @@ describe("sample data", () => {
   it("has due items, several subjects and a week of history", () => {
     const { decks, log } = useLearn.getState();
     expect(decks.reduce((n, d) => n + dueIn(d, TODAY), 0)).toBeGreaterThan(0);
-    expect(new Set(decks.map((d) => d.subject)).size).toBeGreaterThan(3);
+    expect(decks.length).toBeGreaterThan(3);
+    expect(decks.every((d) => d.subjectId === null)).toBe(true); // nobody gets ready-made subjects
     const week = weekTotals(log, TODAY, "all");
     expect(week.n).toBe(53);
     expect(week.right / week.n).toBeGreaterThan(0.6);
@@ -44,7 +45,7 @@ describe("grade", () => {
     expect(changed.ease).toBeCloseTo(target.ease + 0.15);
     expect(dueIn(after, TODAY)).toBe(dueBefore - (target.dueDay <= TODAY ? 1 : 0));
     expect(after.lastAt).toBe(NOW.getTime());
-    expect(weekTotals(useLearn.getState().log, TODAY, "SWD392").n).toBeGreaterThan(weekTotals(seedLog(TODAY), TODAY, "SWD392").n);
+    expect(weekTotals(useLearn.getState().log, TODAY, "all").n).toBe(weekTotals(seedLog(TODAY), TODAY, "all").n + 1);
   });
   it("keeps a forgotten item due today", () => {
     const target = deckOf("ex").items[0];
@@ -62,8 +63,8 @@ describe("grade", () => {
 
 describe("adding", () => {
   it("puts a new deck and a new document first", () => {
-    useLearn.getState().addDeck({ id: "n", subject: "EXE101", title: "Mới", kind: "cards", items: [], lastAt: 0 });
-    useLearn.getState().addDoc({ id: "nd", name: "Tài liệu mới 1.pdf", subject: "EXE101", ext: "PDF", addedAt: 1 });
+    useLearn.getState().addDeck({ id: "n", subjectId: null, title: "Mới", kind: "cards", items: [], lastAt: 0 });
+    useLearn.getState().addDoc({ id: "nd", name: "Tài liệu mới 1.pdf", subjectId: null, ext: "PDF", addedAt: 1 });
     expect(useLearn.getState().decks[0].id).toBe("n");
     expect(useLearn.getState().docs[0].id).toBe("nd");
   });

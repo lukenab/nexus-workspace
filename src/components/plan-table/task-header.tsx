@@ -12,21 +12,17 @@ import { usePlan } from "@/stores/plan-store";
 import { useUi } from "@/stores/ui-store";
 import type { PlanTask } from "@/types/nexus";
 
-/** How long the "Hoàn tác" toast stays after a delete. */
-const UNDO_MS = 6000;
-
 type Props = {
   task: PlanTask;
   titleRef: RefObject<HTMLInputElement | null>;
-  onClose: () => void;
   /** Show another task in this dialog (used after duplicating). */
   onSwitch?: (id: string) => void;
 };
 
-/** Title, then star, the ⋯ menu (duplicate, copy link, delete) and close. Status is changed in the Trạng thái property. */
-export function TaskHeader({ task, titleRef, onClose, onSwitch }: Props) {
+/** Title, then star, the ⋯ menu (duplicate, copy link) and close; Lưu trữ and Xóa việc are at the bottom (task-footer.tsx). Status is changed in the Trạng thái property. */
+export function TaskHeader({ task, titleRef, onSwitch }: Props) {
   const pathname = usePathname();
-  const { updateTask, toggleStar, duplicateTask, removeTask, restoreTask } = usePlan.getState();
+  const { updateTask, toggleStar, duplicateTask } = usePlan.getState();
   const notify = useUi((s) => s.notify);
 
   const duplicate = () => {
@@ -42,13 +38,6 @@ export function TaskHeader({ task, titleRef, onClose, onSwitch }: Props) {
       () => notify(PLAN_MESSAGES.linkCopied),
       () => notify(PLAN_MESSAGES.linkFailed),
     );
-  };
-
-  // Deleting is one click away in the menu, so it is undoable instead of asking first.
-  const remove = () => {
-    const removed = removeTask(task.id);
-    onClose();
-    if (removed) notify(PLAN_MESSAGES.deleted, UNDO_MS, { label: PLAN_MESSAGES.undo, run: () => restoreTask(removed) });
   };
 
   const iconButton =
@@ -89,9 +78,6 @@ export function TaskHeader({ task, titleRef, onClose, onSwitch }: Props) {
         <DropdownMenuContent aria-label="Thao tác với việc" align="end">
           <DropdownMenuItem onClick={duplicate}>Nhân bản việc</DropdownMenuItem>
           <DropdownMenuItem onClick={copyLink}>Sao chép liên kết</DropdownMenuItem>
-          <DropdownMenuItem variant="danger" onClick={remove}>
-            Xóa việc
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <DialogCloseButton className="mt-0.5" />

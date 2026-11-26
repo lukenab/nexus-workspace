@@ -1,15 +1,6 @@
-import {
-  ALL_SUBJECTS,
-  CHART_DAYS,
-  LOG_KEEP_DAYS,
-  MASTERED_DAYS,
-  MIN_EASE,
-  SECONDS_PER_ITEM,
-  START_EASE,
-  SUBJECT_COLORS,
-  SUBJECT_FALLBACK_COLORS,
-} from "@/config/learn";
-import type { Deck, DeckKind, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
+import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
+import type { Deck, DeckKind, Grade, LearnItem, ReviewLog } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 const DAY_MS = 86_400_000;
 
@@ -61,24 +52,8 @@ export function intervalText(days: number): string {
 export const dueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
 
-export const inSubject = (subject: string, wanted: string) => wanted === ALL_SUBJECTS || subject === wanted;
-
-/** Subjects offered by the dropdown: the plan's courses, then any other subject that has decks or documents. */
-export function subjectList(planCourses: string[], decks: Deck[], docs: LearnDoc[]): string[] {
-  const out: string[] = [];
-  for (const s of [...planCourses, ...decks.map((d) => d.subject), ...docs.map((d) => d.subject)]) {
-    if (s && !out.includes(s)) out.push(s);
-  }
-  return out;
-}
-
-/** Color of a subject's dot. */
-export function subjectColor(subject: string, subjects: string[]): string {
-  const known = SUBJECT_COLORS[subject];
-  if (known) return known;
-  const extras = subjects.filter((s) => !SUBJECT_COLORS[s]);
-  return SUBJECT_FALLBACK_COLORS[Math.max(0, extras.indexOf(subject)) % SUBJECT_FALLBACK_COLORS.length];
-}
+/** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */
+export const inSubject = (subjectId: string | null, wanted: string) => wanted === ALL_SUBJECTS || (subjectId ?? "") === wanted;
 
 export type QueueEntry = { deckId: string; itemId: string };
 
@@ -86,7 +61,7 @@ export type QueueEntry = { deckId: string; itemId: string };
 export function buildQueue(decks: Deck[], today: number, opts: { subject: string; deckId?: string; all?: boolean }): QueueEntry[] {
   const out: QueueEntry[] = [];
   for (const deck of decks) {
-    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subject, opts.subject)) continue;
+    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subjectId, opts.subject)) continue;
     for (const item of deck.items) {
       if (opts.all || isDue(item, today)) out.push({ deckId: deck.id, itemId: item.id });
     }
@@ -104,13 +79,14 @@ export function studyTimeText(items: number): string {
   return rest ? `${Math.floor(minutes / 60)} giờ ${rest} phút` : `${Math.floor(minutes / 60)} giờ`;
 }
 
-/** Adds one answered item to the log (and drops days older than the history kept). */
-export function addReview(log: ReviewLog, day: number, subject: string, right: boolean): ReviewLog {
+/** Adds one answered item to the log (and drops days older than the history kept). `subjectId` null = no subject. */
+export function addReview(log: ReviewLog, day: number, subjectId: string | null, right: boolean): ReviewLog {
   const next: ReviewLog = {};
   for (const [key, subjects] of Object.entries(log)) {
     if (Number(key) > day - LOG_KEEP_DAYS) next[key] = subjects;
   }
   const today = { ...next[dayKey(day)] };
+  const subject = subjectId ?? "";
   const t = today[subject] ?? { n: 0, right: 0 };
   today[subject] = { n: t.n + 1, right: t.right + (right ? 1 : 0) };
   next[dayKey(day)] = today;
@@ -143,19 +119,21 @@ export function weekTotals(log: ReviewLog, today: number, subject: string): { n:
   return { n, right };
 }
 
-export type SubjectMastery = { subject: string; done: number; total: number };
+export type SubjectMastery = { subject: Subject; done: number; total: number };
 
-/** Learnt items per subject (only subjects that have items; one subject when the filter is set). */
-export function masteryBySubject(decks: Deck[], subject: string): SubjectMastery[] {
-  const map = new Map<string, SubjectMastery>();
-  for (const deck of decks) {
-    if (!inSubject(deck.subject, subject)) continue;
-    const row = map.get(deck.subject) ?? { subject: deck.subject, done: 0, total: 0 };
-    row.done += masteredIn(deck);
-    row.total += deck.items.length;
-    map.set(deck.subject, row);
+/**
+ * Learnt items per subject, for the subjects given (the ones not archived) that have items; one subject when the filter is set.
+ * Decks with no subject, or whose subject is archived, are left out.
+ */
+export function masteryBySubject(decks: Deck[], subjects: Subject[], filter: string): SubjectMastery[] {
+  const rows: SubjectMastery[] = [];
+  for (const subject of subjects) {
+    if (!inSubject(subject.id, filter)) continue;
+    const own = decks.filter((d) => d.subjectId === subject.id);
+    const total = own.reduce((n, d) => n + d.items.length, 0);
+    if (total > 0) rows.push({ subject, done: own.reduce((n, d) => n + masteredIn(d), 0), total });
   }
-  return [...map.values()];
+  return rows;
 }
 
 const strip = (s: string) =>

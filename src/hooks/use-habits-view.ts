@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useNowMinute } from "@/hooks/use-now";
+import { live } from "@/lib/archive";
 import { applies, habitDayKey, isDone } from "@/lib/habits";
 import { useHabits } from "@/stores/habits-store";
 
@@ -11,7 +12,8 @@ import { useHabits } from "@/stores/habits-store";
  * habits are restored and the visitor's clock is known, so nothing flashes before the real data arrives.
  */
 export function useHabitsView() {
-  const habits = useHabits((s) => s.habits);
+  const allHabits = useHabits((s) => s.habits);
+  const habits = useMemo(() => live(allHabits), [allHabits]);
   const minute = useNowMinute();
   const hydrated = usePersistedHydrated();
   const todayKey = hydrated && minute ? habitDayKey(minute) : null;

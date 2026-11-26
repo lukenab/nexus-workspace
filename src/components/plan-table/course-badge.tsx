@@ -1,18 +1,28 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { pillClass } from "@/components/plan-table/pills";
-import { COURSE_LABEL } from "@/config/plan";
-import { courseAttr, courseStyle } from "@/lib/plan-course";
-import { usePlan } from "@/stores/plan-store";
-import type { Course } from "@/types/nexus";
+import { SUBJECT_COPY } from "@/config/subjects";
+import { useSubjectList } from "@/hooks/use-subjects";
+import { pillColors } from "@/lib/subjects";
 
-/** Read-only course pill (same colors as the plan table's Môn column; "Cá nhân" when empty). */
-export function CourseBadge({ course }: { course: Course }) {
-  const customCourses = usePlan((s) => s.customCourses);
-  return (
-    // The inline style only carries the color variables of courses the user added.
-    <span data-course={courseAttr(course)} style={courseStyle(course, customCourses)} className={pillClass}>
-      {COURSE_LABEL(course)}
+/** Inline pill colors of a subject (the CSS reads --pill-bg / --pill-fg; "Cá nhân" has its own rule). */
+export const subjectPillStyle = (color: string): CSSProperties => {
+  const { bg, fg } = pillColors(color);
+  return { "--pill-bg": bg, "--pill-fg": fg } as CSSProperties;
+};
+
+/** Read-only subject pill (same colors as the plan table's Môn column; "Cá nhân" when there is no subject). */
+export function CourseBadge({ subjectId }: { subjectId: string | null }) {
+  const { byId } = useSubjectList();
+  const subject = byId(subjectId);
+  return subject ? (
+    <span data-course="subject" style={subjectPillStyle(subject.color)} className={pillClass}>
+      {subject.name}
+    </span>
+  ) : (
+    <span data-course="personal" className={pillClass}>
+      {SUBJECT_COPY.personal}
     </span>
   );
 }

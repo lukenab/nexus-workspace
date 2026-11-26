@@ -1,5 +1,6 @@
 "use client";
 
+import { isLive } from "@/lib/archive";
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CategoryNav } from "@/components/notes/category-nav";
@@ -22,7 +23,7 @@ const GMAIL_RESULTS: Record<string, string> = { connected: GMAIL_MESSAGES.connec
 export function NotesBoard() {
   const hydrated = usePersistedHydrated();
   const [noteId, openNote, closeNote] = useUrlParam("note");
-  const note = useNotes((s) => s.notes.find((n) => n.id === noteId));
+  const note = useNotes((s) => s.notes.find((n) => n.id === noteId && isLive(n)));
   const editing = hydrated && !!note;
 
   const router = useRouter();

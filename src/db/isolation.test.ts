@@ -7,6 +7,7 @@ import * as notesRepo from "@/db/repos/notes";
 import * as plansRepo from "@/db/repos/plans";
 import * as settingsRepo from "@/db/repos/settings";
 import * as streakRepo from "@/db/repos/streak";
+import * as subjectsRepo from "@/db/repos/subjects";
 import { getUser, upsertUser } from "@/db/repos/users";
 import { USER_TABLES, habits as habitsTable, planTasks, planSubtasks } from "@/db/schema";
 import { createTestDb, type TestDb } from "@/db/test-db";
@@ -17,7 +18,7 @@ let t: TestDb;
 let A: string;
 let B: string;
 /** A's rows, created through the repositories. */
-let a: { category: string; note: string; task: string; habit: string };
+let a: { category: string; note: string; task: string; habit: string; subject: string };
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -28,7 +29,7 @@ beforeAll(async () => {
   const note = await notesRepo.createNote(t.db, A, { categoryId: category.id, title: "A secret note", blocks: [{ k: "p", text: "secret" }] });
   const task = await plansRepo.createTask(t.db, A, {
     title: "A secret task",
-    course: "",
+    subjectId: null,
     status: "todo",
     prio: "mid",
     date: "2026-11-25",
@@ -40,10 +41,11 @@ beforeAll(async () => {
   });
   const habit = await habitsRepo.createHabit(t.db, A, { name: "A habit", color: "#1f6f78", days: [0, 2, 4], target: 0, unit: "" });
   await habitsRepo.setHabitLog(t.db, A, habit.id, "2026-11-24", 1);
-  await plansRepo.addCourse(t.db, A, "A-course");
+  const subject = await subjectsRepo.createSubject(t.db, A, "A-subject");
+  if (!subject.ok) throw new Error(subject.error);
   await streakRepo.saveStreak(t.db, A, { ...INITIAL_STREAK, count: 5, best: 9, lastCountedDay: "2026-11-24", day: "2026-11-25", todayTaskIds: ["x"] });
   await settingsRepo.saveSettings(t.db, A, { settings: { themeMode: "dark" }, quote: "A quote" });
-  a = { category: category.id, note: note.id, task: task.id, habit: habit.id };
+  a = { category: category.id, note: note.id, task: task.id, habit: habit.id, subject: subject.subject.id };
 }, 60_000);
 afterAll(() => t.close());
 
@@ -77,12 +79,25 @@ describe("B cannot reach A's data through any repository function", () => {
     expect(await plansRepo.updateTask(t.db, B, a.task, { subs: [] })).toBeNull();
     expect(await plansRepo.deleteTask(t.db, B, a.task)).toBe(false);
     expect(await plansRepo.listTasks(t.db, B)).toEqual([]);
-    expect(await plansRepo.listCourses(t.db, B)).toEqual([]);
-    expect(await plansRepo.removeCourse(t.db, B, "A-course")).toBe(false);
-    const mine: plansRepo.TaskInput = { title: "B task", course: "", status: "todo", prio: "low", date: "", time: "", note: "", star: false, subs: [], links: [] };
+    const mine: plansRepo.TaskInput = { title: "B task", subjectId: null, status: "todo", prio: "low", date: "", time: "", note: "", star: false, subs: [], links: [] };
     await expect(plansRepo.createTask(t.db, B, { ...mine, links: [a.note] })).rejects.toBeInstanceOf(NotFoundError);
     const own = await plansRepo.createTask(t.db, B, { ...mine });
     await expect(plansRepo.updateTask(t.db, B, own.id, { links: [a.note] })).rejects.toBeInstanceOf(NotFoundError);
+    // a task cannot be given A's subject either
+    await expect(plansRepo.createTask(t.db, B, { ...mine, subjectId: a.subject })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(plansRepo.updateTask(t.db, B, own.id, { subjectId: a.subject })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(plansRepo.updateTask(t.db, B, own.id, { subjectId: "not-a-uuid" })).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it("subjects: read, rename, recolor, archive, delete", async () => {
+    const gone = { ok: false, error: "Không tìm thấy môn này." };
+    expect(await subjectsRepo.listSubjects(t.db, B)).toEqual([]);
+    expect(await subjectsRepo.renameSubject(t.db, B, a.subject, "hacked")).toEqual(gone);
+    expect(await subjectsRepo.setSubjectColor(t.db, B, a.subject, "#c2453c")).toEqual(gone);
+    expect(await subjectsRepo.archiveSubject(t.db, B, a.subject)).toEqual(gone);
+    expect(await subjectsRepo.unarchiveSubject(t.db, B, a.subject)).toEqual(gone);
+    expect(await subjectsRepo.deleteSubject(t.db, B, a.subject)).toEqual(gone);
+    // B may use the same name for their own subject: names are unique per person
+    expect((await subjectsRepo.createSubject(t.db, B, "A-subject")).ok).toBe(true);
   });
   it("notes and categories: read, update, delete, file under A's category", async () => {
     expect(await notesRepo.getNote(t.db, B, a.note)).toBeNull();
@@ -124,7 +139,7 @@ describe("B cannot reach A's data through any repository function", () => {
     expect(task).toMatchObject({ title: "A secret task", star: true, date: "2026-11-25", subs: [{ t: "A sub", done: false }], links: [a.note] });
     expect((await notesRepo.getNote(t.db, A, a.note))?.title).toBe("A secret note");
     expect((await habitsRepo.getHabit(t.db, A, a.habit))?.log).toEqual({ "2026-11-24": 1 });
-    expect(await plansRepo.listCourses(t.db, A)).toEqual(["A-course"]);
+    expect((await subjectsRepo.listSubjects(t.db, A)).map((x) => x.name)).toEqual(["A-subject"]);
   });
 });
 
@@ -150,7 +165,7 @@ describe("the database itself (row level security), without the repositories", (
       const res = await t.raw.execute(sql.raw(`select count(*)::int as n from ${getTableName(table)}`));
       expect((res.rows[0] as { n: number }).n, getTableName(table)).toBe(0);
     }
-    await expect(t.raw.execute(sql`insert into plan_courses (user_id, name) values (${A}, 'nope')`)).rejects.toThrow();
+    await expect(t.raw.execute(sql`insert into subjects (user_id, name, color) values (${A}, 'nope', '#7a56c4')`)).rejects.toThrow();
   });
 
   it("B cannot update, delete or insert as A", async () => {
@@ -158,13 +173,14 @@ describe("the database itself (row level security), without the repositories", (
     expect(await asUser(B, sql`delete from notes where id = ${a.note} returning id`)).toEqual([]);
     await expect(asUser(B, sql`insert into habits (user_id, name, color, days) values (${A}, 'x', '#fff', '{1}')`)).rejects.toThrow();
     // B's own row cannot be handed to A either (the new row must still pass the policy)
-    await plansRepo.addCourse(t.db, B, "B-course");
-    await expect(asUser(B, sql`update plan_courses set user_id = ${A} where user_id = ${B}`)).rejects.toThrow();
+    await expect(asUser(B, sql`update subjects set user_id = ${A} where user_id = ${B}`)).rejects.toThrow();
+    expect(await asUser(B, sql`delete from subjects where id = ${a.subject} returning id`)).toEqual([]);
   });
 
   it("a child row cannot point to another person's parent (composite keys)", async () => {
     await expect(withUser(t.db, B, (tx) => tx.insert(planSubtasks).values({ userId: B, taskId: a.task, text: "sneaky" }))).rejects.toThrow();
     await expect(withUser(t.db, B, (tx) => tx.execute(sql`insert into habit_logs (user_id, habit_id, day, value) values (${B}, ${a.habit}, '2026-11-25', 1)`))).rejects.toThrow();
+    await expect(withUser(t.db, B, (tx) => tx.execute(sql`insert into plan_tasks (user_id, subject_id) values (${B}, ${a.subject})`))).rejects.toThrow();
     // and the failed attempts left nothing behind
     const check = await withUser(t.db, A, async (tx) => (await tx.select().from(planSubtasks)).length);
     expect(check).toBe(1);

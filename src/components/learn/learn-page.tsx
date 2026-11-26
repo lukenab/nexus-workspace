@@ -10,6 +10,8 @@ import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
 import { useLearnView } from "@/hooks/use-learn-view";
+import { SUBJECT_MESSAGES } from "@/config/subjects";
+import { useSubjects } from "@/stores/subjects-store";
 import { buildQueue } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
@@ -17,7 +19,8 @@ import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
 
 /** Học tập: one panel; Ôn tập, Bộ thẻ, Tài liệu and Tiến độ are tabs, and the subject filter applies to all of them. */
 export function LearnPage() {
-  const { today, decks, docs, log, subjects } = useLearnView();
+  const { today, decks, docs, log, subjects, byId } = useLearnView();
+  const createSubject = useSubjects((s) => s.create);
   const addDoc = useLearn((s) => s.addDoc);
   const notify = useUi((s) => s.notify);
 
@@ -38,7 +41,7 @@ export function LearnPage() {
   }
 
   // A subject that is no longer in the data (for example after the saved data changed) falls back to all.
-  const activeSubject = subject === ALL_SUBJECTS || subjects.includes(subject) ? subject : ALL_SUBJECTS;
+  const activeSubject = subject === ALL_SUBJECTS || subjects.some((s) => s.id === subject) ? subject : ALL_SUBJECTS;
 
   const selectTab = (next: LearnTab) => {
     setSubjectOpen(false);
@@ -74,7 +77,7 @@ export function LearnPage() {
   };
   const onCreated = (deck: Deck) => {
     setGen(null);
-    if (activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subject) setSubject(deck.subject);
+    if (activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subjectId) setSubject(deck.subjectId ?? ALL_SUBJECTS);
     selectTab("decks");
   };
   const onAddDoc = () => {
@@ -82,13 +85,24 @@ export function LearnPage() {
     addDoc({
       id: `f${Date.now().toString(36)}`,
       name: `Tài liệu mới ${n}.pdf`,
-      subject: activeSubject !== ALL_SUBJECTS ? activeSubject : (subjects[0] ?? ""),
+      // With "Tất cả môn" the first subject that is not archived (none when there is no subject yet).
+      subjectId: activeSubject !== ALL_SUBJECTS ? activeSubject : (subjects[0]?.id ?? null),
       ext: "PDF",
       addedAt: Date.now(),
     });
     notify(LEARN_COPY.docAdded);
   };
   const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
+  const onCreateSubject = (name: string) => {
+    const result = createSubject(name);
+    if (!result.ok) {
+      notify(result.error);
+      return false;
+    }
+    setSubject(result.subject.id);
+    notify(SUBJECT_MESSAGES.created(result.subject.name));
+    return true;
+  };
 
   return (
     <section aria-label={LEARN_COPY.panel} className="lr-panel">
@@ -116,7 +130,7 @@ export function LearnPage() {
           ))}
         </div>
         <div className="lr-tools">
-          <SubjectSelect subjects={subjects} value={activeSubject} onChange={setSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
+          <SubjectSelect subjects={subjects} value={activeSubject} onChange={setSubject} onCreate={onCreateSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
           <button type="button" className="lr-ghost" onClick={() => openCreate()}>
             {LEARN_COPY.newDeck}
           </button>
@@ -124,9 +138,9 @@ export function LearnPage() {
       </div>
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
-        {tab === "review" && <ReviewTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onStart={onStart} />}
-        {tab === "decks" && <DecksTab decks={decks} today={today} subjects={subjects} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
-        {tab === "docs" && <DocsTab docs={docs} subjects={subjects} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} />}
+        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} />}
+        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
+        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
 

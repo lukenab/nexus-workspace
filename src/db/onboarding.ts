@@ -49,7 +49,7 @@ export async function onboardUser(db: Db, userId: string, now: Date = new Date()
         .values({
           userId,
           title: t.title,
-          course: t.course,
+          subjectId: null, // nobody starts with ready-made subjects
           status: t.status,
           prio: t.prio,
           dueDate: t.date || null,

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ALL_NOTES, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
 import { SAMPLE_NOTES } from "@/data/sample-notes";
+import type { Lifecycle } from "@/lib/archive";
 import { emailToNote } from "@/lib/gmail/note";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { GmailItem } from "@/types/gmail";
@@ -31,6 +32,10 @@ type NotesActions = {
   /** Any edit marks the note "Vừa xong". */
   updateNote: (id: string, patch: Partial<Note>) => void;
   toggleCheck: (id: string, blockIndex: number, itemIndex: number) => void;
+  /** Sets or clears archivedAt / deletedAt of one item (lib/archive.ts, stores/archive-actions.ts); nothing else about it changes. */
+  setLifecycle: (id: string, patch: Pick<Lifecycle, "archivedAt" | "deletedAt">) => void;
+  /** Wipes for good the items deleted before `cutoffMs`; returns their ids. */
+  purgeDeleted: (cutoffMs: number) => string[];
   clear: () => void;
 };
 
@@ -39,7 +44,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export const useNotes = create<NotesState & NotesActions>()(
   persist(
-    (set) => {
+    (set, get) => {
       const edit = (id: string, fn: (n: Note) => Partial<Note>) =>
         set((s) => ({
           notes: s.notes.map((n) => (n.id === id ? { ...n, ...fn(n), edited: NOTE_MESSAGES.justEdited } : n)),
@@ -105,6 +110,13 @@ export const useNotes = create<NotesState & NotesActions>()(
                 : b,
             ),
           })),
+        // Not through `edit`: putting a note away is not an edit, so "Sửa lần cuối" stays as it was.
+        setLifecycle: (id, p) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, ...p } : n)) })),
+        purgeDeleted: (cutoffMs) => {
+          const gone = get().notes.filter((n) => n.deletedAt && Date.parse(n.deletedAt) < cutoffMs).map((n) => n.id);
+          if (gone.length) set((s) => ({ notes: s.notes.filter((n) => !gone.includes(n.id)) }));
+          return gone;
+        },
         clear: () => set({ notes: [] }),
       };
     },

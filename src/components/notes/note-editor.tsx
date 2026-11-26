@@ -1,5 +1,9 @@
 "use client";
 
+import { ARCHIVE_COPY } from "@/config/archive";
+import { archiveWithUndo } from "@/stores/archive-actions";
+import { useMemo } from "react";
+import { live } from "@/lib/archive";
 import Link from "next/link";
 import { CheckItem } from "@/components/check-item";
 import { Icon } from "@/components/icon";
@@ -22,7 +26,8 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
   const categories = useNotes((s) => s.categories);
   const updateNote = useNotes((s) => s.updateNote);
   const toggleCheck = useNotes((s) => s.toggleCheck);
-  const tasks = usePlan((s) => s.tasks);
+  const allTasks = usePlan((s) => s.tasks);
+  const tasks = useMemo(() => live(allTasks), [allTasks]);
   const cat = categoryOf(categories, note.cat);
   const linkedTasks = tasks.filter((t) => t.links.includes(note.id));
 
@@ -37,6 +42,16 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           Ghi chú / {cat.name} / {note.title || NOTE_MESSAGES.untitled}
         </span>
         <div className="flex-auto" />
+        <Button
+          size="sm"
+          onClick={() => {
+            if (archiveWithUndo("note", note.id)) onBack();
+          }}
+          className="gap-1.5"
+        >
+          <Icon d={NOTE_ICONS.archive} size={15} />
+          {ARCHIVE_COPY.action}
+        </Button>
         <Button
           variant="segment"
           size="sm"

@@ -1,13 +1,15 @@
 import type { CSSProperties } from "react";
 import { CHART_DAYS, LEARN_COPY } from "@/config/learn";
-import { isMastered, masteryBySubject, studyTimeText, subjectColor, weekSeries, weekTotals, inSubject } from "@/lib/learn";
+import { inSubject, isMastered, masteryBySubject, studyTimeText, weekSeries, weekTotals } from "@/lib/learn";
 import type { Deck, ReviewLog } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   decks: Deck[];
   log: ReviewLog;
   today: number;
-  subjects: string[];
+  /** The subjects that are not archived. */
+  subjects: Subject[];
   subject: string;
 };
 
@@ -18,8 +20,8 @@ export function ProgressTab({ decks, log, today, subjects, subject }: Props) {
   const totals = weekTotals(log, today, subject);
   const bars = weekSeries(log, today, subject);
   const peak = Math.max(1, ...bars.map((b) => b.n));
-  const mastery = masteryBySubject(decks, subject);
-  const learnt = decks.filter((d) => inSubject(d.subject, subject)).reduce((n, d) => n + d.items.filter(isMastered).length, 0);
+  const mastery = masteryBySubject(decks, subjects, subject);
+  const learnt = decks.filter((d) => inSubject(d.subjectId, subject)).reduce((n, d) => n + d.items.filter(isMastered).length, 0);
   const percent = totals.n > 0 ? `${Math.round((totals.right / totals.n) * 100)}%` : "—";
 
   const stats = [
@@ -61,15 +63,15 @@ export function ProgressTab({ decks, log, today, subjects, subject }: Props) {
         ) : (
           <div className="lr-list">
             {mastery.map((m) => (
-              <div key={m.subject} className="lr-row lr-row--subj">
+              <div key={m.subject.id} className="lr-row lr-row--subj">
                 <span className="lr-sub !text-ink">
-                  <span aria-hidden="true" className="lr-dot" style={{ "--hc": subjectColor(m.subject, subjects) } as CSSProperties} />
-                  <span className="truncate font-bold">{m.subject}</span>
+                  <span aria-hidden="true" className="lr-dot" style={{ "--hc": m.subject.color } as CSSProperties} />
+                  <span className="truncate font-bold">{m.subject.name}</span>
                 </span>
                 <div
                   className="lr-bar"
                   role="progressbar"
-                  aria-label={`Đã thuộc ${m.subject}`}
+                  aria-label={`Đã thuộc ${m.subject.name}`}
                   aria-valuemin={0}
                   aria-valuemax={m.total}
                   aria-valuenow={m.done}

@@ -150,8 +150,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 200px;
-  max-width: min(280px, calc(100vw - 48px));
+  min-width: 232px;
+  max-width: min(300px, calc(100vw - 48px));
   max-height: min(320px, 60vh);
   overflow-y: auto;
   padding: 6px;
@@ -160,6 +160,11 @@
   background: var(--menu);
   color: var(--ink);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+.lr-pop-foot {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--card-line);
 }
 .lr-opt {
   display: flex;
@@ -492,6 +497,10 @@
   .lr-tabs {
     flex-wrap: nowrap;
     gap: 0;
+  }
+  /* Lưu trữ has five tabs with counts: they wrap instead of being cut off. */
+  .lr-tabs.lr-tabs--wrap {
+    flex-wrap: wrap;
   }
   .lr-tab {
     padding: 0 8px;

@@ -8,23 +8,24 @@ import {
   intervalText,
   learnDay,
   masteryBySubject,
+  inSubject,
   matchesQuery,
   nextEase,
   nextInterval,
   sampleItems,
   studyTimeText,
-  subjectColor,
-  subjectList,
   weekSeries,
   weekTotals,
   weekdayLabel,
 } from "@/lib/learn";
 import type { Deck, LearnItem } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 const TODAY = learnDay(new Date(2026, 10, 25)); // Wednesday 25 Nov 2026
 
 const item = (over: Partial<LearnItem> = {}): LearnItem => ({ id: "i", q: "q", a: "a", ease: 2.5, ivl: 4, dueDay: TODAY, ...over });
-const deck = (id: string, subject: string, items: LearnItem[]): Deck => ({ id, subject, title: id, kind: "cards", items, lastAt: 0 });
+const deck = (id: string, subjectId: string | null, items: LearnItem[]): Deck => ({ id, subjectId, title: id, kind: "cards", items, lastAt: 0 });
+const subj = (id: string, name: string): Subject => ({ id, name, color: "#7a56c4", archivedAt: null, createdAt: "2026-11-01T00:00:00Z" });
 
 describe("days", () => {
   it("counts calendar days of the visitor's own date, whatever the time", () => {
@@ -80,64 +81,69 @@ describe("spaced repetition", () => {
 
 describe("what is due", () => {
   const decks = [
-    deck("a", "SWD392", [item({ id: "a1", dueDay: TODAY - 1 }), item({ id: "a2", dueDay: TODAY }), item({ id: "a3", dueDay: TODAY + 1 })]),
-    deck("b", "MMA301", [item({ id: "b1", dueDay: TODAY })]),
+    deck("a", "s1", [item({ id: "a1", dueDay: TODAY - 1 }), item({ id: "a2", dueDay: TODAY }), item({ id: "a3", dueDay: TODAY + 1 })]),
+    deck("b", "s2", [item({ id: "b1", dueDay: TODAY })]),
+    deck("n", null, [item({ id: "n1", dueDay: TODAY })]),
   ];
   it("queues the due items of the chosen subject, or of every subject", () => {
-    expect(buildQueue(decks, TODAY, { subject: "all" }).map((e) => e.itemId)).toEqual(["a1", "a2", "b1"]);
-    expect(buildQueue(decks, TODAY, { subject: "MMA301" }).map((e) => e.itemId)).toEqual(["b1"]);
+    expect(buildQueue(decks, TODAY, { subject: "all" }).map((e) => e.itemId)).toEqual(["a1", "a2", "b1", "n1"]);
+    expect(buildQueue(decks, TODAY, { subject: "s2" }).map((e) => e.itemId)).toEqual(["b1"]);
   });
   it("queues a whole deck when it is studied ahead of time", () => {
     expect(buildQueue(decks, TODAY, { subject: "all", deckId: "a", all: true }).map((e) => e.itemId)).toEqual(["a1", "a2", "a3"]);
     expect(buildQueue(decks, TODAY, { subject: "all", deckId: "a" }).map((e) => e.itemId)).toEqual(["a1", "a2"]);
   });
-  it("counts learnt items (interval of 7 days or more) per subject", () => {
-    const rows = masteryBySubject([deck("a", "SWD392", [item({ ivl: 7 }), item({ ivl: 6 })]), deck("b", "SWD392", [item({ ivl: 30 })]), deck("c", "MMA301", [item({ ivl: 1 })])], "all");
-    expect(rows).toEqual([
-      { subject: "SWD392", done: 2, total: 3 },
-      { subject: "MMA301", done: 0, total: 1 },
+  it("counts learnt items (interval of 7 days or more) for each subject given, and skips decks with no subject or an unknown one", () => {
+    const s1 = subj("s1", "SWD392");
+    const s2 = subj("s2", "MMA301");
+    const list = [deck("a", "s1", [item({ ivl: 7 }), item({ ivl: 6 })]), deck("b", "s1", [item({ ivl: 30 })]), deck("c", "s2", [item({ ivl: 1 })]), deck("d", null, [item({ ivl: 9 })]), deck("e", "gone", [item({ ivl: 9 })])];
+    expect(masteryBySubject(list, [s1, s2], "all")).toEqual([
+      { subject: s1, done: 2, total: 3 },
+      { subject: s2, done: 0, total: 1 },
     ]);
-    expect(masteryBySubject([deck("c", "MMA301", [item()])], "SWD392")).toEqual([]);
+    expect(masteryBySubject(list, [s1, s2], "s1")).toEqual([{ subject: s1, done: 2, total: 3 }]);
+    // an archived subject is simply not in the list that is passed
+    expect(masteryBySubject(list, [s2], "all")).toEqual([{ subject: s2, done: 0, total: 1 }]);
+    expect(masteryBySubject([deck("c", "s2", [item()])], [s1, s2], "s1")).toEqual([]);
   });
 });
 
-describe("subjects", () => {
-  it("lists the plan's courses, then other subjects of decks and documents, without repeats", () => {
-    const docs = [{ id: "d", name: "x.pdf", subject: "Vật lý", ext: "PDF", addedAt: 0 }];
-    expect(subjectList(["SWD392", "MMA301"], [deck("a", "Tiếng Anh", []), deck("b", "SWD392", [])], docs)).toEqual(["SWD392", "MMA301", "Tiếng Anh", "Vật lý"]);
-  });
-  it("gives known subjects their color and the others one of the spare colors", () => {
-    const list = ["SWD392", "Vật lý", "Hóa"];
-    expect(subjectColor("SWD392", list)).toBe("#7a56c4");
-    expect(subjectColor("Vật lý", list)).not.toBe(subjectColor("Hóa", list));
+describe("the subject filter", () => {
+  it("matches by id, treats no subject as its own, and lets \"all\" through", () => {
+    expect(inSubject("s1", "all")).toBe(true);
+    expect(inSubject(null, "all")).toBe(true);
+    expect(inSubject("s1", "s1")).toBe(true);
+    expect(inSubject("s1", "s2")).toBe(false);
+    expect(inSubject(null, "s1")).toBe(false);
   });
 });
 
 describe("review history", () => {
   it("adds answers per day and subject, and forgets days older than 60", () => {
-    let log = addReview({}, TODAY - 70, "SWD392", true);
-    log = addReview(log, TODAY, "SWD392", true);
-    log = addReview(log, TODAY, "SWD392", false);
-    log = addReview(log, TODAY, "MMA301", true);
+    let log = addReview({}, TODAY - 70, "s1", true);
+    log = addReview(log, TODAY, "s1", true);
+    log = addReview(log, TODAY, "s1", false);
+    log = addReview(log, TODAY, "s2", true);
+    log = addReview(log, TODAY, null, true);
     expect(log[String(TODAY - 70)]).toBeUndefined();
-    expect(log[String(TODAY)]).toEqual({ SWD392: { n: 2, right: 1 }, MMA301: { n: 1, right: 1 } });
+    expect(log[String(TODAY)]).toEqual({ s1: { n: 2, right: 1 }, s2: { n: 1, right: 1 }, "": { n: 1, right: 1 } });
   });
   it("makes 7 bars ending today, filtered by subject", () => {
-    let log = addReview({}, TODAY, "SWD392", true);
-    log = addReview(log, TODAY - 6, "MMA301", true);
-    log = addReview(log, TODAY - 7, "MMA301", true); // outside the week
+    let log = addReview({}, TODAY, "s1", true);
+    log = addReview(log, TODAY - 6, "s2", true);
+    log = addReview(log, TODAY - 7, "s2", true); // outside the week
     const all = weekSeries(log, TODAY, "all");
     expect(all).toHaveLength(7);
     expect(all.map((b) => b.n)).toEqual([1, 0, 0, 0, 0, 0, 1]);
     expect(all[6]).toMatchObject({ today: true, label: "T4" });
-    expect(weekSeries(log, TODAY, "SWD392").map((b) => b.n)).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    expect(weekSeries(log, TODAY, "s1").map((b) => b.n)).toEqual([0, 0, 0, 0, 0, 0, 1]);
   });
   it("totals the week, with how many were right", () => {
-    let log = addReview({}, TODAY, "SWD392", true);
-    log = addReview(log, TODAY - 1, "SWD392", false);
-    log = addReview(log, TODAY - 9, "SWD392", true);
+    let log = addReview({}, TODAY, "s1", true);
+    log = addReview(log, TODAY - 1, "s1", false);
+    log = addReview(log, TODAY - 9, "s1", true);
     expect(weekTotals(log, TODAY, "all")).toEqual({ n: 2, right: 1 });
-    expect(weekTotals(log, TODAY, "MMA301")).toEqual({ n: 0, right: 0 });
+    expect(weekTotals(log, TODAY, "s2")).toEqual({ n: 0, right: 0 });
   });
   it("estimates study time", () => {
     expect(studyTimeText(53)).toBe("22 phút");

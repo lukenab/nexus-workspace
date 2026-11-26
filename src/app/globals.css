@@ -6,6 +6,7 @@
 @import "../styles/login.css";
 @import "../styles/habits.css";
 @import "../styles/learn.css";
+@import "../styles/archive.css";
 @import "../styles/gmail.css";
 @import "../styles/arrive.css";
 
@@ -161,13 +162,8 @@
   background: var(--pill-bg);
   color: var(--pill-fg);
 }
-[data-course="SWD392"] { --pill-bg: #e6dcf7; --pill-fg: #5b3a9a; }
-[data-course="MMA301"] { --pill-bg: #d9e6f7; --pill-fg: #2c5a92; }
-[data-course="SDN302"] { --pill-bg: #d8efe0; --pill-fg: #2b6b45; }
-[data-course="EXE101"] { --pill-bg: #f8dcd8; --pill-fg: #9b2c22; }
 [data-course="personal"] { --pill-bg: #ece6d8; --pill-fg: #6b5a2e; }
-/* Courses the user added: colors come inline as --course-bg / --course-fg (config/plan.ts COURSE_PALETTE). */
-[data-course="custom"] { --pill-bg: var(--course-bg); --pill-fg: var(--course-fg); }
+/* A subject's pill: --pill-bg / --pill-fg come inline from its color (lib/subjects.ts pillColors, 4.5:1). */
 [data-status="todo"] { --pill-bg: #e7e9e8; --pill-fg: #3f4a48; --pill-dot: #8a9592; }
 [data-status="doing"] { --pill-bg: #dbe8f7; --pill-fg: #24548a; --pill-dot: #2f6f9c; }
 [data-status="done"] { --pill-bg: #dcefe2; --pill-fg: #256b40; --pill-dot: #3f8a6a; }

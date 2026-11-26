@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
+import type { Lifecycle } from "@/lib/archive";
 import { addReview, gradeItem, learnDay } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { Deck, Grade, LearnDoc, ReviewLog } from "@/types/learn";
@@ -16,6 +17,10 @@ type LearnActions = {
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   addDeck: (deck: Deck) => void;
   addDoc: (doc: LearnDoc) => void;
+  /** Sets or clears archivedAt / deletedAt of one item (lib/archive.ts, stores/archive-actions.ts); nothing else about it changes. */
+  setLifecycle: (id: string, patch: Pick<Lifecycle, "archivedAt" | "deletedAt">) => void;
+  /** Wipes for good the items deleted before `cutoffMs`; returns their ids. */
+  purgeDeleted: (cutoffMs: number) => string[];
 };
 
 /** Sample decks on the very first run (the preview); NEXT_PUBLIC_LEARN_SEED=off starts empty. */
@@ -34,7 +39,7 @@ function initial(): LearnState {
  */
 export const useLearn = create<LearnState & LearnActions>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...initial(),
 
       grade: (deckId, itemId, grade, right, today) =>
@@ -45,12 +50,19 @@ export const useLearn = create<LearnState & LearnActions>()(
             decks: s.decks.map((d) =>
               d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d,
             ),
-            log: addReview(s.log, today, deck.subject, right),
+            log: addReview(s.log, today, deck.subjectId, right),
           };
         }),
 
       addDeck: (deck) => set((s) => ({ decks: [deck, ...s.decks] })),
       addDoc: (doc) => set((s) => ({ docs: [doc, ...s.docs] })),
+      // A deck put away keeps its items and their schedule (so restoring loses no progress); it just stops counting as due.
+      setLifecycle: (id, p) => set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...p } : d)) })),
+      purgeDeleted: (cutoffMs) => {
+        const gone = get().decks.filter((d) => d.deletedAt && Date.parse(d.deletedAt) < cutoffMs).map((d) => d.id);
+        if (gone.length) set((s) => ({ decks: s.decks.filter((d) => !gone.includes(d.id)) }));
+        return gone;
+      },
     }),
     {
       name: STORAGE_KEYS.learn,

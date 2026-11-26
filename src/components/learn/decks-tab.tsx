@@ -2,19 +2,20 @@ import { DeckRow } from "@/components/learn/deck-row";
 import { LEARN_COPY } from "@/config/learn";
 import { inSubject } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   decks: Deck[];
   today: number;
-  subjects: string[];
+  byId: (id: string | null) => Subject | null;
   subject: string;
   onStart: (deck: Deck, review: boolean) => void;
   onCreate: () => void;
 };
 
 /** Bộ thẻ: one row per deck (no card around each), and a way to make a new one from a document. */
-export function DecksTab({ decks, today, subjects, subject, onStart, onCreate }: Props) {
-  const shown = decks.filter((d) => inSubject(d.subject, subject));
+export function DecksTab({ decks, today, byId, subject, onStart, onCreate }: Props) {
+  const shown = decks.filter((d) => inSubject(d.subjectId, subject));
   return (
     <div className="lr-body">
       <div>
@@ -27,7 +28,7 @@ export function DecksTab({ decks, today, subjects, subject, onStart, onCreate }:
       ) : (
         <div className="lr-list">
           {shown.map((deck) => (
-            <DeckRow key={deck.id} deck={deck} today={today} subjects={subjects} onStart={onStart} />
+            <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} />
           ))}
         </div>
       )}

@@ -1,0 +1,80 @@
+/* Lưu trữ: the panel, tabs and ghost buttons are the Học tập ones (learn.css); only the rows differ. */
+.ar-list {
+  container-type: inline-size;
+  margin: 0;
+  padding: 4px 12px 12px;
+  list-style: none;
+}
+.ar-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 64px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 18px;
+  transition: background-color 0.2s ease;
+}
+/* The line between rows is inset, so it never pokes out of the rounded hover, and fades around the row under the pointer. */
+.ar-row + .ar-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: var(--card-line);
+  transition: opacity 0.2s ease;
+}
+.ar-row:hover {
+  background: var(--hover);
+}
+.ar-row:hover::before,
+.ar-row:hover + .ar-row::before {
+  opacity: 0;
+}
+.ar-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--hc);
+  background: color-mix(in srgb, var(--hc) 14%, transparent);
+}
+.ar-when {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+@container (max-width: 560px) {
+  .ar-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .ar-when {
+    display: none;
+  }
+}
+@container (max-width: 400px) {
+  .ar-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .ar-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    margin-left: -14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar-row,
+  .ar-row::before {
+    transition: none;
+  }
+}

@@ -2,12 +2,14 @@
 
 import { useState, type CSSProperties } from "react";
 import { LEARN_COPY } from "@/config/learn";
-import { agoText, inSubject, matchesQuery, subjectColor } from "@/lib/learn";
+import { SUBJECT_COPY } from "@/config/subjects";
+import { agoText, inSubject, matchesQuery } from "@/lib/learn";
 import type { LearnDoc } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   docs: LearnDoc[];
-  subjects: string[];
+  byId: (id: string | null) => Subject | null;
   subject: string;
   today: number;
   onAdd: () => void;
@@ -15,9 +17,9 @@ type Props = {
 };
 
 /** Tài liệu: search, add, and turn a document into questions. */
-export function DocsTab({ docs, subjects, subject, today, onAdd, onMakeQuestions }: Props) {
+export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions }: Props) {
   const [query, setQuery] = useState("");
-  const shown = docs.filter((d) => inSubject(d.subject, subject) && (!query.trim() || matchesQuery(d.name, query)));
+  const shown = docs.filter((d) => inSubject(d.subjectId, subject) && (!query.trim() || matchesQuery(d.name, query)));
   return (
     <div className="lr-body">
       <div className="flex flex-wrap items-center gap-2">
@@ -37,7 +39,9 @@ export function DocsTab({ docs, subjects, subject, today, onAdd, onMakeQuestions
         <p className="m-0 py-6 text-center text-[15px] text-muted">{LEARN_COPY.noDocs}</p>
       ) : (
         <div className="lr-list">
-          {shown.map((doc) => (
+          {shown.map((doc) => {
+            const own = byId(doc.subjectId);
+            return (
             <div key={doc.id} className="lr-row lr-row--doc">
               <span className="lr-tag" aria-hidden="true">
                 {doc.ext}
@@ -48,9 +52,9 @@ export function DocsTab({ docs, subjects, subject, today, onAdd, onMakeQuestions
                   {doc.name}
                 </span>
                 <span className="lr-sub">
-                  <span aria-hidden="true" className="lr-dot" style={{ "--hc": subjectColor(doc.subject, subjects) } as CSSProperties} />
+                  <span aria-hidden="true" className="lr-dot" style={own ? ({ "--hc": own.color } as CSSProperties) : undefined} />
                   <span className="truncate">
-                    {doc.subject} · {agoText(doc.addedAt, today)}
+                    {own ? own.name : SUBJECT_COPY.noSubject} · {agoText(doc.addedAt, today)}
                   </span>
                 </span>
               </div>
@@ -58,7 +62,8 @@ export function DocsTab({ docs, subjects, subject, today, onAdd, onMakeQuestions
                 {LEARN_COPY.makeQuestions}
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

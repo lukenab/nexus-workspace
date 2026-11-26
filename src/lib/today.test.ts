@@ -7,7 +7,7 @@ const NOW = new Date(2026, 10, 25, 9, 24); // Wed 25 Nov 2026, 09:24 (local)
 const task = (id: string, date: string, time: string, status: PlanStatus = "todo"): PlanTask => ({
   id,
   title: id,
-  course: "",
+  subjectId: null,
   status,
   prio: "mid",
   date,

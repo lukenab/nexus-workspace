@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { NotFoundError } from "@/db/errors";
-import { notes, planCourses, planSubtasks, planTasks, taskNoteLinks } from "@/db/schema";
+import { notes, planSubtasks, planTasks, subjects, taskNoteLinks } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
+import { live } from "@/db/scope";
 import { isUuid, withUser } from "@/db/with-user";
 import type { PlanPriority, PlanStatus, PlanTask, SubTask } from "@/types/nexus";
 
@@ -25,7 +26,7 @@ async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<PlanTas
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
-    course: r.course,
+    subjectId: r.subjectId,
     status: r.status as PlanStatus,
     prio: r.prio as PlanPriority,
     date: r.dueDate ?? "",
@@ -46,6 +47,14 @@ async function assertOwnNotes(tx: Tx, userId: string, noteIds: string[]) {
   if (found.length !== wanted.length) throw new NotFoundError("note");
 }
 
+/** A task's subject must be this person's (or none); anything else is "not found". */
+async function assertOwnSubject(tx: Tx, userId: string, subjectId: string | null | undefined) {
+  if (subjectId === null || subjectId === undefined) return;
+  if (!isUuid(subjectId)) throw new NotFoundError("subject");
+  const found = await tx.select({ id: subjects.id }).from(subjects).where(and(eq(subjects.userId, userId), eq(subjects.id, subjectId)));
+  if (!found.length) throw new NotFoundError("subject");
+}
+
 async function replaceChildren(tx: Tx, userId: string, taskId: string, parts: { subs?: SubTask[]; links?: string[] }) {
   if (parts.subs) {
     await tx.delete(planSubtasks).where(and(eq(planSubtasks.taskId, taskId), eq(planSubtasks.userId, userId)));
@@ -62,7 +71,7 @@ async function replaceChildren(tx: Tx, userId: string, taskId: string, parts: { 
 
 export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(planTasks).where(eq(planTasks.userId, userId)).orderBy(asc(planTasks.position), asc(planTasks.createdAt));
+    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.userId, userId), live(planTasks))).orderBy(asc(planTasks.position), asc(planTasks.createdAt));
     return hydrate(tx, userId, rows);
   });
 }
@@ -71,7 +80,7 @@ export async function listTasks(db: Db, userId: string): Promise<PlanTask[]> {
 export async function getTask(db: Db, userId: string, id: string): Promise<PlanTask | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId)));
+    const rows = await tx.select().from(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks)));
     return (await hydrate(tx, userId, rows))[0] ?? null;
   });
 }
@@ -79,6 +88,7 @@ export async function getTask(db: Db, userId: string, id: string): Promise<PlanT
 export async function createTask(db: Db, userId: string, input: TaskInput): Promise<PlanTask> {
   return withUser(db, userId, async (tx) => {
     await assertOwnNotes(tx, userId, input.links);
+    await assertOwnSubject(tx, userId, input.subjectId);
     const [{ next }] = await tx
       .select({ next: sql<number>`coalesce(max(${planTasks.position}), 0) + 1` })
       .from(planTasks)
@@ -88,7 +98,7 @@ export async function createTask(db: Db, userId: string, input: TaskInput): Prom
       .values({
         userId,
         title: input.title,
-        course: input.course,
+        subjectId: input.subjectId,
         status: input.status,
         prio: input.prio,
         dueDate: input.date || null,
@@ -108,16 +118,17 @@ export async function updateTask(db: Db, userId: string, id: string, patch: Part
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
     if (patch.links) await assertOwnNotes(tx, userId, patch.links);
+    await assertOwnSubject(tx, userId, patch.subjectId);
     const set: Partial<typeof planTasks.$inferInsert> = { updatedAt: new Date() };
     if (patch.title !== undefined) set.title = patch.title;
-    if (patch.course !== undefined) set.course = patch.course;
+    if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
     if (patch.status !== undefined) set.status = patch.status;
     if (patch.prio !== undefined) set.prio = patch.prio;
     if (patch.date !== undefined) set.dueDate = patch.date || null;
     if (patch.time !== undefined) set.dueTime = patch.time;
     if (patch.note !== undefined) set.note = patch.note;
     if (patch.star !== undefined) set.starred = patch.star;
-    const [row] = await tx.update(planTasks).set(set).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId))).returning();
+    const [row] = await tx.update(planTasks).set(set).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks))).returning();
     if (!row) return null;
     await replaceChildren(tx, userId, id, { subs: patch.subs, links: patch.links });
     return (await hydrate(tx, userId, [row]))[0];
@@ -129,26 +140,6 @@ export async function deleteTask(db: Db, userId: string, id: string): Promise<bo
   if (!isUuid(id)) return false;
   return withUser(db, userId, async (tx) => {
     const gone = await tx.delete(planTasks).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId))).returning({ id: planTasks.id });
-    return gone.length > 0;
-  });
-}
-
-export async function listCourses(db: Db, userId: string): Promise<string[]> {
-  return withUser(db, userId, async (tx) => {
-    const rows = await tx.select({ name: planCourses.name }).from(planCourses).where(eq(planCourses.userId, userId)).orderBy(asc(planCourses.createdAt));
-    return rows.map((r) => r.name);
-  });
-}
-
-export async function addCourse(db: Db, userId: string, name: string): Promise<void> {
-  const trimmed = name.trim();
-  if (!trimmed) return;
-  await withUser(db, userId, (tx) => tx.insert(planCourses).values({ userId, name: trimmed }).onConflictDoNothing());
-}
-
-export async function removeCourse(db: Db, userId: string, name: string): Promise<boolean> {
-  return withUser(db, userId, async (tx) => {
-    const gone = await tx.delete(planCourses).where(and(eq(planCourses.userId, userId), eq(planCourses.name, name))).returning({ id: planCourses.id });
     return gone.length > 0;
   });
 }

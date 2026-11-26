@@ -54,4 +54,5 @@ export const NOTE_ICONS = {
   pin: "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z",
   doc: "M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5",
   back: "M15 18l-6-6 6-6",
+  archive: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4",
 } as const;

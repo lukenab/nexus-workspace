@@ -1,18 +1,26 @@
 import type { CSSProperties } from "react";
+import { Icon } from "@/components/icon";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ARCHIVE_COPY } from "@/config/archive";
+import { ICONS } from "@/config/icons";
 import { KIND_LABEL, LEARN_COPY } from "@/config/learn";
-import { dueIn, masteredIn, subjectColor } from "@/lib/learn";
+import { SUBJECT_COPY } from "@/config/subjects";
+import { dueIn, masteredIn } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import { archiveWithUndo } from "@/stores/archive-actions";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   deck: Deck;
   today: number;
-  subjects: string[];
+  /** The deck's subject (it may be archived), null for none. */
+  subject: Subject | null;
   /** `review`: the deck has items due (so the button is "Ôn"); otherwise it is studied ahead ("Học"). */
   onStart: (deck: Deck, review: boolean) => void;
 };
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
-export function DeckRow({ deck, today, subjects, onStart }: Props) {
+export function DeckRow({ deck, today, subject, onStart }: Props) {
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
@@ -25,9 +33,9 @@ export function DeckRow({ deck, today, subjects, onStart }: Props) {
           {deck.title}
         </span>
         <span className="lr-sub">
-          <span aria-hidden="true" className="lr-dot" style={{ "--hc": subjectColor(deck.subject, subjects) } as CSSProperties} />
+          <span aria-hidden="true" className="lr-dot" style={subject ? ({ "--hc": subject.color } as CSSProperties) : undefined} />
           <span className="truncate">
-            {deck.subject} · {KIND_LABEL[deck.kind]}
+            {subject ? subject.name : SUBJECT_COPY.noSubject} · {KIND_LABEL[deck.kind]}
           </span>
         </span>
       </div>
@@ -45,9 +53,22 @@ export function DeckRow({ deck, today, subjects, onStart }: Props) {
       >
         <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
-      <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
-        {verb}
-      </button>
+      <div className="flex items-center">
+        <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
+          {verb}
+        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`Thêm hành động cho ${deck.title}`}
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-[rgba(127,127,127,.16)] hover:text-ink"
+          >
+            <Icon d={ICONS.more} size={20} strokeWidth={3} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
+            <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

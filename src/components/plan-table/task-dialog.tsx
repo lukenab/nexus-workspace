@@ -1,8 +1,10 @@
 "use client";
 
+import { isLive, live } from "@/lib/archive";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject, useMemo } from "react";
 import { Icon } from "@/components/icon";
+import { TaskFooter } from "@/components/plan-table/task-footer";
 import { TaskHeader } from "@/components/plan-table/task-header";
 import { TaskProperties } from "@/components/plan-table/task-properties";
 import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
@@ -31,7 +33,7 @@ const DESC_MAX_PX = 320;
  * Delete, duplicate and copy-link live in the ⋯ menu; Esc, ✕ or a click outside closes it.
  */
 export function TaskDialog({ taskId, now, onClose, onSwitch }: Props) {
-  const task = usePlan((s) => s.tasks.find((t) => t.id === taskId));
+  const task = usePlan((s) => s.tasks.find((t) => t.id === taskId && isLive(t)));
   const titleRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -58,7 +60,8 @@ function TaskForm({
 }) {
   const router = useRouter();
   const { toggleDone, linkNote, unlinkNote } = usePlan.getState();
-  const notes = useNotes((s) => s.notes);
+  const allNotes = useNotes((s) => s.notes);
+  const notes = useMemo(() => live(allNotes), [allNotes]);
   const linked = task.links.map((id) => notes.find((n) => n.id === id)).filter((n) => n !== undefined);
   const linkable = notes.filter((n) => !task.links.includes(n.id));
 
@@ -73,7 +76,7 @@ function TaskForm({
         }
       }}
     >
-      <TaskHeader task={task} titleRef={titleRef} onClose={onClose} onSwitch={onSwitch} />
+      <TaskHeader task={task} titleRef={titleRef} onSwitch={onSwitch} />
       <TaskProperties task={task} now={now} />
 
       <Section>
@@ -127,6 +130,8 @@ function TaskForm({
           </select>
         </div>
       </Section>
+
+      <TaskFooter task={task} onClose={onClose} />
 
       {/* One slim row: file upload is not built yet, so it does not get a big drop zone. */}
       <div className="flex items-center gap-2 rounded-xl border border-dashed border-card-line px-3.5 py-2.5 text-[13px] text-muted">

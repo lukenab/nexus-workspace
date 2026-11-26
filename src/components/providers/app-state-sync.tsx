@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { PERSISTED_STORES, usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useArchivePurge } from "@/hooks/use-archive-purge";
 import { useResolvedTheme } from "@/hooks/use-resolved-theme";
+import { useSubjectMigration } from "@/hooks/use-subject-migration";
 import { useSettings } from "@/stores/settings-store";
 import { useUi } from "@/stores/ui-store";
 
@@ -12,6 +14,8 @@ import { useUi } from "@/stores/ui-store";
  */
 export function AppStateSync() {
   const hydrated = usePersistedHydrated();
+  useSubjectMigration();
+  useArchivePurge();
   const theme = useResolvedTheme();
   const collapsed = useUi((s) => s.collapsed);
   const veil = useSettings((s) => s.veil);

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { habitLogs, habits } from "@/db/schema";
 import type { Db } from "@/db/types";
+import { live, notDeleted } from "@/db/scope";
 import { isUuid, withUser } from "@/db/with-user";
 
 /** Same shape as the client's Habit (types/habits.ts), with `archivedAt` as an ISO string. */
@@ -29,9 +30,14 @@ const toRecord = (h: typeof habits.$inferSelect, logs: (typeof habitLogs.$inferS
   ...(h.archivedAt ? { archivedAt: h.archivedAt.toISOString() } : {}),
 });
 
-export async function listHabits(db: Db, userId: string): Promise<HabitRecord[]> {
+/**
+ * The habits in use. `includeArchived` also returns the ones put away, with their whole history: progress and the streak
+ * keep counting a habit's past while it is archived. Deleted habits are never returned.
+ */
+export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean } = {}): Promise<HabitRecord[]> {
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(habits).where(eq(habits.userId, userId)).orderBy(asc(habits.position), asc(habits.createdAt));
+    const scope = opts.includeArchived ? notDeleted(habits) : live(habits);
+    const rows = await tx.select().from(habits).where(and(eq(habits.userId, userId), scope)).orderBy(asc(habits.position), asc(habits.createdAt));
     if (!rows.length) return [];
     const logs = await tx
       .select()
@@ -44,7 +50,7 @@ export async function listHabits(db: Db, userId: string): Promise<HabitRecord[]>
 export async function getHabit(db: Db, userId: string, id: string): Promise<HabitRecord | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
-    const [row] = await tx.select().from(habits).where(and(eq(habits.id, id), eq(habits.userId, userId)));
+    const [row] = await tx.select().from(habits).where(and(eq(habits.id, id), eq(habits.userId, userId), live(habits)));
     if (!row) return null;
     const logs = await tx.select().from(habitLogs).where(and(eq(habitLogs.userId, userId), eq(habitLogs.habitId, id)));
     return toRecord(row, logs);
@@ -77,8 +83,8 @@ export async function updateHabit(db: Db, userId: string, id: string, patch: Par
     if (patch.unit !== undefined) set.unit = patch.unit;
     if (patch.target === 0) set.unit = "";
     const rows = Object.keys(set).length
-      ? await tx.update(habits).set(set).where(and(eq(habits.id, id), eq(habits.userId, userId))).returning()
-      : await tx.select().from(habits).where(and(eq(habits.id, id), eq(habits.userId, userId)));
+      ? await tx.update(habits).set(set).where(and(eq(habits.id, id), eq(habits.userId, userId), live(habits))).returning()
+      : await tx.select().from(habits).where(and(eq(habits.id, id), eq(habits.userId, userId), live(habits)));
     const row = rows[0];
     if (!row) return null;
     const logs = await tx.select().from(habitLogs).where(and(eq(habitLogs.userId, userId), eq(habitLogs.habitId, id)));
@@ -98,7 +104,7 @@ export async function deleteHabit(db: Db, userId: string, id: string): Promise<b
 export async function setHabitLog(db: Db, userId: string, habitId: string, day: string, value: number): Promise<boolean> {
   if (!isUuid(habitId) || !DAY.test(day)) return false;
   return withUser(db, userId, async (tx) => {
-    const [own] = await tx.select({ id: habits.id }).from(habits).where(and(eq(habits.id, habitId), eq(habits.userId, userId)));
+    const [own] = await tx.select({ id: habits.id }).from(habits).where(and(eq(habits.id, habitId), eq(habits.userId, userId), live(habits)));
     if (!own) return false;
     if (value <= 0) {
       await tx.delete(habitLogs).where(and(eq(habitLogs.userId, userId), eq(habitLogs.habitId, habitId), eq(habitLogs.day, day)));
