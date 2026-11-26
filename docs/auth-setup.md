@@ -1,6 +1,6 @@
 # Sign-in with Google
 
-Nexus is behind a Google sign-in (Auth.js / next-auth v5, JWT session in a cookie, no database). Only the Google addresses listed in `ALLOWED_EMAILS` get in.
+Nexus is behind a Google sign-in (Auth.js / next-auth v5, JWT session in a cookie). Who gets in is decided by `src/lib/auth/sign-in-policy.ts`: see "Who may sign in" at the end of this page.
 
 ## 1. Create the OAuth client (once, by hand)
 
@@ -22,7 +22,9 @@ Local: copy the names from `.env.example` into `.env.local` or `.env` (both are 
 | `AUTH_SECRET` | random string: `npx auth secret` or `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
 | `AUTH_GOOGLE_ID` | Client ID from step 1 |
 | `AUTH_GOOGLE_SECRET` | Client secret from step 1 |
-| `ALLOWED_EMAILS` | comma separated, e.g. `me@gmail.com,friend@gmail.com` (empty = nobody can sign in) |
+| `OWNER_EMAIL` | your own Google address: always allowed in, and the only one who may use the admin routes |
+| `SIGNUP_MODE` | `invite` (default) or `open`, see below |
+| `ALLOWED_EMAILS` | the old way, comma separated; still honoured. Prefer the guest list below |
 
 Vercel: add the same four variables under **Project → Settings → Environment Variables** for Production (and Preview if you use it), **before merging this feature**, then redeploy.
 
@@ -33,3 +35,27 @@ Vercel: add the same four variables under **Project → Settings → Environment
 - Without the three `AUTH_*` variables: `npm run dev` stays open (the app works as before, `/login` is only a preview and its button reports an error), but a production build sends everybody to `/login`, so nobody gets in until the variables are set.
 - The sign-in endpoints live under `/api/auth` (Auth.js). Spotify has its own cookie session and is unaffected.
 - "Đăng xuất" (avatar menu and Cài đặt → Tài khoản) calls the server action `signOutAction` (`src/lib/auth/sign-out.ts`), which clears the Auth.js session cookie and goes to `/login`. It only ends the Nexus session: Google stays signed in in the browser, and the data saved in this browser (`localStorage`) is not erased. `/login` still greets the last person who signed in, until someone else does.
+
+## Who may sign in
+
+A person gets in when Google says their address is **verified** and one of these is true, checked in this order:
+
+1. it is `OWNER_EMAIL` (always, whatever the case);
+2. `SIGNUP_MODE=open`: anybody with a verified Google account may sign in (use this for a public launch);
+3. it is in the old `ALLOWED_EMAILS` variable (kept so a deployment that already uses it is not locked out);
+4. `SIGNUP_MODE=invite` (the default) and the address is on the **guest list**, the `allowed_emails` table.
+
+If the guest list cannot be read (the database is down) nobody is let in on its account; the owner still can be. Without a database only 1 to 3 apply.
+
+**The guest list.** Adding someone does not need a deploy. Until the admin page exists, run with `DATABASE_URL` set (the app role):
+
+```
+npm run db:allow -- add friend@example.com --note "bạn cùng lớp"
+npm run db:allow -- add friend@example.com --gmail      # may also use the Gmail trial
+npm run db:allow -- remove friend@example.com
+npm run db:allow -- list
+```
+
+Removing an address only refuses a **new** sign-in; the person's data stays. The table cannot be read or changed by the app role directly: it goes through four database functions (`drizzle/0010`), and the routes that change the list must be owner only (`requireOwner()`).
+
+To open Nexus to everybody later, set `SIGNUP_MODE=open` on Vercel and redeploy: no list to fill in. Keep `invite` while it is a trial (it limits cost, abuse and who sees Gmail).
