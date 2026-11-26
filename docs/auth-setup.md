@@ -59,3 +59,11 @@ npm run db:allow -- list
 Removing an address only refuses a **new** sign-in; the person's data stays. The table cannot be read or changed by the app role directly: it goes through four database functions (`drizzle/0010`), and the routes that change the list must be owner only (`requireOwner()`).
 
 To open Nexus to everybody later, set `SIGNUP_MODE=open` on Vercel and redeploy: no list to fill in. Keep `invite` while it is a trial (it limits cost, abuse and who sees Gmail).
+
+## Opening sign-in to everybody (publish the Google app)
+
+With `SIGNUP_MODE=open` anybody with a Google account can sign in, but only if the OAuth consent screen is **In production**; in **Testing** Google lets in only the (at most 100) test users you added by hand.
+
+1. Google Cloud Console → Google Auth Platform → **Branding**: app name and support email, **Application home page** `https://www.<your domain>/login`, **Privacy policy** `https://www.<your domain>/privacy`, **Terms of service** `https://www.<your domain>/terms` (the two pages are public, see `src/app/(legal)`; set `CONTACT_EMAIL` so they show a real address), and the domain under **Authorized domains**. Do **not** upload a logo: with one, publishing requires Google's verification.
+2. **Data Access**: only `openid`, `email` and `profile` (no verification needed). Remove `gmail.readonly` before publishing; Gmail goes in a separate Google project later.
+3. **Audience** → **Publish app**. Then try a second Google account in a private window.
