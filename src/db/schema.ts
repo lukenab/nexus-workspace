@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -269,6 +270,105 @@ export const streakState = pgTable("streak_state", {
   updatedAt: at("updated_at"),
 });
 
+/** A deck of cards or quiz questions of one subject (Học tập). */
+export const decks = pgTable(
+  "decks",
+  {
+    id: id(),
+    userId: owner(),
+    subjectId: uuid("subject_id"),
+    title: text("title").notNull().default(""),
+    /** 'cards' (flip a card) or 'quiz' (pick an answer). */
+    kind: text("kind").notNull().default("cards"),
+    /** When it was last studied, for "Tiếp tục học". */
+    lastAt: timestamp("last_at", { withTimezone: true }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: at("created_at"),
+    updatedAt: at("updated_at"),
+  },
+  (t) => [
+    unique("decks_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "decks_subject_fk" }),
+    index("decks_user_idx").on(t.userId),
+    index("decks_user_subject_idx").on(t.userId, t.subjectId),
+    index("decks_user_archived_idx").on(t.userId, t.archivedAt),
+    index("decks_user_deleted_idx").on(t.userId, t.deletedAt),
+    check("decks_kind_check", sql`${t.kind} in ('cards', 'quiz')`),
+  ],
+);
+
+/** One card or question of a deck, with where it is in the spaced repetition (ease, interval in days, the day it is due). */
+export const deckItems = pgTable(
+  "deck_items",
+  {
+    id: id(),
+    userId: userId(),
+    deckId: uuid("deck_id").notNull(),
+    position: integer("position").notNull().default(0),
+    question: text("question").notNull().default(""),
+    answer: text("answer").notNull().default(""),
+    /** Quiz only: the options, which one is right, and why. */
+    options: jsonb("options").$type<string[] | null>(),
+    answerIndex: integer("answer_index"),
+    explanation: text("explanation"),
+    ease: doublePrecision("ease").notNull().default(2.5),
+    intervalDays: integer("interval_days").notNull().default(0),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    updatedAt: at("updated_at"),
+  },
+  (t) => [
+    unique("deck_items_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.deckId], foreignColumns: [decks.userId, decks.id], name: "deck_items_deck_fk" }).onDelete("cascade"),
+    index("deck_items_user_idx").on(t.userId),
+    index("deck_items_deck_idx").on(t.userId, t.deckId),
+    check("deck_items_interval_check", sql`${t.intervalDays} between 0 and 36500`),
+  ],
+);
+
+/** A file the person added (the file itself is in R2 under `storageKey`; null for a document that was only noted down, with no file). */
+export const documents = pgTable(
+  "documents",
+  {
+    id: id(),
+    userId: owner(),
+    subjectId: uuid("subject_id"),
+    name: text("name").notNull(),
+    /** "PDF", "PPTX", "DOCX" or "ẢNH". */
+    ext: text("ext").notNull(),
+    sizeBytes: integer("size_bytes").notNull().default(0),
+    storageKey: text("storage_key"),
+    /** 'uploading' until the browser says the file is there and the server has seen it, then 'ready'; 'nofile' when there is none. */
+    status: text("status").notNull().default("uploading"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("documents_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "documents_subject_fk" }),
+    index("documents_user_idx").on(t.userId),
+    index("documents_user_subject_idx").on(t.userId, t.subjectId),
+    check("documents_status_check", sql`${t.status} in ('uploading', 'ready', 'nofile')`),
+  ],
+);
+
+/** How many items were reviewed, and how many remembered right, on one day for one subject (null = no subject): the numbers of Tiến độ. */
+export const reviewTally = pgTable(
+  "review_tally",
+  {
+    userId: owner(),
+    day: date("day", { mode: "string" }).notNull(),
+    subjectId: uuid("subject_id"),
+    n: integer("n").notNull().default(0),
+    right: integer("right").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("review_tally_key").on(t.userId, t.day, sql`coalesce(${t.subjectId}, '00000000-0000-0000-0000-000000000000'::uuid)`),
+    foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "review_tally_subject_fk" }).onDelete("cascade"),
+    index("review_tally_user_idx").on(t.userId),
+    check("review_tally_check", sql`${t.n} >= 0 and ${t.right} between 0 and ${t.n}`),
+  ],
+);
+
 /**
  * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
  * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
@@ -327,6 +427,10 @@ export const USER_TABLES = [
   habits,
   habitLogs,
   streakState,
+  decks,
+  deckItems,
+  documents,
+  reviewTally,
   gmailConnections,
   gmailItems,
 ] as const;

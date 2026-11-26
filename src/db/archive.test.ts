@@ -159,7 +159,7 @@ describe("the archive list", () => {
     expect(sub("Ôn thi")).toBe("Ghi chú · Bài giảng");
     expect(sub("Chạy bộ")).toBe("Thói quen · 3 ngày/tuần");
     expect(sub("Uống nước")).toBe("Thói quen · Mỗi ngày");
-    expect(page.counts).toEqual({ all: 7, task: 4, note: 1, habit: 2 });
+    expect(page.counts).toEqual({ all: 7, task: 4, note: 1, habit: 2, deck: 0 });
     expect(page.nextCursor).toBeNull();
     expect(page.items[0].archivedAt).toBe("2026-11-25T10:00:00.000Z");
   });
@@ -224,7 +224,7 @@ describe("another person cannot reach any of it", () => {
       expect(await archive.undoDelete(t.db, B, type, id)).toEqual(nope);
     }
     expect((await archive.listArchive(t.db, B)).items).toEqual([]);
-    expect((await archive.listArchive(t.db, B)).counts).toEqual({ all: 0, task: 0, note: 0, habit: 0 });
+    expect((await archive.listArchive(t.db, B)).counts).toEqual({ all: 0, task: 0, note: 0, habit: 0, deck: 0 });
     // and A's items are exactly where A left them (deleted, still within the undo window)
     expect(await archive.undoDelete(t.db, A, "task", task)).toEqual(ok);
   });

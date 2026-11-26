@@ -5,17 +5,17 @@ import { isUuid, withUser } from "@/db/with-user";
 
 /**
  * Lưu trữ on the server: put an item away, bring it back, list what is put away, delete it with a short undo, and wipe what
- * was deleted long ago. Decks have no table yet, so only tasks, notes and habits are here (the client keeps decks itself).
+ * was deleted long ago. Tasks, notes, habits and decks.
  * Everything goes through withUser(), so a person only ever reaches their own rows, and the id is checked to be a uuid.
  */
-export type DbArchiveType = "task" | "note" | "habit";
+export type DbArchiveType = "task" | "note" | "habit" | "deck";
 export type ArchiveResult = { ok: true } | { ok: false; error: string };
 export type ArchiveRow = { type: DbArchiveType; id: string; title: string; sub: string; archivedAt: string };
 export type ArchivePage = { items: ArchiveRow[]; counts: Record<"all" | DbArchiveType, number>; nextCursor: string | null };
 
-const TABLES = { task: "plan_tasks", note: "notes", habit: "habits" } as const;
+const TABLES = { task: "plan_tasks", note: "notes", habit: "habits", deck: "decks" } as const;
 const NOT_FOUND: ArchiveResult = { ok: false, error: "Không tìm thấy mục này." };
-const isType = (t: unknown): t is DbArchiveType => t === "task" || t === "note" || t === "habit";
+const isType = (t: unknown): t is DbArchiveType => t === "task" || t === "note" || t === "habit" || t === "deck";
 
 /** UPDATE one of the person's rows that is in the given state; ok when a row changed. */
 async function change(db: Db, userId: string, type: unknown, id: string, set: string, where: string): Promise<ArchiveResult> {
@@ -93,7 +93,12 @@ export async function listArchive(
       select 'habit', h.id, coalesce(nullif(h.name, ''), 'Thói quen chưa đặt tên'),
         'Thói quen · ' || case when cardinality(h.days) = 7 then 'Mỗi ngày' else cardinality(h.days)::text || ' ngày/tuần' end, h.archived_at
       from habits h
-      where ${where("h", "habit", "h.name")}`;
+      where ${where("h", "habit", "h.name")}
+      union all
+      select 'deck', d.id, coalesce(nullif(d.title, ''), 'Bộ thẻ chưa đặt tên'),
+        'Bộ thẻ · ' || (select count(*) from deck_items i where i.user_id = d.user_id and i.deck_id = d.id)::text || ' thẻ', d.archived_at
+      from decks d
+      where ${where("d", "deck", "d.title")}`;
     const after = cursor
       ? sql` where (archived < ${cursor.at}::timestamptz) or (archived = ${cursor.at}::timestamptz and (type > ${cursor.type} or (type = ${cursor.type} and id > ${cursor.id}::uuid)))`
       : sql``;
@@ -104,11 +109,12 @@ export async function listArchive(
     const counted = await tx.execute(sql`
       select 'task' as type, count(*)::int as n from plan_tasks where user_id = ${userId} and archived_at is not null and deleted_at is null
       union all select 'note', count(*)::int from notes where user_id = ${userId} and archived_at is not null and deleted_at is null
-      union all select 'habit', count(*)::int from habits where user_id = ${userId} and archived_at is not null and deleted_at is null`);
+      union all select 'habit', count(*)::int from habits where user_id = ${userId} and archived_at is not null and deleted_at is null
+      union all select 'deck', count(*)::int from decks where user_id = ${userId} and archived_at is not null and deleted_at is null`);
     const by = Object.fromEntries((counted.rows as { type: DbArchiveType; n: number }[]).map((r) => [r.type, Number(r.n)])) as Record<DbArchiveType, number>;
     return {
       items: page.map((r) => ({ type: r.type, id: r.id, title: r.title, sub: r.sub, archivedAt: new Date(r.at).toISOString() })),
-      counts: { all: by.task + by.note + by.habit, task: by.task, note: by.note, habit: by.habit },
+      counts: { all: by.task + by.note + by.habit + by.deck, task: by.task, note: by.note, habit: by.habit, deck: by.deck },
       nextCursor: rows.length > limit && last ? `${last.at}|${last.type}|${last.id}` : null,
     };
   });

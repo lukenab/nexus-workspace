@@ -7,8 +7,8 @@ import { checkSubjectName, isPaletteColor, nextSubjectColor, normalizeSubjectNam
 
 /** Same shape as the client's Subject (types/subjects.ts), with the dates as ISO strings. */
 export type SubjectRecord = { id: string; name: string; color: string; archivedAt: string | null; createdAt: string };
-/** What a subject is used by. Decks and documents have no table yet; they will be added here when they do. */
-export type SubjectWithUsage = SubjectRecord & { usage: { tasks: number } };
+/** What a subject is used by: while anything uses it, it cannot be deleted. */
+export type SubjectWithUsage = SubjectRecord & { usage: { tasks: number; decks: number; documents: number } };
 export type SubjectResult = { ok: true; subject: SubjectRecord } | { ok: false; error: string };
 export type DeleteResult = { ok: true } | { ok: false; error: string };
 
@@ -40,11 +40,13 @@ export async function listSubjects(db: Db, userId: string): Promise<SubjectWithU
         subject: subjects,
         // Written out with an alias: Drizzle drops the table name from column references in a single-table select.
         tasks: sql<number>`(select count(*)::int from plan_tasks pt where pt.user_id = "subjects"."user_id" and pt.subject_id = "subjects"."id")`,
+        decks: sql<number>`(select count(*)::int from decks d where d.user_id = "subjects"."user_id" and d.subject_id = "subjects"."id")`,
+        documents: sql<number>`(select count(*)::int from documents dc where dc.user_id = "subjects"."user_id" and dc.subject_id = "subjects"."id")`,
       })
       .from(subjects)
       .where(eq(subjects.userId, userId))
       .orderBy(asc(subjects.createdAt), asc(subjects.name));
-    return rows.map((r) => ({ ...toRecord(r.subject), usage: { tasks: Number(r.tasks) } }));
+    return rows.map((r) => ({ ...toRecord(r.subject), usage: { tasks: Number(r.tasks), decks: Number(r.decks), documents: Number(r.documents) } }));
   });
 }
 
