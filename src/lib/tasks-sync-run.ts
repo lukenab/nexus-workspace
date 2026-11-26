@@ -1,4 +1,6 @@
 import { ApiClientError } from "@/lib/api/client";
+import { settleNotes } from "@/lib/notes-sync-run";
+import { withRetry } from "@/lib/sync-retry";
 import {
   createTaskRemote,
   deleteTaskRemote,
@@ -24,7 +26,6 @@ import type { PlanTask } from "@/types/nexus";
 
 const DEBOUNCE_MS = 600;
 const RETRY_NETWORK_MS = 15_000;
-const RETRY_429_MS = 2_000;
 
 /** What the server was last known to hold, per task (fields and archive/delete state), and the `updatedAt` it gave. */
 const known = new Map<string, PlanTask>();
@@ -74,23 +75,6 @@ export function startTaskSync() {
   });
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** A request, tried again (twice) when the server says "too fast". */
-async function withRetry(run: () => Promise<void>) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await run();
-    } catch (error) {
-      if (error instanceof ApiClientError && error.status === 429 && attempt < 2) {
-        await sleep(RETRY_429_MS);
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
 function fail(error: unknown, rollback: () => void) {
   const notify = useUi.getState().notify;
   if (error instanceof ApiClientError && (error.status === 0 || error.status >= 500)) {
@@ -120,6 +104,9 @@ function enqueue(run: () => Promise<void>, rollback: () => void) {
 
 /** Sends what differs between the browser and the server now. */
 export async function flush(): Promise<void> {
+  if (!usePlan.getState().remote) return;
+  // links point to notes by id: the notes that were just made or changed reach the server first
+  await settleNotes();
   if (!usePlan.getState().remote) return;
   const current = usePlan.getState().tasks;
   const ops = diffTasks(known, current);
@@ -179,11 +166,11 @@ function stateAfter(step: LifecycleAction, before: PlanTask, target: PlanTask): 
   return { archivedAt: before.archivedAt ?? target.archivedAt ?? stamp, deletedAt: null }; // undo
 }
 
-/** A task as the server sent it, without the server's bookkeeping: what the browser keeps (its notes links are its own). */
-function plainTask(s: ServerTask | PlanTask, links: string[] = []): PlanTask {
+/** A task as the server sent it, without the server's bookkeeping: what the browser keeps. */
+function plainTask(s: ServerTask | PlanTask): PlanTask {
   const t: Partial<ServerTask> & PlanTask = { ...s };
   delete t.updatedAt;
-  return { ...t, links };
+  return { ...t, subs: t.subs.map((x) => ({ ...x })), links: [...t.links] };
 }
 
 const BASE_KEY = "nexus-plan-base";
@@ -205,7 +192,7 @@ function saveBase() {
 function loadBase(userId: string): { tasks: PlanTask[]; versions: Record<string, string> } | null {
   try {
     const raw = JSON.parse(window.localStorage.getItem(BASE_KEY) ?? "null") as { userId?: string; tasks?: PlanTask[]; versions?: Record<string, string> } | null;
-    return raw && raw.userId === userId && Array.isArray(raw.tasks) ? { tasks: raw.tasks.map((t) => ({ ...t, links: [] })), versions: raw.versions ?? {} } : null;
+    return raw && raw.userId === userId && Array.isArray(raw.tasks) ? { tasks: raw.tasks.map((t) => ({ ...t, links: t.links ?? [] })), versions: raw.versions ?? {} } : null;
   } catch {
     return null;
   }
@@ -261,14 +248,12 @@ export function applyServerTasks(data: { userId: string; owner: boolean; tasks: 
       const toSend = local.filter((t) => !onServer.has(t.id));
       known.clear();
       if (!foreign && data.owner && toSend.length) {
-        const links = new Map(local.map((t) => [t.id, t.links]));
         for (let i = 0; i < toSend.length; i += 500) {
           const chunk = toSend.slice(i, i + 500);
-          const sent = await importTasksRemote(chunk.map((t) => ({ localId: t.id, ...fieldsOf(t), archivedAt: t.archivedAt ?? null, deletedAt: t.deletedAt ?? null })));
-          for (const m of sent.tasks) links.set(m.id, links.get(m.localId) ?? []);
+          await importTasksRemote(chunk.map((t) => ({ localId: t.id, ...fieldsOf(t), archivedAt: t.archivedAt ?? null, deletedAt: t.deletedAt ?? null })));
         }
         server = await fetchAllTasks();
-        local = server.map((s) => plainTask(s, links.get(s.id) ?? []));
+        local = server.map((s) => plainTask(s));
       } else {
         if (local.length) backUp(local, plan.syncedFor);
         local = [];

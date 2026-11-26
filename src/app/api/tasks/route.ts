@@ -15,11 +15,11 @@ export function GET(req: Request) {
   });
 }
 
-/** Makes a task (201). Subtasks come with it; links to notes do not travel yet (notes move to the server in their own step). */
+/** Makes a task (201). Subtasks and links to notes come with it. */
 export function POST(req: Request) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
     const { id, ...input } = await parseBody(req, createTaskBody);
-    const task = await createTask(dbOrUnavailable(), userId, { ...input, links: [] }, { id });
+    const task = await createTask(dbOrUnavailable(), userId, input, { id });
     return Response.json({ task }, { status: 201 });
   });
 }

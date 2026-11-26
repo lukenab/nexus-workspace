@@ -1,9 +1,9 @@
 import { apiFetch } from "@/lib/api/client";
 import type { PlanTask } from "@/types/nexus";
 
-/** A task as /api/tasks sends it. `links` (notes) are not kept on the server yet, so they are always empty there. */
+/** A task as /api/tasks sends it; `links` are the ids of its notes. */
 export type ServerTask = PlanTask & { updatedAt: string; archivedAt: string | null; deletedAt: string | null };
-export type Fields = Pick<PlanTask, "title" | "subjectId" | "status" | "prio" | "date" | "time" | "note" | "star" | "subs">;
+export type Fields = Pick<PlanTask, "title" | "subjectId" | "status" | "prio" | "date" | "time" | "note" | "star" | "subs" | "links">;
 
 export const fetchMe = () => apiFetch<{ userId: string; owner: boolean }>("/api/me");
 
@@ -25,6 +25,6 @@ export const patchTaskRemote = (id: string, patch: Partial<Fields>, updatedAt?: 
   apiFetch<{ task: ServerTask }>(`/api/tasks/${id}`, { method: "PATCH", body: { ...patch, ...(updatedAt ? { updatedAt } : {}) } });
 export const deleteTaskRemote = (id: string) => apiFetch<{ ok: true }>(`/api/tasks/${id}`, { method: "DELETE" });
 export type LifecycleAction = "archive" | "restore" | "delete" | "undo";
-export const lifecycleRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/task/${id}/${action}`, { method: "POST" });
+export const lifecycleRemote = (id: string, action: LifecycleAction, type: "task" | "note" = "task") => apiFetch<{ ok: true }>(`/api/archive/${type}/${id}/${action}`, { method: "POST" });
 export const importTasksRemote = (tasks: (Fields & { localId: string; archivedAt: string | null; deletedAt: string | null })[]) =>
   apiFetch<{ tasks: { localId: string; id: string }[] }>("/api/tasks/import", { method: "POST", body: { tasks } });

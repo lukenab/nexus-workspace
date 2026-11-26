@@ -15,6 +15,8 @@ export const taskFields = {
   note: z.string().max(20_000),
   star: z.boolean(),
   subs: z.array(sub).max(100),
+  /** Ids of linked notes (uuids): the links of a task to notes, kept on the server as one row each. */
+  links: z.array(z.uuid()).max(200),
 };
 
 /** A new task: whatever is missing gets the default of "+ Việc mới". The client may send the uuid it already shows. */
@@ -29,6 +31,7 @@ export const createTaskBody = z.object({
   note: taskFields.note.default(""),
   star: taskFields.star.default(false),
   subs: taskFields.subs.default([]),
+  links: taskFields.links.default([]),
 });
 
 /** A change: any of the fields (subs replaces the whole list), and the `updatedAt` the browser last saw, to catch two tabs editing. */
@@ -41,6 +44,6 @@ export const patchTaskBody = z
 const iso = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), { message: "Thời gian không hợp lệ." });
 export const importTasksBody = z.object({
   tasks: z
-    .array(z.object({ localId: z.string().max(80), ...taskFields, archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
+    .array(z.object({ localId: z.string().max(80), ...taskFields, links: taskFields.links.default([]), archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
     .max(500),
 });

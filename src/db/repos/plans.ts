@@ -198,8 +198,7 @@ export type ImportTask = TaskInput & { localId: string; archivedAt?: string | nu
 
 /**
  * Brings tasks that exist only in the owner's browser into their account, once: one transaction, at most 500, each with a new
- * uuid. A subject that is not this person's becomes "no subject"; links to notes are not imported (notes move to the server in
- * their own step). Returns the new id for each local id.
+ * uuid. A subject that is not this person's becomes "no subject"; a link to a note that is not theirs is dropped. Returns the new id for each local id.
  */
 export async function importTasks(db: Db, userId: string, items: ImportTask[]): Promise<{ localId: string; id: string }[]> {
   return withUser(db, userId, async (tx) => {
@@ -208,6 +207,7 @@ export async function importTasks(db: Db, userId: string, items: ImportTask[]): 
       .select({ next: sql<number>`coalesce(max(${planTasks.position}), 0) + 1` })
       .from(planTasks)
       .where(eq(planTasks.userId, userId));
+    const ownNotes = new Set((await tx.select({ id: notes.id }).from(notes).where(eq(notes.userId, userId))).map((n) => n.id));
     let position = Number(next);
     const out: { localId: string; id: string }[] = [];
     for (const item of items.slice(0, 500)) {
@@ -228,7 +228,7 @@ export async function importTasks(db: Db, userId: string, items: ImportTask[]): 
           deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,
         })
         .returning({ id: planTasks.id });
-      await replaceChildren(tx, userId, row.id, { subs: item.subs });
+      await replaceChildren(tx, userId, row.id, { subs: item.subs, links: item.links.filter((l) => ownNotes.has(l)) });
       out.push({ localId: item.localId, id: row.id });
     }
     return out;

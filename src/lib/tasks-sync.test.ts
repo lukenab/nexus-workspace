@@ -6,10 +6,14 @@ const task = (id: string, over: Partial<PlanTask> = {}): PlanTask => ({ id, titl
 const known = (...tasks: PlanTask[]) => new Map(tasks.map((t) => [t.id, t]));
 
 describe("what to send to the server", () => {
-  it("sends nothing when the browser and the server agree, whatever the links (notes are not on the server)", () => {
-    const a = task("a", { subs: [{ t: "x", done: true }] });
-    expect(isEmptyOps(diffTasks(known(a), [{ ...a, links: ["n1"] }]))).toBe(true);
+  it("sends nothing when the browser and the server agree, whatever the order of the links", () => {
+    const a = task("a", { subs: [{ t: "x", done: true }], links: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"] });
+    expect(isEmptyOps(diffTasks(known(a), [{ ...a, links: ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000001"] }]))).toBe(true);
     expect(isEmptyOps(diffTasks(known(), []))).toBe(true);
+  });
+  it("never sends a link that is not a note id from the server, so one old id cannot block a task", () => {
+    expect(fieldsOf(task("a", { links: ["n1", "00000000-0000-4000-8000-000000000002"] })).links).toEqual(["00000000-0000-4000-8000-000000000002"]);
+    expect(isEmptyOps(diffTasks(known(task("a")), [task("a", { links: ["n1"] })]))).toBe(true);
   });
   it("creates the tasks the server does not know", () => {
     const ops = diffTasks(known(task("a")), [task("a"), task("b"), task("c")]);
@@ -74,8 +78,8 @@ describe("meeting the server again after a while (three-way merge)", () => {
   const merge = (base: PlanTask[], local: PlanTask[], server: PlanTask[]) => mergeTasks(known(...base), local, server);
 
   it("takes the server's version of a task the person did not touch", () => {
-    const out = merge([task("a", { title: "Cũ" })], [task("a", { title: "Cũ", links: ["n1"] })], [task("a", { title: "Sửa ở máy khác", status: "done" })]);
-    expect(out).toEqual([task("a", { title: "Sửa ở máy khác", status: "done", links: ["n1"] })]);
+    const out = merge([task("a", { title: "Cũ" })], [task("a", { title: "Cũ" })], [task("a", { title: "Sửa ở máy khác", status: "done", links: ["00000000-0000-4000-8000-000000000001"] })]);
+    expect(out).toEqual([task("a", { title: "Sửa ở máy khác", status: "done", links: ["00000000-0000-4000-8000-000000000001"] })]);
   });
   it("keeps what the person changed, field by field, on top of what changed elsewhere", () => {
     const base = task("a", { title: "Cũ", note: "n", star: false });
@@ -96,6 +100,11 @@ describe("meeting the server again after a while (three-way merge)", () => {
     // b: removed here (stays removed); c: removed on the server (gone), whatever the person did to it
     expect(out.map((t) => t.id)).toEqual(["a"]);
   });
+  it("keeps the links the person added, next to the ones added elsewhere only when the person did not touch them", () => {
+    const out = merge([task("a", { links: ["00000000-0000-4000-8000-000000000001"] })], [task("a", { links: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"] })], [task("a", { links: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000003"] })]);
+    expect(out[0].links.sort()).toEqual(["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]); // the person's list wins as a whole
+    expect(merge([task("a", { links: ["00000000-0000-4000-8000-000000000001"] })], [task("a", { links: ["00000000-0000-4000-8000-000000000001"] })], [task("a", { links: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000003"] })])[0].links).toEqual(["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000003"]);
+  });
   it("keeps what the person did in Lưu trữ", () => {
     const archivedHere = task("a", { archivedAt: "2026-11-25T01:00:00Z" });
     expect(merge([task("a")], [archivedHere], [task("a")])[0].archivedAt).toBe("2026-11-25T01:00:00Z");
@@ -103,8 +112,8 @@ describe("meeting the server again after a while (three-way merge)", () => {
     expect(merge([task("a")], [task("a")], [archivedThere])[0].archivedAt).toBe("2026-11-25T02:00:00Z");
   });
   it("trusts the server when nothing is known about the browser's earlier state", () => {
-    const out = merge([], [task("a", { title: "Cũ trong trình duyệt", links: ["n1"] }), task("only-here")], [task("a", { title: "Của server" }), task("b")]);
-    expect(out.find((t) => t.id === "a")).toMatchObject({ title: "Của server", links: ["n1"] });
+    const out = merge([], [task("a", { title: "Cũ trong trình duyệt", links: ["00000000-0000-4000-8000-000000000001"] }), task("only-here")], [task("a", { title: "Của server" }), task("b")]);
+    expect(out.find((t) => t.id === "a")).toMatchObject({ title: "Của server", links: [] });
     expect(out.map((t) => t.id).sort()).toEqual(["a", "b", "only-here"]);
   });
   it("sends nothing afterwards when the person changed nothing", () => {

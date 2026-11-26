@@ -1,8 +1,10 @@
 import type { LifecycleAction, Fields } from "@/lib/tasks-api";
 import type { PlanTask } from "@/types/nexus";
 
-/** The parts of a task that are saved on the server (not `links`: notes are not there yet). */
-export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "date", "time", "note", "star", "subs"] as const;
+/** The parts of a task that are saved on the server. */
+export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "date", "time", "note", "star", "subs", "links"] as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const fieldsOf = (t: PlanTask): Fields => ({
   title: t.title,
@@ -14,6 +16,8 @@ export const fieldsOf = (t: PlanTask): Fields => ({
   note: t.note,
   star: t.star,
   subs: t.subs.map((s) => ({ t: s.t, done: s.done })),
+  // a set: the server does not keep their order, so they are compared sorted. Only real note ids go: anything else would be refused.
+  links: t.links.filter((l) => UUID.test(l)).sort(),
 });
 
 type Life = "live" | "archived" | "deleted";
@@ -25,7 +29,7 @@ const PATH: Record<Life, Record<Life, LifecycleAction[]>> = {
   archived: { live: ["restore"], archived: [], deleted: ["delete"] },
   deleted: { live: ["undo", "restore"], archived: ["undo"], deleted: [] },
 };
-export const lifecycleSteps = (from: PlanTask | { archivedAt?: string | null; deletedAt?: string | null }, to: PlanTask): LifecycleAction[] => PATH[lifeOf(from)][lifeOf(to)];
+export const lifecycleSteps = (from: { archivedAt?: string | null; deletedAt?: string | null }, to: { archivedAt?: string | null; deletedAt?: string | null }): LifecycleAction[] => PATH[lifeOf(from)][lifeOf(to)];
 
 export type TaskOps = {
   create: PlanTask[];
@@ -71,7 +75,7 @@ export const opCount = (o: TaskOps) => o.create.length + o.patch.length + o.life
  * lists meet: `base` (what the server held when the browser last agreed with it), `local` (what the browser holds now) and
  * `server` (what the server holds now). For each task, field by field: what the browser changed since the base wins, anything
  * else is the server's. A task the browser removed stays removed, one the server removed is gone, one only the browser has (made
- * while offline) is kept so it can be created, one only the server has is added. The links to notes are the browser's own.
+ * while offline) is kept so it can be created, one only the server has is added.
  * Without a base the server wins (nothing is known about what the browser changed).
  */
 export function mergeTasks(base: Map<string, PlanTask>, local: PlanTask[], server: PlanTask[]): PlanTask[] {
@@ -88,10 +92,10 @@ export function mergeTasks(base: Map<string, PlanTask>, local: PlanTask[], serve
       continue;
     }
     if (!b) {
-      out.push({ ...s, links: l.links });
+      out.push(s);
       continue;
     }
-    const merged: PlanTask = { ...s, links: l.links };
+    const merged: PlanTask = { ...s };
     const lf = fieldsOf(l);
     const bf = fieldsOf(b);
     for (const key of FIELD_KEYS) if (JSON.stringify(lf[key]) !== JSON.stringify(bf[key])) (merged as unknown as Record<string, unknown>)[key] = lf[key];
