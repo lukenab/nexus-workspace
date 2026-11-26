@@ -1,9 +1,9 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { planTasks, subjects } from "@/db/schema";
-import type { Db } from "@/db/types";
+import type { Db, Tx } from "@/db/types";
 import { isUuid, withUser } from "@/db/with-user";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
-import { checkSubjectName, isPaletteColor, nextSubjectColor } from "@/lib/subjects";
+import { checkSubjectName, isPaletteColor, nextSubjectColor, normalizeSubjectName } from "@/lib/subjects";
 
 /** Same shape as the client's Subject (types/subjects.ts), with the dates as ISO strings. */
 export type SubjectRecord = { id: string; name: string; color: string; archivedAt: string | null; createdAt: string };
@@ -48,20 +48,81 @@ export async function listSubjects(db: Db, userId: string): Promise<SubjectWithU
   });
 }
 
+export type CreateOptions = {
+  /** An id chosen by the client (a uuid), so a subject it shows at once keeps the same id once the server has it. */
+  id?: string;
+  /** One of the palette colors; by default the next one in turn. */
+  color?: string;
+  archived?: boolean;
+};
+
+const BAD_ID: { ok: false; error: string } = { ok: false, error: "Mã môn không hợp lệ." };
+const BAD_COLOR: { ok: false; error: string } = { ok: false, error: "Màu không hợp lệ." };
+const ID_TAKEN: { ok: false; error: string } = { ok: false, error: "Mã môn đã được dùng." };
+
+/** Is this unique violation about the id (primary key) and not about the name? */
+function isIdViolation(e: unknown): boolean {
+  const text = (x: unknown) => (x && typeof x === "object" ? JSON.stringify({ c: (x as { constraint?: unknown }).constraint, m: (x as { message?: unknown }).message, d: (x as { detail?: unknown }).detail }) : "");
+  return /subjects_pkey/.test(text(e) + text((e as { cause?: unknown } | null)?.cause));
+}
+
+/** Creates a subject inside an open transaction; null-safe about the rules. Used by createSubject and importSubjects. */
+async function insertSubject(tx: Tx, userId: string, name: string, opts: CreateOptions): Promise<SubjectResult> {
+  if (opts.id !== undefined && !isUuid(opts.id)) return BAD_ID;
+  if (opts.color !== undefined && !isPaletteColor(opts.color)) return BAD_COLOR;
+  const existing = await tx.select({ id: subjects.id, name: subjects.name }).from(subjects).where(eq(subjects.userId, userId));
+  const check = checkSubjectName(name, existing);
+  if (!check.ok) return check;
+  const [row] = await tx
+    .insert(subjects)
+    .values({
+      ...(opts.id ? { id: opts.id } : {}),
+      userId,
+      name: check.name,
+      color: opts.color ?? nextSubjectColor(existing.length),
+      archivedAt: opts.archived ? new Date() : null,
+    })
+    .returning();
+  return { ok: true, subject: toRecord(row) };
+}
+
 /** Rules are checked here, on the server, whatever the client did (empty, longer than 30, “Cá nhân”, same name in other case). */
-export async function createSubject(db: Db, userId: string, name: string): Promise<SubjectResult> {
+export async function createSubject(db: Db, userId: string, name: string, opts: CreateOptions = {}): Promise<SubjectResult> {
   try {
-    return await withUser(db, userId, async (tx) => {
-      const existing = await tx.select({ id: subjects.id, name: subjects.name }).from(subjects).where(eq(subjects.userId, userId));
-      const check = checkSubjectName(name, existing);
-      if (!check.ok) return check;
-      const [row] = await tx.insert(subjects).values({ userId, name: check.name, color: nextSubjectColor(existing.length) }).returning();
-      return { ok: true as const, subject: toRecord(row) };
-    });
+    return await withUser(db, userId, (tx) => insertSubject(tx, userId, name, opts));
   } catch (e) {
-    if (isUniqueViolation(e)) return { ok: false, error: SUBJECT_MESSAGES.duplicate };
+    if (isUniqueViolation(e)) return isIdViolation(e) ? ID_TAKEN : { ok: false, error: SUBJECT_MESSAGES.duplicate };
     throw e;
   }
+}
+
+export type ImportItem = { name: string; color?: string; archived?: boolean };
+/** For each item given, the id of the subject with that name (found or just made), or null when the item cannot be a subject. */
+export type ImportResult = { name: string; id: string | null }[];
+
+/**
+ * Brings subjects that exist only in somebody's browser (the ones they made before subjects lived on the server) into their
+ * account, once. A name the person already has (ignoring case) is not made again: its id is returned instead, so it can be
+ * called again without making copies. All in one transaction; at most 200 items.
+ */
+export async function importSubjects(db: Db, userId: string, items: ImportItem[]): Promise<ImportResult> {
+  const wanted = items.slice(0, 200);
+  return withUser(db, userId, async (tx) => {
+    const out: ImportResult = [];
+    for (const item of wanted) {
+      const name = normalizeSubjectName(item.name);
+      const have = await tx.select({ id: subjects.id, name: subjects.name }).from(subjects).where(eq(subjects.userId, userId));
+      const same = have.find((s) => normalizeSubjectName(s.name).toLowerCase() === name.toLowerCase());
+      if (same) {
+        out.push({ name: item.name, id: same.id });
+        continue;
+      }
+      const color = item.color !== undefined && isPaletteColor(item.color) ? item.color : undefined;
+      const made = await insertSubject(tx, userId, item.name, { color, archived: item.archived });
+      out.push({ name: item.name, id: made.ok ? made.subject.id : null });
+    }
+    return out;
+  });
 }
 
 export async function renameSubject(db: Db, userId: string, id: string, name: string): Promise<SubjectResult> {
