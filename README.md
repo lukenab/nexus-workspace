@@ -51,11 +51,11 @@ Open **http://127.0.0.1:3100** (not `localhost`): Spotify only accepts loopback 
 
 ### Sign-in with Google
 
-Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and `ALLOWED_EMAILS` are set (then `/login` works for real); a production build without them lets nobody in. Setup: [docs/auth-setup.md](./docs/auth-setup.md).
+Every page is behind a Google sign-in. `npm run dev` stays open until `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are set (then `/login` works for real); a production build without them lets nobody in. Who may sign in is the owner (`OWNER_EMAIL`), the guest list in the database (`npm run db:allow`) or everybody (`SIGNUP_MODE=open`). Setup: [docs/auth-setup.md](./docs/auth-setup.md).
 
 ### Database and many users (optional, in progress)
 
-The screens still keep their data in `localStorage`. The server side for many people is already in place and tested: a Postgres schema where every personal table has `user_id`, row level security, a per-person data layer and first-login sample data. It is switched on by `DATABASE_URL`; without it nothing changes. Setting up Neon, the limited `nexus_app` role (the app must not connect as the table owner) and the migrations: [docs/database.md](./docs/database.md).
+The screens still keep their data in `localStorage`. The server side for many people is already in place and tested: a Postgres schema where every personal table has `user_id`, row level security, a per-person data layer, and a shared base for the API routes (one error shape, validation, rate limits, error reports; see [docs/backend.md](./docs/backend.md)). New people start empty. It is switched on by `DATABASE_URL`; without it nothing changes. Setting up Neon, the limited `nexus_app` role (the app must not connect as the table owner) and the migrations: [docs/database.md](./docs/database.md).
 
 ### Gmail in Hộp thư (optional)
 

@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import Link from "next/link";
 import { GoogleButton } from "@/components/login/google-button";
 import { LogoDraw } from "@/components/login/logo-draw";
 import { givenName, type LastUser } from "@/lib/last-user";
@@ -100,7 +101,15 @@ export function LoginCard({ part, user, loading, leaving, shake, error, cardRef,
       )}
 
       <p className={`lg-st lg-d4 mb-0 text-center text-xs leading-relaxed text-muted ${user ? "mt-2" : "mt-5"}`}>
-        Bằng việc tiếp tục, bạn đồng ý với Điều khoản và Chính sách quyền riêng tư của Nexus.
+        Bằng việc tiếp tục, bạn đồng ý với{" "}
+        <Link href="/terms" className="font-semibold text-accent underline-offset-2 hover:underline">
+          Điều khoản
+        </Link>{" "}
+        và{" "}
+        <Link href="/privacy" className="font-semibold text-accent underline-offset-2 hover:underline">
+          Chính sách quyền riêng tư
+        </Link>{" "}
+        của Nexus.
       </p>
     </div>
   );

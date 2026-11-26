@@ -15,6 +15,8 @@ export type GmailEnv = {
  * DATABASE_URL, because connections and emails live in the database.
  */
 export function gmailEnv(env: Record<string, string | undefined> = process.env): GmailEnv | null {
+  // GMAIL_ENABLED=false switches Gmail off whatever else is set (the trial can be closed with one variable).
+  if (env.GMAIL_ENABLED?.trim().toLowerCase() === "false") return null;
   const { AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET, GMAIL_REDIRECT_URI, GMAIL_TOKEN_KEY, AUTH_SECRET, DATABASE_URL } = env;
   if (!AUTH_GOOGLE_ID || !AUTH_GOOGLE_SECRET || !GMAIL_REDIRECT_URI || !GMAIL_TOKEN_KEY || !AUTH_SECRET || !DATABASE_URL) return null;
   return { clientId: AUTH_GOOGLE_ID, clientSecret: AUTH_GOOGLE_SECRET, redirectUri: GMAIL_REDIRECT_URI, tokenKey: GMAIL_TOKEN_KEY, authSecret: AUTH_SECRET };

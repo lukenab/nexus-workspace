@@ -23,6 +23,7 @@ export function proxy(req: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  // Not the auth endpoints, the cron endpoints (no session there: they check CRON_SECRET themselves), Next internals, or files with an extension (icon, manifest, images).
-  matcher: ["/((?!api/auth/|api/cron/|_next/|.*\\..*).*)"],
+  // Not the auth endpoints, the cron endpoints (no session there: they check CRON_SECRET themselves), the public privacy and terms
+  // pages (Google and visitors must reach them), Next internals, or files with an extension (icon, manifest, images).
+  matcher: ["/((?!api/auth/|api/cron/|api/health|privacy$|terms$|_next/|.*\\..*).*)"],
 };

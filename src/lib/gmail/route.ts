@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
+import { isSameOrigin } from "@/lib/api/origin";
 import { requireUser, toErrorResponse } from "@/lib/auth/require-user";
 import { gmailEnv } from "@/lib/gmail/env";
 import type { GmailDeps } from "@/lib/gmail/service";
@@ -9,20 +10,7 @@ export const NO_STORE = { "Cache-Control": "no-store" } as const;
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
 
-/**
- * A request that changes something must come from this site: when the browser says where it came from (`Origin`), it has to
- * be our own host. (The cookies are SameSite=Lax as well; this is a second check.)
- */
-export function isSameOrigin(req: Request): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return true;
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
+export { isSameOrigin };
 
 type Handler = (ctx: { deps: GmailDeps; req: Request }) => Promise<Response>;
 

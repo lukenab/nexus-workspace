@@ -39,7 +39,7 @@ Children (subtasks, habit logs, task–note links) repeat `user_id` and point to
 
 ## Sign-in
 
-With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates or updates the person's row, sets up their sample data the first time (marked by `users.onboarded_at`, claimed atomically so two simultaneous sign-ins cannot create it twice), and puts `users.id` in the token and the session. Without `DATABASE_URL` sign-in works as before and the session has no `user.id`.
+With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates or updates the person's row, marks them as set up the first time and creates their empty streak and settings rows (marked by `users.onboarded_at`, claimed atomically so two simultaneous sign-ins cannot do it twice; nobody gets sample data, see docs/backend.md), and puts `users.id` in the token and the session. Without `DATABASE_URL` sign-in works as before and the session has no `user.id`.
 
 ## Working on the schema
 
@@ -54,6 +54,10 @@ With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates o
 Migrations: `0004_subjects` adds the table, the column, the keys and indexes and **copies each person's existing names into subjects** (the names the default courses had keep their old colors, the others take the 8-color palette in turn; nobody gets subjects they never had; the person is set the way the app sets it, so it also works when the owner is bound by `FORCE` row level security); `0005_drop_legacy_course` drops the old column and table; `0006_subjects_rls` adds the policy. Every statement can be run again without error (`IF NOT EXISTS`, guarded constraints, a backfill that skips itself once the old column is gone), and `src/db/subjects.test.ts` proves it: it builds the database as it was before, adds legacy data, migrates and runs the statements again. To go back, run `drizzle/rollback/0004_subjects.down.sql` by hand with the owner connection (it restores `course` and `plan_courses` from the subjects), then delete the last three rows of `drizzle.__drizzle_migrations`. `drizzle-kit generate` asks interactively when it cannot tell a rename from a drop plus a create; to avoid that, generate additions and drops as separate migrations (this is why 0004 and 0005 are separate).
 
 Repository: `src/db/repos/subjects.ts` (`listSubjects` with the number of tasks that use each one in a single query, `createSubject`, `renameSubject`, `setSubjectColor`, `archiveSubject`, `unarchiveSubject`, `deleteSubject`). The name rules, the palette and the "still in use" refusal are enforced there, on the server; two requests creating the same name at once are settled by the unique index.
+
+## The guest list and time zones
+
+`allowed_emails` (`email` lower case, `role` owner|member, `gmail_beta`, `note`, `invited_at`) is who may sign in while `SIGNUP_MODE=invite` and who may use the Gmail trial. It is not personal data, so it has no `user_id`; instead the table is locked (row level security on and forced, no grants) and the app role reaches it only through four `SECURITY DEFINER` functions: `nexus_allowed_email()`, `nexus_allow_email()`, `nexus_disallow_email()` and `nexus_list_allowed_emails()` (`src/db/repos/allowed-emails.ts`; `npm run db:allow`). `user_settings.tz` is the person's IANA time zone. Migrations `0009` and `0010`, re-runnable, rollback in `drizzle/rollback/0009_allowed_emails.down.sql`. Details of who gets in: docs/auth-setup.md.
 
 ## Lưu trữ
 
