@@ -11,7 +11,6 @@ import { importTasksBody } from "@/lib/api/task-schemas";
 export function POST(req: Request) {
   return apiRoute(req, { mutates: true, owner: true }, async ({ userId }) => {
     const { tasks } = await parseBody(req, importTasksBody);
-    const items = tasks.map(({ archivedAt, deletedAt, ...t }) => ({ ...t, links: [], archivedAt, deletedAt }));
-    return { tasks: await importTasks(dbOrUnavailable(), userId, items) };
+    return { tasks: await importTasks(dbOrUnavailable(), userId, tasks) };
   });
 }

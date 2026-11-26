@@ -15,6 +15,8 @@ export const NOTE_CATEGORIES: NoteCategory[] = [
 export const ALL_NOTES = { id: "all", name: "Tất cả ghi chú", color: "#56655f" } as const;
 /** Fallback when a note points to a deleted category. */
 export const INBOX_ID = "inbox";
+/** Hộp thư: always the first category, and the only one a new person has. On the server it is no row, just "no category". */
+export const INBOX_CATEGORY: NoteCategory = NOTE_CATEGORIES[0];
 
 /** New categories take colors from this ring. */
 export const NEW_CATEGORY_COLORS = ["#5a8fd8", "#c96fa8", "#4aa39a", "#b98a3a"];
@@ -56,3 +58,7 @@ export const NOTE_ICONS = {
   back: "M15 18l-6-6 6-6",
   archive: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4",
 } as const;
+
+/** Longest name of a category, and the name reserved for the pseudo-category of notes without one. */
+export const NOTE_CATEGORY_NAME_MAX = 40;
+export const NOTE_CATEGORY_RESERVED_NAME = "Hộp thư";
