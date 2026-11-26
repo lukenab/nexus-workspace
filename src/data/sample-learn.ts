@@ -18,10 +18,10 @@ const quiz = (q: string, correct: string, wrongs: string[], ex: string, rot: num
 const OFFSETS = [0, 0, 3, 5, -1, 6];
 const INTERVALS = [1, 2, 4, 7, 1, 9];
 
-function deck(id: string, subject: string, title: string, kind: DeckKind, items: Raw[], today: number, lastAt: number): Deck {
+function deck(id: string, title: string, kind: DeckKind, items: Raw[], today: number, lastAt: number): Deck {
   return {
     id,
-    subject,
+    subjectId: null,
     title,
     kind,
     lastAt,
@@ -40,7 +40,6 @@ export function seedDecks(today: number, now: number): Deck[] {
   return [
     deck(
       "dp",
-      "SWD392",
       "Design Pattern",
       "quiz",
       [
@@ -55,7 +54,6 @@ export function seedDecks(today: number, now: number): Deck[] {
     ),
     deck(
       "sc",
-      "SWD392",
       "Scrum cơ bản",
       "cards",
       [
@@ -70,7 +68,6 @@ export function seedDecks(today: number, now: number): Deck[] {
     ),
     deck(
       "rn",
-      "MMA301",
       "React Native cơ bản",
       "quiz",
       [
@@ -84,7 +81,6 @@ export function seedDecks(today: number, now: number): Deck[] {
     ),
     deck(
       "ex",
-      "SDN302",
       "Express và MongoDB",
       "cards",
       [
@@ -98,7 +94,6 @@ export function seedDecks(today: number, now: number): Deck[] {
     ),
     deck(
       "vo",
-      "Tiếng Anh",
       "IELTS Vocabulary: Environment",
       "cards",
       [
@@ -114,7 +109,6 @@ export function seedDecks(today: number, now: number): Deck[] {
     ),
     deck(
       "gr",
-      "Tiếng Anh",
       "Grammar: Conditionals",
       "quiz",
       [
@@ -131,36 +125,32 @@ export function seedDecks(today: number, now: number): Deck[] {
 
 export function seedDocs(now: number): LearnDoc[] {
   const day = 86_400_000;
-  const doc = (id: string, name: string, subject: string, ext: string, daysAgo: number): LearnDoc => ({ id, name, subject, ext, addedAt: now - daysAgo * day });
+  const doc = (id: string, name: string, ext: string, daysAgo: number): LearnDoc => ({ id, name, subjectId: null, ext, addedAt: now - daysAgo * day });
   return [
-    doc("f5", "Assignment 5 SDN302.docx", "SDN302", "DOCX", 0),
-    doc("f1", "Slide Design Pattern.pptx", "SWD392", "PPTX", 1),
-    doc("f4", "Ảnh bảng buổi 5.jpg", "SDN302", "ẢNH", 2),
-    doc("f2", "Đề cương SWD392.pdf", "SWD392", "PDF", 3),
-    doc("f7", "Báo cáo CP3 EXE101.docx", "EXE101", "DOCX", 4),
-    doc("f3", "React Native cheat sheet.pdf", "MMA301", "PDF", 7),
-    doc("f6", "IELTS Cambridge 18 Test 2.pdf", "Tiếng Anh", "PDF", 8),
+    doc("f5", "Assignment 5 SDN302.docx", "DOCX", 0),
+    doc("f1", "Slide Design Pattern.pptx", "PPTX", 1),
+    doc("f4", "Ảnh bảng buổi 5.jpg", "ẢNH", 2),
+    doc("f2", "Đề cương SWD392.pdf", "PDF", 3),
+    doc("f7", "Báo cáo CP3 EXE101.docx", "DOCX", 4),
+    doc("f3", "React Native cheat sheet.pdf", "PDF", 7),
+    doc("f6", "IELTS Cambridge 18 Test 2.pdf", "PDF", 8),
   ];
 }
 
-const SEED_SUBJECTS = ["SWD392", "MMA301", "SDN302", "Tiếng Anh", "EXE101"];
 /** Items reviewed on each of the last 7 days (oldest first). */
 const SEED_WEEK = [12, 9, 0, 15, 11, 6, 0];
 
-/** About three out of four answers right, spread over the subjects. */
+/** About three out of four answers right (no subject: the sample material has none). */
 export function seedLog(today: number): ReviewLog {
   const log: ReviewLog = {};
   SEED_WEEK.forEach((n, i) => {
     if (n === 0) return;
-    const day: Record<string, { n: number; right: number }> = {};
+    const tally = { n: 0, right: 0 };
     for (let k = 0; k < n; k++) {
-      const subject = SEED_SUBJECTS[(k + i) % SEED_SUBJECTS.length];
-      const t = day[subject] ?? { n: 0, right: 0 };
-      t.n += 1;
-      if ((k * 7 + i) % 4 !== 0) t.right += 1;
-      day[subject] = t;
+      tally.n += 1;
+      if ((k * 7 + i) % 4 !== 0) tally.right += 1;
     }
-    log[String(today - (SEED_WEEK.length - 1) + i)] = day;
+    log[String(today - (SEED_WEEK.length - 1) + i)] = { "": tally };
   });
   return log;
 }

@@ -1,3 +1,4 @@
+import { SUBJECT_COPY } from "@/config/subjects";
 import type { SettingsTab, SoundId, TaskGroup, ThemeMode } from "@/types/nexus";
 
 /** Dot colors come from --dot-* tokens via [data-dot] (globals.css). */
@@ -36,6 +37,12 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; desc
     label: "Nhắc việc",
     icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
     desc: "Giờ nhắc mặc định và cách Nexus báo cho bạn.",
+  },
+  {
+    id: "subjects",
+    label: SUBJECT_COPY.tab,
+    icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13",
+    desc: SUBJECT_COPY.tabDesc,
   },
   {
     id: "account",

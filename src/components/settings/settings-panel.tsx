@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 import { AccountTab } from "@/components/settings/account-tab";
 import { AppearanceTab } from "@/components/settings/appearance-tab";
 import { RemindersTab } from "@/components/settings/reminders-tab";
+import { SubjectsTab } from "@/components/settings/subjects-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SETTINGS_TABS } from "@/config/options";
 import { useUi } from "@/stores/ui-store";
@@ -13,6 +14,7 @@ import type { SettingsTab } from "@/types/nexus";
 const TAB_CONTENT: Record<SettingsTab, ComponentType> = {
   ui: AppearanceTab,
   remind: RemindersTab,
+  subjects: SubjectsTab,
   account: AccountTab,
 };
 

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { COURSE_NAME_MAX, COURSES, DEFAULT_QUOTE, NEW_TASK_DEFAULTS, PLAN_MESSAGES } from "@/config/plan";
+import { DEFAULT_QUOTE, NEW_TASK_DEFAULTS } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { toYmd } from "@/lib/plan-date";
 import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
@@ -12,8 +12,6 @@ type PlanState = {
   /** Persisted. */
   tasks: PlanTask[];
   quote: Quote;
-  /** Courses added with "+ Môn mới…" (after the defaults). Their pill color follows the index here. */
-  customCourses: string[];
   /** Sample data is created once, on the client (dates are relative to the visitor's today). */
   seeded: boolean;
   /** Session only. */
@@ -25,8 +23,6 @@ type PlanState = {
    */
   frozen: string[] | null;
 };
-
-export type AddCourseResult = { ok: true; name: string } | { ok: false; error: string };
 
 type PlanActions = {
   seedIfNeeded: () => void;
@@ -44,8 +40,6 @@ type PlanActions = {
   toggleStar: (id: string) => void;
   /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
-  /** Adds a course (trimmed, upper-case, max 12, unique ignoring case). */
-  addCourse: (name: string) => AddCourseResult;
   freezeOrder: (ids: string[]) => void;
   /** Unfreezes shortly after, so moving from one editor straight into another keeps the rows still. */
   releaseOrder: () => void;
@@ -61,8 +55,6 @@ type PlanActions = {
   clear: () => void;
 };
 
-/** "Cá nhân" is the label of the empty course, so it cannot be added as a name. */
-const RESERVED_COURSES = ["CÁ NHÂN"];
 const RELEASE_DELAY_MS = 250;
 let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -77,7 +69,6 @@ export const usePlan = create<PlanState & PlanActions>()(
       return {
         tasks: [],
         quote: DEFAULT_QUOTE,
-        customCourses: [],
         seeded: false,
         filter: "all",
         query: "",
@@ -126,14 +117,6 @@ export const usePlan = create<PlanState & PlanActions>()(
         },
         toggleStar: (id) => patch(id, (t) => ({ star: !t.star })),
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
-        addCourse: (name) => {
-          const clean = name.trim().replace(/\s+/g, " ").toUpperCase().slice(0, COURSE_NAME_MAX);
-          if (!clean) return { ok: false, error: PLAN_MESSAGES.courseEmpty };
-          const taken = [...COURSES, ...get().customCourses, ...RESERVED_COURSES].some((c) => c.toUpperCase() === clean);
-          if (taken) return { ok: false, error: PLAN_MESSAGES.courseDuplicate };
-          set((s) => ({ customCourses: [...s.customCourses, clean] }));
-          return { ok: true, name: clean };
-        },
         freezeOrder: (ids) => {
           clearTimeout(releaseTimer);
           set((s) => (s.frozen ? {} : { frozen: ids }));
@@ -162,10 +145,10 @@ export const usePlan = create<PlanState & PlanActions>()(
       version: 4,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      // v1 had no customCourses; v1/v2 quotes had a separate author, now part of the text; v3 tasks had no star.
+      // v1/v2 quotes had a separate author, now part of the text; v3 tasks had no star. Tasks saved before the subject list keep
+      // their `course` name and the old `customCourses` until lib/subject-migration.ts turns them into subjects.
       migrate: (persisted, version) => {
         let state = { ...(persisted as Record<string, unknown>) };
-        if (version < 2) state = { ...state, customCourses: [] };
         if (version < 3) {
           const old = (state.quote ?? {}) as { text?: string; by?: string };
           const text = old.text ?? DEFAULT_QUOTE.text;
@@ -176,7 +159,7 @@ export const usePlan = create<PlanState & PlanActions>()(
         }
         return state;
       },
-      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, customCourses: s.customCourses, seeded: s.seeded }),
+      partialize: (s) => ({ tasks: s.tasks, quote: s.quote, seeded: s.seeded }),
       onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),

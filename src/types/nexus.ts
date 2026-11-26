@@ -22,17 +22,13 @@ export type TaskGroup = "over" | "today" | "soon";
 export type SoundId = "rain" | "river" | "street" | "lofi";
 export type SoundState = { on: boolean; vol: number };
 
-export type SettingsTab = "ui" | "remind" | "account";
+export type SettingsTab = "ui" | "remind" | "subjects" | "account";
 /** auto = dark from 18:00 to 06:00 */
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";
 export type MotionLevel = 0 | 1 | 2 | 3 | 4;
 
 /* ===== Kế hoạch ===== */
-/** A course name: one of the defaults (SWD392…) or one the user added ("+ Môn mới…"). */
-export type CourseCode = string;
-/** '' = Cá nhân */
-export type Course = CourseCode | "";
 export type PlanStatus = "todo" | "doing" | "done";
 export type PlanPriority = "high" | "mid" | "low";
 export type PlanFilter = "all" | "open" | "late";
@@ -43,7 +39,8 @@ export type SubTask = { t: string; done: boolean };
 export type PlanTask = {
   id: string;
   title: string;
-  course: Course;
+  /** Id of the subject (see types/subjects.ts); null = Cá nhân. */
+  subjectId: string | null;
   status: PlanStatus;
   prio: PlanPriority;
   date: string;

@@ -9,16 +9,6 @@ export const LEARN_TABS: { id: LearnTab; label: string }[] = [
 
 export const ALL_SUBJECTS = "all";
 
-/** Colors of the subject dot. The plan's own courses first; anything else takes the next free color of the palette. */
-export const SUBJECT_COLORS: Record<string, string> = {
-  SWD392: "#7a56c4",
-  MMA301: "#3a73b8",
-  SDN302: "#3a8a5a",
-  EXE101: "#c2453c",
-  "Tiếng Anh": "#b87a12",
-};
-export const SUBJECT_FALLBACK_COLORS = ["#1f6f78", "#8a3d0b", "#8a2a58", "#6b5a00", "#46621a", "#3f4590"];
-
 export const KIND_LABEL: Record<DeckKind, string> = { cards: "Thẻ ghi nhớ", quiz: "Trắc nghiệm" };
 
 export const GRADES: { grade: Grade; label: string }[] = [

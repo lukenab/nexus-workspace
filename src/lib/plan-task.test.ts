@@ -5,7 +5,7 @@ import type { PlanTask } from "@/types/nexus";
 const task = (id: string, extra: Partial<PlanTask> = {}): PlanTask => ({
   id,
   title: `Việc ${id}`,
-  course: "SWD392",
+  subjectId: "s1",
   status: "doing",
   prio: "high",
   date: "2026-11-25",
@@ -41,7 +41,7 @@ describe("cloneTask", () => {
     expect(copy.title).toBe(`Việc p1${COPY_SUFFIX}`);
     expect(copy.status).toBe("todo");
     expect(copy.subs).toEqual([{ t: "a", done: false }, { t: "b", done: false }, { t: "c", done: false }]);
-    expect(copy).toMatchObject({ course: "SWD392", prio: "high", date: "2026-11-25", time: "16:00", note: "mô tả", star: true, links: ["n1"] });
+    expect(copy).toMatchObject({ subjectId: "s1", prio: "high", date: "2026-11-25", time: "16:00", note: "mô tả", star: true, links: ["n1"] });
   });
 
   it("does not share arrays with the original", () => {

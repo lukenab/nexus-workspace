@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { NoteBlock } from "@/types/nexus";
@@ -49,11 +50,28 @@ export const userSettings = pgTable("user_settings", {
   updatedAt: at("updated_at"),
 });
 
-/** Courses the person added ("+ Môn mới…"); the default ones live in code. */
-export const planCourses = pgTable(
-  "plan_courses",
-  { id: id(), userId: owner(), name: text("name").notNull(), createdAt: at("created_at") },
-  (t) => [unique("plan_courses_user_name_key").on(t.userId, t.name), index("plan_courses_user_idx").on(t.userId)],
+/**
+ * The person's subjects (môn): the shared list that tasks (and later decks and documents) point to by id. The name is unique
+ * per person ignoring case; `archived_at` hides a subject from the choices without touching its data. Deleting one that is still
+ * pointed to is refused by the foreign keys.
+ */
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: id(),
+    userId: owner(),
+    name: text("name").notNull(),
+    /** One of the eight palette colors (checked in code). */
+    color: text("color").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("subjects_user_id_key").on(t.userId, t.id),
+    uniqueIndex("subjects_user_name_key").on(t.userId, sql`lower(${t.name})`),
+    index("subjects_user_idx").on(t.userId),
+    check("subjects_name_check", sql`char_length(${t.name}) between 1 and 30 and ${t.name} = btrim(${t.name})`),
+  ],
 );
 
 export const planTasks = pgTable(
@@ -62,8 +80,8 @@ export const planTasks = pgTable(
     id: id(),
     userId: owner(),
     title: text("title").notNull().default(""),
-    /** '' = Cá nhân */
-    course: text("course").notNull().default(""),
+    /** null = Cá nhân */
+    subjectId: uuid("subject_id"),
     status: text("status").notNull().default("todo"),
     prio: text("prio").notNull().default("mid"),
     /** null = no date */
@@ -78,7 +96,9 @@ export const planTasks = pgTable(
   },
   (t) => [
     unique("plan_tasks_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "plan_tasks_subject_fk" }),
     index("plan_tasks_user_idx").on(t.userId),
+    index("plan_tasks_user_subject_idx").on(t.userId, t.subjectId),
     index("plan_tasks_user_due_idx").on(t.userId, t.dueDate),
     check("plan_tasks_status_check", sql`${t.status} in ('todo', 'doing', 'done')`),
     check("plan_tasks_prio_check", sql`${t.prio} in ('high', 'mid', 'low')`),
@@ -261,7 +281,7 @@ export const gmailItems = pgTable(
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this). */
 export const USER_TABLES = [
   userSettings,
-  planCourses,
+  subjects,
   planTasks,
   planSubtasks,
   noteCategories,

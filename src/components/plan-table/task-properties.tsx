@@ -30,7 +30,7 @@ export function TaskProperties({ task, now }: { task: PlanTask; now: Date | null
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-4 gap-y-3">
       <Property label="Môn">
-        <CourseSelect showArrow course={task.course} onChange={(course) => updateTask(task.id, { course })} />
+        <CourseSelect showArrow subjectId={task.subjectId} onChange={(subjectId) => updateTask(task.id, { subjectId })} />
       </Property>
       <Property label="Trạng thái">
         <StatusSelect showArrow status={task.status} onChange={(status) => setStatus(task.id, status)} />

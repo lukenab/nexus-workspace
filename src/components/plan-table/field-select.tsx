@@ -5,19 +5,13 @@ import { Icon } from "@/components/icon";
 import { pillClass } from "@/components/plan-table/pills";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ICONS } from "@/config/icons";
-import {
-  COURSE_LABEL,
-  COURSE_NAME_MAX,
-  PRIORITY_LABEL,
-  PRIORITY_ORDER,
-  STATUS_LABEL,
-  STATUS_ORDER,
-} from "@/config/plan";
-import { useCourses } from "@/hooks/use-courses";
-import { courseAttr, courseStyle } from "@/lib/plan-course";
+import { subjectPillStyle } from "@/components/plan-table/course-badge";
+import { PRIORITY_LABEL, PRIORITY_ORDER, STATUS_LABEL, STATUS_ORDER } from "@/config/plan";
+import { SUBJECT_COPY, SUBJECT_NAME_MAX } from "@/config/subjects";
+import { useSubjectList } from "@/hooks/use-subjects";
 import { cn } from "@/lib/utils";
-import { usePlan, type AddCourseResult } from "@/stores/plan-store";
-import type { Course, PlanPriority, PlanStatus } from "@/types/nexus";
+import { useSubjects } from "@/stores/subjects-store";
+import type { PlanPriority, PlanStatus } from "@/types/nexus";
 
 /** How an option is colored: one of the [data-course|status|prio] pill rules, plus optional inline variables. */
 type Tone = { attr: "data-course" | "data-status" | "data-prio"; key: string; style?: CSSProperties };
@@ -54,7 +48,7 @@ type FieldSelectProps = SelectUi & {
   /** Show the colored dot inside the trigger pill (status). */
   triggerDot?: boolean;
   /** Adds the "+ Môn mới…" entry that turns the menu into a name input. */
-  addNew?: { label: string; placeholder: string; onAdd: (name: string) => AddCourseResult };
+  addNew?: { label: string; placeholder: string; onAdd: (name: string) => { ok: true; value: string } | { ok: false; error: string } };
 };
 
 /**
@@ -99,7 +93,7 @@ export function FieldSelect({
   const submitNew = () => {
     const result = addNew?.onAdd(draft);
     if (!result) return;
-    if (result.ok) pick(result.name);
+    if (result.ok) pick(result.value);
     else setError(result.error);
   };
 
@@ -193,12 +187,12 @@ export function FieldSelect({
               id={`${errorId}-in`}
               autoFocus
               value={draft}
-              maxLength={COURSE_NAME_MAX}
+              maxLength={SUBJECT_NAME_MAX}
               placeholder={addNew?.placeholder}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
               onChange={(e) => {
-                setDraft(e.target.value.toUpperCase());
+                setDraft(e.target.value);
                 setError(null);
               }}
               onKeyDown={(e) => {
@@ -210,7 +204,7 @@ export function FieldSelect({
                 setDraft("");
                 setError(null);
               }}
-              className="min-h-10 w-full rounded-xl border border-card-line bg-card px-3 text-sm font-semibold text-ink uppercase aria-invalid:border-danger"
+              className="min-h-10 w-full rounded-xl border border-card-line bg-card px-3 text-sm font-semibold text-ink aria-invalid:border-danger"
             />
             {error ? (
               <p id={errorId} role="alert" className="m-0 text-xs font-semibold text-danger">
@@ -259,26 +253,38 @@ export function PrioritySelect({ prio, onChange, ...ui }: SelectUi & { prio: Pla
   );
 }
 
-/** Môn: "Cá nhân", the default courses, the user's own, and "+ Môn mới…". */
-export function CourseSelect({ course, onChange, ...ui }: SelectUi & { course: Course; onChange: (c: Course) => void }) {
-  const { courses, customCourses } = useCourses();
-  const addCourse = usePlan((s) => s.addCourse);
+/**
+ * Môn: "Cá nhân", the subjects that are not archived (plus the task's own subject when it is archived, marked), and "+ Môn mới…".
+ * The value is the subject's id; "" is Cá nhân.
+ */
+export function CourseSelect({ subjectId, onChange, ...ui }: SelectUi & { subjectId: string | null; onChange: (id: string | null) => void }) {
+  const { active, byId } = useSubjectList();
+  const create = useSubjects((s) => s.create);
+  const own = byId(subjectId);
+  const listed = own && own.archivedAt ? [...active, own] : active;
   const options: FieldOption[] = [
-    { value: "", label: COURSE_LABEL(""), tone: { attr: "data-course", key: courseAttr("") } },
-    ...courses.map((c) => ({
-      value: c,
-      label: c,
-      tone: { attr: "data-course" as const, key: courseAttr(c), style: courseStyle(c, customCourses) },
+    { value: "", label: SUBJECT_COPY.personal, tone: { attr: "data-course", key: "personal" } },
+    ...listed.map((s) => ({
+      value: s.id,
+      label: s.archivedAt ? `${s.name} ${SUBJECT_COPY.archivedTag}` : s.name,
+      tone: { attr: "data-course" as const, key: "subject", style: subjectPillStyle(s.color) },
     })),
   ];
   return (
     <FieldSelect
       {...ui}
       label="Môn"
-      value={course}
+      value={own ? own.id : ""}
       options={options}
-      onChange={onChange}
-      addNew={{ label: "+ Môn mới…", placeholder: "Tên môn, ví dụ ABC123", onAdd: addCourse }}
+      onChange={(v) => onChange(v || null)}
+      addNew={{
+        label: "+ Môn mới…",
+        placeholder: "Tên môn, ví dụ ABC123",
+        onAdd: (name) => {
+          const r = create(name);
+          return r.ok ? { ok: true, value: r.subject.id } : r;
+        },
+      }}
     />
   );
 }

@@ -22,7 +22,8 @@ export type LearnItem = {
 export type Deck = {
   id: string;
   /** Name of the subject ("SWD392", "Tiếng Anh", …). */
-  subject: string;
+  /** Id of the subject (types/subjects.ts); null = none. */
+  subjectId: string | null;
   title: string;
   kind: DeckKind;
   items: LearnItem[];
@@ -33,7 +34,7 @@ export type Deck = {
 export type LearnDoc = {
   id: string;
   name: string;
-  subject: string;
+  subjectId: string | null;
   /** "PDF" | "PPTX" | "DOCX" | "ẢNH" */
   ext: string;
   /** When it was added (ms). */
@@ -42,6 +43,7 @@ export type LearnDoc = {
 
 /** What was reviewed on one day for one subject. */
 export type Tally = { n: number; right: number };
+/** day number → subject id ("" = no subject) → tally. */
 export type ReviewLog = Record<string, Record<string, Tally>>;
 
 export type LearnTab = "review" | "decks" | "docs" | "progress";

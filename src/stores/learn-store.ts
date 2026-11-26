@@ -45,7 +45,7 @@ export const useLearn = create<LearnState & LearnActions>()(
             decks: s.decks.map((d) =>
               d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d,
             ),
-            log: addReview(s.log, today, deck.subject, right),
+            log: addReview(s.log, today, deck.subjectId, right),
           };
         }),
 

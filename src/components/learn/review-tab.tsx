@@ -3,21 +3,23 @@ import { Button } from "@/components/ui/button";
 import { LEARN_COPY, RECENT_DECKS } from "@/config/learn";
 import { buildQueue, estimateMinutes, inSubject } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   decks: Deck[];
   today: number;
-  subjects: string[];
+  byId: (id: string | null) => Subject | null;
+  /** A subject id, or ALL_SUBJECTS. */
   subject: string;
   /** `deck` null = everything due in the chosen subject. */
   onStart: (deck: Deck | null, review: boolean) => void;
 };
 
 /** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with. */
-export function ReviewTab({ decks, today, subjects, subject, onStart }: Props) {
+export function ReviewTab({ decks, today, byId, subject, onStart }: Props) {
   const due = buildQueue(decks, today, { subject }).length;
   const recent = decks
-    .filter((d) => d.lastAt > 0 && inSubject(d.subject, subject))
+    .filter((d) => d.lastAt > 0 && inSubject(d.subjectId, subject))
     .sort((a, b) => b.lastAt - a.lastAt)
     .slice(0, RECENT_DECKS);
 
@@ -44,7 +46,7 @@ export function ReviewTab({ decks, today, subjects, subject, onStart }: Props) {
           <h2 className="lr-h">{LEARN_COPY.keepGoing}</h2>
           <div className="lr-list">
             {recent.map((deck) => (
-              <DeckRow key={deck.id} deck={deck} today={today} subjects={subjects} onStart={onStart} />
+              <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} />
             ))}
           </div>
         </div>

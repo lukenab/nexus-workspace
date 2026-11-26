@@ -170,7 +170,7 @@ function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditin
           <OpenHint className="ml-auto" />
         </div>
         <div role="cell" onClick={stop} className={CELL}>
-          <CourseSelect course={task.course} onChange={(course) => updateTask(task.id, { course })} onEditingChange={onEditingChange} />
+          <CourseSelect subjectId={task.subjectId} onChange={(subjectId) => updateTask(task.id, { subjectId })} onEditingChange={onEditingChange} />
         </div>
         <div role="cell" onClick={stop} className={CELL}>
           <StatusSelect status={task.status} onChange={(status) => setStatus(task.id, status)} onEditingChange={onEditingChange} />

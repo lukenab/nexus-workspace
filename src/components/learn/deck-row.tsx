@@ -1,18 +1,21 @@
 import type { CSSProperties } from "react";
 import { KIND_LABEL, LEARN_COPY } from "@/config/learn";
-import { dueIn, masteredIn, subjectColor } from "@/lib/learn";
+import { SUBJECT_COPY } from "@/config/subjects";
+import { dueIn, masteredIn } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import type { Subject } from "@/types/subjects";
 
 type Props = {
   deck: Deck;
   today: number;
-  subjects: string[];
+  /** The deck's subject (it may be archived), null for none. */
+  subject: Subject | null;
   /** `review`: the deck has items due (so the button is "Ôn"); otherwise it is studied ahead ("Học"). */
   onStart: (deck: Deck, review: boolean) => void;
 };
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
-export function DeckRow({ deck, today, subjects, onStart }: Props) {
+export function DeckRow({ deck, today, subject, onStart }: Props) {
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
@@ -25,9 +28,9 @@ export function DeckRow({ deck, today, subjects, onStart }: Props) {
           {deck.title}
         </span>
         <span className="lr-sub">
-          <span aria-hidden="true" className="lr-dot" style={{ "--hc": subjectColor(deck.subject, subjects) } as CSSProperties} />
+          <span aria-hidden="true" className="lr-dot" style={subject ? ({ "--hc": subject.color } as CSSProperties) : undefined} />
           <span className="truncate">
-            {deck.subject} · {KIND_LABEL[deck.kind]}
+            {subject ? subject.name : SUBJECT_COPY.noSubject} · {KIND_LABEL[deck.kind]}
           </span>
         </span>
       </div>

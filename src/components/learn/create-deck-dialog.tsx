@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GEN_COUNTS, GEN_DELAY_MS, GEN_SAMPLE_ITEMS, KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { SUBJECT_COPY } from "@/config/subjects";
+import { useSubjectList } from "@/hooks/use-subjects";
 import { baseName, sampleItems } from "@/lib/learn";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
@@ -34,6 +36,7 @@ export function CreateDeckDialog({ request, today, onClose, onCreated }: Props) 
 function Body({ docId, today, onCreated }: { docId: string | null; today: number; onCreated: (deck: Deck) => void }) {
   const docs = useLearn((s) => s.docs);
   const addDeck = useLearn((s) => s.addDeck);
+  const { byId } = useSubjectList();
   const notify = useUi((s) => s.notify);
   const [chosen, setChosen] = useState(docId ?? docs[0]?.id ?? "");
   const [kind, setKind] = useState<DeckKind>("cards");
@@ -50,7 +53,7 @@ function Body({ docId, today, onCreated }: { docId: string | null; today: number
     timer.current = setTimeout(() => {
       const id = `g${Date.now().toString(36)}`;
       const title = `${baseName(doc.name)} (mới)`;
-      const deck: Deck = { id, subject: doc.subject, title, kind, lastAt: 0, items: sampleItems(id, baseName(doc.name), kind, GEN_SAMPLE_ITEMS, today) };
+      const deck: Deck = { id, subjectId: doc.subjectId, title, kind, lastAt: 0, items: sampleItems(id, baseName(doc.name), kind, GEN_SAMPLE_ITEMS, today) };
       addDeck(deck);
       notify(LEARN_COPY.deckDone);
       onCreated(deck);
@@ -75,7 +78,7 @@ function Body({ docId, today, onCreated }: { docId: string | null; today: number
           {docs.length === 0 && <option value="">Chưa có tài liệu nào</option>}
           {docs.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name} ({d.subject})
+              {d.name} ({byId(d.subjectId)?.name ?? SUBJECT_COPY.noSubject})
             </option>
           ))}
         </select>
