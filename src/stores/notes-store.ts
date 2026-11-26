@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ALL_NOTES, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
+import { ALL_NOTES, INBOX_CATEGORY, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_CATEGORY_NAME_MAX, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
 import { SAMPLE_NOTES } from "@/data/sample-notes";
 import type { Lifecycle } from "@/lib/archive";
+import { databaseOn } from "@/lib/db-flag";
 import { emailToNote } from "@/lib/gmail/note";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { GmailItem } from "@/types/gmail";
@@ -12,6 +13,12 @@ type NotesState = {
   /** Persisted. */
   categories: NoteCategory[];
   notes: Note[];
+  /** Sample notes are made once, on the client, and never with a server (a new person starts with no notes). */
+  seeded: boolean;
+  /** Persisted: who the notes above were last synced with (users.id), so another person on this browser never inherits them. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with these notes; changes are sent to it (lib/notes-sync-run.ts). */
+  remote: boolean;
   /** Session only. */
   selectedCat: string;
   query: string;
@@ -20,6 +27,10 @@ type NotesState = {
 };
 
 type NotesActions = {
+  seedIfNeeded: () => void;
+  /** The server's notes and categories become this browser's, and from now on changes are sent to the server too. */
+  replaceFromServer: (notes: Note[], categories: NoteCategory[], userId: string) => void;
+  /** Makes a category (or selects the one that already has this name) and returns its id. */
   addCategory: (name: string) => string;
   selectCategory: (id: string) => void;
   setQuery: (q: string) => void;
@@ -39,7 +50,7 @@ type NotesActions = {
   clear: () => void;
 };
 
-const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const newId = () => crypto.randomUUID();
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export const useNotes = create<NotesState & NotesActions>()(
@@ -51,14 +62,28 @@ export const useNotes = create<NotesState & NotesActions>()(
         }));
 
       return {
-        categories: NOTE_CATEGORIES,
-        notes: SAMPLE_NOTES,
+        categories: [INBOX_CATEGORY],
+        notes: [],
+        seeded: false,
+        syncedFor: null,
+        remote: false,
         selectedCat: ALL_NOTES.id,
         query: "",
         newNoteOpen: false,
 
-        addCategory: (name) => {
-          const id = newId("c");
+        seedIfNeeded: () => {
+          if (get().seeded) return;
+          set(databaseOn() ? { seeded: true } : { categories: NOTE_CATEGORIES, notes: SAMPLE_NOTES, seeded: true });
+        },
+        replaceFromServer: (notes, categories, userId) => set({ notes, categories, syncedFor: userId, remote: true, seeded: true }),
+        addCategory: (raw) => {
+          const name = raw.trim().slice(0, NOTE_CATEGORY_NAME_MAX);
+          const same = get().categories.find((c) => c.name.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"));
+          if (same) {
+            set({ selectedCat: same.id });
+            return same.id;
+          }
+          const id = newId();
           set((s) => ({
             categories: [
               ...s.categories,
@@ -73,7 +98,7 @@ export const useNotes = create<NotesState & NotesActions>()(
         openNewNote: () => set({ newNoteOpen: true }),
         closeNewNote: () => set({ newNoteOpen: false }),
         createNote: ({ cat, title, template }) => {
-          const id = newId("n");
+          const id = newId();
           const note: Note = {
             id,
             cat,
@@ -87,7 +112,7 @@ export const useNotes = create<NotesState & NotesActions>()(
           return id;
         },
         saveEmailNote: (email) => {
-          const id = newId("n");
+          const id = newId();
           const note: Note = {
             id,
             cat: INBOX_ID,
@@ -122,10 +147,13 @@ export const useNotes = create<NotesState & NotesActions>()(
     },
     {
       name: STORAGE_KEYS.notes,
-      version: 1,
+      version: 2,
+      // what was saved before samples were made on the client is somebody's own data: never replace it with samples
+      migrate: (persisted) => ({ ...(persisted as object), seeded: true }) as NotesState & NotesActions,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ categories: s.categories, notes: s.notes }),
+      partialize: (s) => ({ categories: s.categories, notes: s.notes, seeded: s.seeded, syncedFor: s.syncedFor }),
+      onRehydrateStorage: () => (state) => state?.seedIfNeeded(),
     },
   ),
 );

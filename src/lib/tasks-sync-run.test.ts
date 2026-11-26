@@ -60,17 +60,18 @@ async function connected(...tasks: ReturnType<typeof server>[]) {
 }
 
 describe("the first sync as a person", () => {
-  it("sends the owner's tasks once, keeps their links, and adopts the server's list", async () => {
-    usePlan.setState({ tasks: [task("p1", { title: "Một", links: ["n1"] }), task("p2", { subs: [{ t: "x", done: true }] })] });
+  it("sends the owner's tasks once, with their links, and adopts the server's list", async () => {
+    usePlan.setState({ tasks: [task("p1", { title: "Một", links: ["00000000-0000-4000-8000-000000000001"] }), task("p2", { subs: [{ t: "x", done: true }] })] });
     api.importTasksRemote.mockResolvedValue({ tasks: [{ localId: "p1", id: "srv-1" }, { localId: "p2", id: "srv-2" }] });
-    api.fetchAllTasks.mockResolvedValue([server("srv-1", { title: "Một" }), server("srv-2", { subs: [{ t: "x", done: true }] })]);
+    api.fetchAllTasks.mockResolvedValue([server("srv-1", { title: "Một", links: ["00000000-0000-4000-8000-000000000001"] }), server("srv-2", { subs: [{ t: "x", done: true }] })]);
 
     await applyServerTasks({ userId: "me", owner: true, tasks: [] });
 
     expect(api.importTasksRemote).toHaveBeenCalledTimes(1);
     expect(api.importTasksRemote.mock.calls[0][0].map((t: { localId: string }) => t.localId)).toEqual(["p1", "p2"]);
     expect(ids()).toEqual(["srv-1", "srv-2"]);
-    expect(store().tasks[0].links).toEqual(["n1"]); // notes are not on the server yet: the browser keeps its links
+    expect(api.importTasksRemote.mock.calls[0][0][0].links).toEqual(["00000000-0000-4000-8000-000000000001"]);
+    expect(store().tasks[0].links).toEqual(["00000000-0000-4000-8000-000000000001"]);
     expect(store()).toMatchObject({ syncedFor: "me", remote: true });
     expect(backup).not.toHaveBeenCalledWith(expect.stringContaining("nexus-plan-backup"), expect.anything());
     expect(hasUnsyncedChanges()).toBe(false);
@@ -104,12 +105,12 @@ describe("the first sync as a person", () => {
 });
 
 describe("later refreshes", () => {
-  it("replaces the browser's list with the server's, keeping the links the browser has", async () => {
+  it("replaces the browser's list with the server's", async () => {
     await connected(server("a", { title: "Cũ" }));
-    usePlan.setState({ tasks: [task("a", { title: "Cũ", links: ["n1"] })] });
-    await applyServerTasks({ userId: "me", owner: false, tasks: [server("a", { title: "Đã sửa ở máy khác" }), server("b")] });
+    usePlan.setState({ tasks: [task("a", { title: "Cũ" })] });
+    await applyServerTasks({ userId: "me", owner: false, tasks: [server("a", { title: "Đã sửa ở máy khác", links: ["00000000-0000-4000-8000-000000000001"] }), server("b")] });
     expect(store().tasks.map((t) => [t.id, t.title])).toEqual([["a", "Đã sửa ở máy khác"], ["b", "b"]]);
-    expect(store().tasks[0].links).toEqual(["n1"]);
+    expect(store().tasks[0].links).toEqual(["00000000-0000-4000-8000-000000000001"]);
     expect(api.patchTaskRemote).not.toHaveBeenCalled(); // adopting the server's list is not a change to send
     await advance(2000);
     expect(api.patchTaskRemote).not.toHaveBeenCalled();
