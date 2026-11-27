@@ -199,7 +199,8 @@ export function applyServerHabits(data: { userId: string; owner: boolean; habits
       const onServer = new Set(server.map((h) => h.id));
       const toSend = local.filter((h) => !onServer.has(h.id));
       known.clear();
-      if (!foreign && data.owner && toSend.length) {
+      // only into an empty account: when the server already has habits another browser did the import, and a second one would make every habit twice
+      if (!foreign && data.owner && toSend.length && server.length === 0) {
         const idMap = new Map<string, string>();
         const items = toSend.map((h) => ({ localId: h.id, ...habitFieldsOf(h), log: { ...h.log }, archivedAt: h.archivedAt ?? null, deletedAt: h.deletedAt ?? null }));
         for (const chunk of chunkBySize(items, 100, 150_000)) for (const m of (await importHabitsRemote(chunk))?.habits ?? []) idMap.set(m.localId, m.id);

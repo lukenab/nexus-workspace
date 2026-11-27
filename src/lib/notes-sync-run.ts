@@ -265,7 +265,8 @@ export function applyServerNotes(data: { userId: string; owner: boolean; notes: 
       const hasOwn = local.notes.some((n) => !onServer.has(n.id)) || local.categories.some((c) => c.id !== INBOX_ID);
       known.clear();
       knownCats = new Set();
-      if (!foreign && data.owner && hasOwn) {
+      // only into an empty account: when the server already has notes another browser did the import, and a second one would make every note twice
+      if (!foreign && data.owner && hasOwn && serverNotes.length === 0) {
         const sent = await importOwn(local, serverNotes, serverCats);
         if (sent.idMap.size) {
           usePlan.setState((s) => ({ tasks: s.tasks.map((t) => (t.links.some((l) => sent.idMap.has(l)) ? { ...t, links: t.links.map((l) => sent.idMap.get(l) ?? l) } : t)) }));

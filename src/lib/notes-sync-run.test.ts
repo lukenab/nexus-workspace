@@ -119,13 +119,13 @@ describe("the first sync as a person", () => {
     await apply({ owner: true });
     expect(usePlan.getState().tasks[0].links).toEqual([]);
   });
-  it("does not send what the server already has", async () => {
-    useNotes.setState({ notes: [note("same"), note("new-local")] });
-    api.importNotesRemote.mockResolvedValue({ notes: [{ localId: "new-local", id: "srv-9" }] });
-    api.fetchAllNotes.mockResolvedValue([server("same"), server("srv-9")]);
-    api.fetchCategories.mockResolvedValue([]);
-    await apply({ owner: true, notes: [server("same")] });
-    expect(api.importNotesRemote.mock.calls[0][0].map((n: { localId: string }) => n.localId)).toEqual(["new-local"]);
+  it("imports nothing when the server already has notes (another browser did it): the old copy is kept aside, so nothing is made twice", async () => {
+    useNotes.setState({ notes: [note("same"), note("new-local")], categories: [INBOX_CATEGORY, cat("swd")] });
+    await apply({ owner: true, notes: [server("srv-1")] });
+    expect(api.importNotesRemote).not.toHaveBeenCalled();
+    expect(api.importCategoriesRemote).not.toHaveBeenCalled();
+    expect(backup).toHaveBeenCalledWith("nexus-notes-backup-unsynced", expect.stringContaining("new-local"));
+    expect(ids()).toEqual(["srv-1"]);
   });
   it("sends nothing for somebody who is not the owner: their old copy is kept aside and they start with the server's list", async () => {
     useNotes.setState({ notes: [note("old-1")], categories: [INBOX_CATEGORY, cat("swd")] });
