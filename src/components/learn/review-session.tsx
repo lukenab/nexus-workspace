@@ -4,6 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
@@ -95,12 +96,14 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
   };
 
   const isQuiz = Boolean(item?.opts);
+  // a card is wide like a card on a table; a question and the result stay narrower
+  const wide = !done && item !== undefined && !isQuiz;
   const answered = run.picked !== null;
   const wasRight = item !== undefined && run.picked === item.ans;
   const lastQuestion = run.pos + 1 >= run.queue.length;
 
   return (
-    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className="w-[min(580px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
+    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className={cn("gap-4 p-[22px_22px_22px]", wide ? "w-[min(780px,calc(100%-32px))]" : "w-[min(580px,calc(100%-32px))]")}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
@@ -141,7 +144,7 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
               data-flipped={run.flipped}
               aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
               onClick={() => setRun({ ...run, flipped: !run.flipped })}
-              className="relative block h-[min(320px,46dvh)] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
+              className="relative block aspect-[16/9] max-h-[min(390px,50dvh)] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
             >
               <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
                 <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
@@ -180,11 +183,11 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
             </button>
           </div>
 
-          <div className="min-h-[64px]">
+          <div className="flex min-h-[64px] items-center justify-center">
             {run.graded[run.pos] !== undefined ? (
-              <p className="m-0 py-4 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
+              <p className="m-0 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
             ) : run.flipped ? (
-              <div role="group" aria-label="Bạn nhớ được mức nào" className="grid grid-cols-4 gap-2">
+              <div role="group" aria-label="Bạn nhớ được mức nào" className="grid w-full grid-cols-4 gap-2">
                 {GRADES.map((g) => (
                   <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
                     <span>{g.label}</span>
@@ -193,7 +196,7 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
                 ))}
               </div>
             ) : (
-              <p className="m-0 py-4 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
+              <p className="m-0 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
             )}
           </div>
         </>
