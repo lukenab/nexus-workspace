@@ -306,6 +306,50 @@
   font-weight: 800;
   letter-spacing: 0.03em;
 }
+/* Each kind of document has its own color: a 16% tint of it behind the letters, which are the same color darkened (lightened in dark mode) to stay readable. */
+.lr-tag[data-kind="pdf"] {
+  --tag: #c2453c;
+}
+.lr-tag[data-kind="docx"] {
+  --tag: #3a73b8;
+}
+.lr-tag[data-kind="pptx"] {
+  --tag: #d9772b;
+}
+.lr-tag[data-kind="img"] {
+  --tag: #3a8a5a;
+}
+.lr-tag[data-kind]:not([data-kind="other"]) {
+  background: color-mix(in srgb, var(--tag) 16%, transparent);
+  color: color-mix(in srgb, var(--tag) 62%, #000);
+}
+:root[data-theme="dark"] .lr-tag[data-kind]:not([data-kind="other"]) {
+  background: color-mix(in srgb, var(--tag) 24%, transparent);
+  color: color-mix(in srgb, var(--tag) 55%, #fff);
+}
+/* the buttons of a document row sit together at its end */
+.lr-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 2px;
+}
+.lr-ghost--danger {
+  --lr-accent: var(--danger);
+}
+:root[data-theme="dark"] .lr-ghost--danger {
+  --lr-accent: var(--danger);
+}
+@container (max-width: 560px) {
+  /* not enough room beside the name: the buttons go under it */
+  .lr-row--doc {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .lr-row--doc .lr-actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
 @container (max-width: 620px) {
   .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
     grid-template-columns: minmax(0, 1fr) 120px auto;
@@ -323,7 +367,7 @@
   }
   /* the file name already ends with its type; the tag makes room for the name */
   .lr-row--doc {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lr-tag {
     display: none;

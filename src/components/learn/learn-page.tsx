@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { CreateDeckDialog } from "@/components/learn/create-deck-dialog";
 import { DecksTab } from "@/components/learn/decks-tab";
+import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
 import { DocsTab } from "@/components/learn/docs-tab";
 import { ProgressTab } from "@/components/learn/progress-tab";
 import { ReviewSession, type Session } from "@/components/learn/review-session";
@@ -33,6 +34,7 @@ export function LearnPage() {
   const [subject, setSubject] = useState(ALL_SUBJECTS);
   const [subjectOpen, setSubjectOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [removing, setRemoving] = useState<LearnDoc | null>(null);
   const [gen, setGen] = useState<{ id: number; docId: string | null } | null>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -116,8 +118,8 @@ export function LearnPage() {
   const onOpenDoc = (doc: LearnDoc) => {
     openDocument(doc.id).catch((error: unknown) => notify(error instanceof Error ? error.message : "Không mở được tệp."));
   };
-  const onRemoveDoc = async (doc: LearnDoc) => {
-    if (!window.confirm(LEARN_COPY.confirmRemoveDoc(doc.name))) return;
+  /** Called by the confirmation: with a server the file is removed there first, so the row never disappears while the file stays. */
+  const confirmRemoveDoc = async (doc: LearnDoc) => {
     try {
       if (hasServer) await removeDocument(doc.id);
       removeDoc(doc.id);
@@ -125,6 +127,7 @@ export function LearnPage() {
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không xóa được tài liệu.");
     }
+    setRemoving(null);
   };
   const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
   const onCreateSubject = (name: string) => {
@@ -174,13 +177,14 @@ export function LearnPage() {
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
         {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} />}
         {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
-        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={(doc) => void onRemoveDoc(doc)} />}
+        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={setRemoving} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
 
       <input ref={fileInput} type="file" hidden accept={DOCUMENT_ACCEPT} aria-label="Chọn tài liệu" onChange={(e) => void onFilePicked(e.target.files?.[0])} />
       <p className="m-0 px-[22px] pb-4 text-xs text-muted">{hasServer ? LEARN_COPY.serverNote : LEARN_COPY.previewNote}</p>
 
+      <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
       <CreateDeckDialog request={gen} today={today} onClose={() => setGen(null)} onCreated={onCreated} />
     </section>

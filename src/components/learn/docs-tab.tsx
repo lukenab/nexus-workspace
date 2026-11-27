@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { LEARN_COPY } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
-import { agoText, inSubject, matchesQuery } from "@/lib/learn";
+import { agoText, docKind, inSubject, matchesQuery } from "@/lib/learn";
 import type { LearnDoc } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
@@ -47,7 +47,7 @@ export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions, on
             const own = byId(doc.subjectId);
             return (
             <div key={doc.id} className="lr-row lr-row--doc">
-              <span className="lr-tag" aria-hidden="true">
+              <span className="lr-tag" data-kind={docKind(doc.ext)} aria-hidden="true">
                 {doc.ext}
               </span>
               <div className="lr-main">
@@ -62,17 +62,19 @@ export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions, on
                   </span>
                 </span>
               </div>
-              {doc.hasFile && (
-                <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.openDoc} ${doc.name}`} onClick={() => onOpen(doc)}>
-                  {LEARN_COPY.openDoc}
+              <div className="lr-actions">
+                {doc.hasFile && (
+                  <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.openDoc} ${doc.name}`} onClick={() => onOpen(doc)}>
+                    {LEARN_COPY.openDoc}
+                  </button>
+                )}
+                <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.makeQuestions} từ ${doc.name}`} onClick={() => onMakeQuestions(doc)}>
+                  {LEARN_COPY.makeQuestions}
                 </button>
-              )}
-              <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.makeQuestions} từ ${doc.name}`} onClick={() => onMakeQuestions(doc)}>
-                {LEARN_COPY.makeQuestions}
-              </button>
-              <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.removeDoc} ${doc.name}`} onClick={() => onRemove(doc)}>
-                {LEARN_COPY.removeDoc}
-              </button>
+                <button type="button" className="lr-ghost lr-ghost--danger" aria-label={`${LEARN_COPY.removeDoc} ${doc.name}`} onClick={() => onRemove(doc)}>
+                  {LEARN_COPY.removeDoc}
+                </button>
+              </div>
             </div>
             );
           })}
