@@ -50,22 +50,32 @@ describe("ticking a day of a tick habit", () => {
     toast()?.action?.run();
     expect(useStreak.getState().todayTaskIds).toEqual([]);
   });
-  it("today still feeds the streak, keeps the streak message and adds the undo button to it", () => {
+  it("today still feeds the streak and keeps the streak's own message, but has no Hoàn tác of its own", () => {
     const id = create();
     tickDay(id, TODAY);
+    expect(isDone(habit(id), TODAY)).toBe(true);
     expect(useStreak.getState().todayTaskIds).toEqual([`habit:${id}`]);
     expect(toast()?.message).toMatch(/^Chuỗi 1 ngày/);
-    expect(toast()?.action?.label).toBe("Hoàn tác");
-    toast()?.action?.run();
-    expect(isDone(habit(id), TODAY)).toBe(false);
-    expect(useStreak.getState().todayTaskIds).toEqual([]);
+    expect(toast()?.action).toBeUndefined();
   });
-  it("a second tick today (no streak message) announces the day instead", () => {
+  it("ticking today says nothing more: no 'Đã đánh dấu' notice, for a tick or an un-tick", () => {
     const a = create("A");
     const b = create("B");
-    tickDay(a, TODAY); // lifts the streak
+    tickDay(a, TODAY); // lifts the streak: that notice is the streak's
+    useUi.setState({ toast: null });
     tickDay(b, TODAY);
-    expect(toast()?.message).toBe("Đã đánh dấu T4 25/11 · B");
+    expect(toast()).toBeNull();
+    expect(isDone(habit(b), TODAY)).toBe(true);
+    tickDay(b, TODAY); // un-tick
+    expect(toast()).toBeNull();
+    expect(isDone(habit(b), TODAY)).toBe(false);
+  });
+  it("a past day still gets its notice with Hoàn tác, also right after ticking today", () => {
+    const id = create();
+    tickDay(id, TODAY);
+    tickDay(id, TUE);
+    expect(toast()?.message).toBe("Đã đánh dấu T3 24/11 · Đọc sách");
+    expect(toast()?.action?.label).toBe("Hoàn tác");
   });
 });
 
@@ -74,6 +84,13 @@ describe("after the count dialog", () => {
     const id = create("Nước");
     useHabits.getState().updateHabit(id, { target: 8, unit: "ly" });
     announceCountChange(id, TUE, 0);
+    expect(toast()).toBeNull();
+  });
+  it("says nothing for today, however the value changed", () => {
+    const id = create("Nước");
+    useHabits.getState().updateHabit(id, { target: 8, unit: "ly" });
+    useHabits.getState().setLog(id, TODAY, 5);
+    announceCountChange(id, TODAY, 0);
     expect(toast()).toBeNull();
   });
   it("announces the new value and Hoàn tác writes the value from before", () => {
