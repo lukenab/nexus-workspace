@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addReview,
+  buildChoices,
+  canChoose,
   agoText,
   baseName,
   buildQueue,
@@ -182,5 +184,43 @@ describe("the color of a document's badge", () => {
     expect(docKind("pdf")).toBe("pdf");
     expect(docKind("ảnh")).toBe("img");
     expect(docKind("ZIP")).toBe("other");
+  });
+});
+
+describe("multiple choice made from cards", () => {
+  const card = (id: string, a: string) => ({ id, q: `Hỏi ${id}?`, a, ease: 2.5, ivl: 0, dueDay: 0 });
+  const deckOf = (answers: string[], kind: "cards" | "quiz" = "cards"): Deck => ({ id: "d", subjectId: null, title: "T", kind, lastAt: 0, items: answers.map((a, i) => card(`i${i}`, a)) });
+  // a rng that always answers the same makes the shuffle repeatable
+  const fixed = () => 0.3;
+
+  it("needs a deck of cards with at least four different answers", () => {
+    expect(canChoose(deckOf(["a", "b", "c", "d"]))).toBe(true);
+    expect(canChoose(deckOf(["a", "b", "c"]))).toBe(false);
+    expect(canChoose(deckOf(["a", "A ", "b", "c"]))).toBe(false); // the same answer twice does not count twice
+    expect(canChoose(deckOf(["a", "b", "c", "d"], "quiz"))).toBe(false);
+  });
+  it("gives each card four options with its own answer among them and the right position", () => {
+    const deck = deckOf(["một", "hai", "ba", "bốn", "năm", "sáu"]);
+    const choices = buildChoices(deck, fixed);
+    expect(Object.keys(choices)).toHaveLength(6);
+    for (const item of deck.items) {
+      const c = choices[item.id];
+      expect(c.opts).toHaveLength(4);
+      expect(new Set(c.opts).size).toBe(4);
+      expect(c.opts[c.ans]).toBe(item.a);
+      expect(c.opts.every((o) => deck.items.some((i) => i.a === o))).toBe(true);
+    }
+  });
+  it("never offers an answer that says the same as the right one, and skips a card that has too few others", () => {
+    const deck = deckOf(["Paris", "paris ", "Rome", "Lyon", "Nice"]);
+    const choices = buildChoices(deck, fixed);
+    expect(choices.i0.opts.filter((o) => o.trim().toLowerCase() === "paris")).toHaveLength(1);
+    expect(Object.keys(buildChoices(deckOf(["a", "b", "c"]), fixed))).toEqual([]);
+  });
+  it("shuffles with the random numbers it is given", () => {
+    const deck = deckOf(["a", "b", "c", "d", "e", "f"]);
+    const a = buildChoices(deck, () => 0.0).i0.opts;
+    const b = buildChoices(deck, () => 0.99).i0.opts;
+    expect(a).not.toEqual(b);
   });
 });

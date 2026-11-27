@@ -11,16 +11,20 @@ type Props = {
   subject: string;
   onStart: (deck: Deck, review: boolean) => void;
   onCreate: () => void;
+  onEdit: (deck: Deck) => void;
+  onQuiz: (deck: Deck) => void;
+  /** AI is on: the button says so. */
+  aiOn?: boolean;
 };
 
 /** Bộ thẻ: one row per deck (no card around each), and a way to make a new one from a document. */
-export function DecksTab({ decks, today, byId, subject, onStart, onCreate }: Props) {
+export function DecksTab({ decks, today, byId, subject, onStart, onCreate, onEdit, onQuiz, aiOn = false }: Props) {
   const shown = decks.filter((d) => inSubject(d.subjectId, subject));
   return (
     <div className="lr-body">
       <div>
         <button type="button" className="lr-ghost -ml-3.5" onClick={onCreate}>
-          {LEARN_COPY.fromDoc}
+          {aiOn ? "+ Tạo bằng AI" : LEARN_COPY.fromDoc}
         </button>
       </div>
       {shown.length === 0 ? (
@@ -28,7 +32,7 @@ export function DecksTab({ decks, today, byId, subject, onStart, onCreate }: Pro
       ) : (
         <div className="lr-list">
           {shown.map((deck) => (
-            <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} />
+            <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} onEdit={onEdit} onQuiz={onQuiz} />
           ))}
         </div>
       )}

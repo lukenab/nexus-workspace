@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from "react";
 import { CreateDeckDialog } from "@/components/learn/create-deck-dialog";
+import { DeckEditor, type EditorRequest } from "@/components/learn/deck-editor";
 import { DecksTab } from "@/components/learn/decks-tab";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
 import { DocsTab } from "@/components/learn/docs-tab";
@@ -9,13 +10,14 @@ import { ProgressTab } from "@/components/learn/progress-tab";
 import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
-import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { ALL_SUBJECTS, EDIT_COPY, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { useAiStatus } from "@/hooks/use-ai-status";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
-import { buildQueue } from "@/lib/learn";
+import { buildChoices, buildQueue } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
@@ -28,6 +30,7 @@ export function LearnPage() {
   const removeDoc = useLearn((s) => s.removeDoc);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
+  const ai = useAiStatus();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<LearnTab>("review");
@@ -36,6 +39,7 @@ export function LearnPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [removing, setRemoving] = useState<LearnDoc | null>(null);
   const [gen, setGen] = useState<{ id: number; docId: string | null } | null>(null);
+  const [editor, setEditor] = useState<EditorRequest>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -64,10 +68,25 @@ export function LearnPage() {
     tabButtons.current[next]?.focus();
   };
 
-  const startSession = (title: string, queue: ReturnType<typeof buildQueue>) => {
+  const startSession = (title: string, queue: ReturnType<typeof buildQueue>, choices?: Session["choices"]) => {
     if (queue.length === 0) return;
     runs.current += 1;
-    setSession({ id: runs.current, title, queue });
+    setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}) });
+  };
+  /** A round of multiple choice made from the cards of a deck: every card, asked with its own answer among three of the others. */
+  const onQuiz = (deck: Deck) => {
+    const made = buildChoices(deck);
+    const keyed = Object.fromEntries(Object.entries(made).map(([itemId, c]) => [`${deck.id}/${itemId}`, c]));
+    startSession(`${deck.title} · ${EDIT_COPY.quizFromCards.toLowerCase()}`, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: true }).filter((e) => `${e.deckId}/${e.itemId}` in keyed), keyed);
+  };
+  const openEditor = (deckId: string | null) => {
+    runs.current += 1;
+    setEditor({ id: runs.current, deckId });
+  };
+  const onSaved = (deck: Deck, created: boolean) => {
+    setEditor(null);
+    if (created && activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subjectId) setSubject(deck.subjectId ?? ALL_SUBJECTS);
+    selectTab("decks");
   };
   /** `deck` null = everything due in the chosen subject; `review` false = go through a whole deck ahead of time. */
   const onStart = (deck: Deck | null, review: boolean) => {
@@ -168,15 +187,15 @@ export function LearnPage() {
         </div>
         <div className="lr-tools">
           <SubjectSelect subjects={subjects} value={activeSubject} onChange={setSubject} onCreate={onCreateSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
-          <button type="button" className="lr-ghost" onClick={() => openCreate()}>
+          <button type="button" className="lr-ghost" onClick={() => openEditor(null)}>
             {LEARN_COPY.newDeck}
           </button>
         </div>
       </div>
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
-        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} />}
-        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} />}
+        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} />}
+        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} aiOn={ai.status !== null} />}
         {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={setRemoving} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
@@ -186,6 +205,17 @@ export function LearnPage() {
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
+      <DeckEditor
+        request={editor}
+        today={today}
+        onClose={() => setEditor(null)}
+        onSaved={onSaved}
+        aiOn={ai.status !== null}
+        onAi={() => {
+          setEditor(null);
+          openCreate();
+        }}
+      />
       <CreateDeckDialog request={gen} today={today} onClose={() => setGen(null)} onCreated={onCreated} />
     </section>
   );

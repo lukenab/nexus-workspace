@@ -177,3 +177,47 @@ export function agoText(at: number, today: number): string {
   const weeks = Math.floor(days / 7);
   return weeks <= 1 ? "Tuần trước" : `${weeks} tuần trước`;
 }
+
+/* ---------- multiple choice made from a deck of cards (the way Quizlet's Learn and Test do) ---------- */
+
+export type Choice = { opts: string[]; ans: number };
+/** How many options a question made from a card has: the right answer and three taken from other cards. */
+export const CHOICE_COUNT = 4;
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+function shuffled<T>(list: T[], rng: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** A deck of cards with at least four different answers can be asked as multiple choice. */
+export const canChoose = (deck: Deck): boolean => deck.kind === "cards" && new Set(deck.items.map((i) => norm(i.a))).size >= CHOICE_COUNT;
+
+/**
+ * For every card of a deck, a multiple-choice question: its own answer among three answers of other cards of the same deck (never one
+ * that says the same thing), in a random order. Made once when the round starts, so a card keeps its options for the whole round.
+ */
+export function buildChoices(deck: Deck, rng: () => number = Math.random): Record<string, Choice> {
+  const out: Record<string, Choice> = {};
+  for (const item of deck.items) {
+    const own = norm(item.a);
+    const seen = new Set([own]);
+    const pool: string[] = [];
+    for (const other of deck.items) {
+      const key = norm(other.a);
+      if (other.id !== item.id && !seen.has(key)) {
+        seen.add(key);
+        pool.push(other.a);
+      }
+    }
+    if (pool.length < CHOICE_COUNT - 1) continue;
+    const opts = shuffled([item.a, ...shuffled(pool, rng).slice(0, CHOICE_COUNT - 1)], rng);
+    out[item.id] = { opts, ans: opts.indexOf(item.a) };
+  }
+  return out;
+}

@@ -8,11 +8,17 @@ import { AI_COPY, GRADES, LEARN_COPY } from "@/config/learn";
 import { useAiStatus } from "@/hooks/use-ai-status";
 import { ApiClientError } from "@/lib/api/client";
 import { explainRemote, giveAiConsentRemote, type AiStatus } from "@/lib/ai-api";
-import { intervalText, nextInterval, type QueueEntry } from "@/lib/learn";
+import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
 import type { Grade, LearnItem } from "@/types/learn";
 
-export type Session = { id: number; title: string; queue: QueueEntry[] };
+export type Session = {
+  id: number;
+  title: string;
+  queue: QueueEntry[];
+  /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
+  choices?: Record<string, Choice>;
+};
 
 type Props = {
   session: Session | null;
@@ -104,7 +110,10 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
   const done = run.pos >= run.queue.length;
   const entry = done ? null : run.queue[run.pos];
   const deck = entry ? decks.find((d) => d.id === entry.deckId) : undefined;
-  const item = deck?.items.find((i) => i.id === entry?.itemId);
+  const rawItem = deck?.items.find((i) => i.id === entry?.itemId);
+  // in a round made from cards, a card is asked as a question with its options
+  const choice = entry ? session.choices?.[keyOf(entry)] : undefined;
+  const item = rawItem && choice ? { ...rawItem, opts: choice.opts, ans: choice.ans } : rawItem;
 
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
