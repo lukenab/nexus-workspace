@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { GRADES, LEARN_COPY } from "@/config/learn";
+import { AI_COPY, GRADES, LEARN_COPY } from "@/config/learn";
+import { useAiStatus } from "@/hooks/use-ai-status";
+import { ApiClientError } from "@/lib/api/client";
+import { explainRemote, giveAiConsentRemote, type AiStatus } from "@/lib/ai-api";
 import { intervalText, nextInterval, type QueueEntry } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
-import type { Grade } from "@/types/learn";
+import type { Grade, LearnItem } from "@/types/learn";
 
 export type Session = { id: number; title: string; queue: QueueEntry[] };
 
@@ -41,9 +44,60 @@ type Run = {
 
 const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
 
+type Explained = { name: "idle" } | { name: "consent" } | { name: "loading" } | { name: "done"; text: string; tip?: string } | { name: "error"; message: string };
+
+/** "Giải thích thêm": one card explained by the AI service (only the text of the card is sent). Not shown without a server that has AI on. */
+function Explain({ item, picked, status, onUsed }: { item: LearnItem; picked: number | null; status: AiStatus; onUsed: () => void }) {
+  const [state, setState] = useState<Explained>({ name: "idle" });
+  const left = Math.max(0, status.explain.limit - status.explain.used);
+
+  const ask = async () => {
+    setState({ name: "loading" });
+    try {
+      if (!status.consent) await giveAiConsentRemote();
+      const res = await explainRemote({ q: item.q, a: item.a, ...(item.opts ? { opts: item.opts } : {}), ...(picked !== null ? { picked } : {}), ...(item.ex ? { ex: item.ex } : {}) });
+      setState({ name: "done", text: res.explanation, tip: res.tip });
+    } catch (e) {
+      setState({ name: "error", message: e instanceof ApiClientError ? e.message : AI_COPY.failed });
+    }
+    onUsed();
+  };
+
+  if (state.name === "done") {
+    return (
+      <div role="status" className="rounded-[14px] border border-card-line bg-card px-3.5 py-3 text-sm leading-normal">
+        <p className="m-0">{state.text}</p>
+        {state.tip && <p className="mt-2 mb-0 text-muted">💡 {state.tip}</p>}
+        <p className="mt-2 mb-0 text-xs text-muted">{AI_COPY.explainWarn}</p>
+      </div>
+    );
+  }
+  if (state.name === "consent") {
+    return (
+      <Button className="min-h-11 text-left whitespace-normal" onClick={ask}>
+        {AI_COPY.explainConsent(status.provider)}
+      </Button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Button className="min-h-11" disabled={state.name === "loading" || left === 0} onClick={() => (status.consent ? void ask() : setState({ name: "consent" }))}>
+        {state.name === "loading" ? AI_COPY.explaining : AI_COPY.explain}
+      </Button>
+      {state.name === "error" && (
+        <p role="alert" className="m-0 text-[13px] text-danger">
+          {state.message}
+        </p>
+      )}
+      <p className="m-0 text-xs text-muted">{left === 0 ? "Hết lượt giải thích hôm nay." : AI_COPY.explainLeft(left)}</p>
+    </div>
+  );
+}
+
 function SessionBody({ session, today, onClose }: { session: Session; today: number; onClose: () => void }) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
+  const { status: ai, refresh: refreshAi } = useAiStatus();
   const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [] });
 
   const total = session.queue.length;
@@ -119,9 +173,11 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
               <div className="border-t border-card-line pt-3.5">
                 <div className="mb-1.5 text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</div>
                 <div className="text-[17px] leading-normal">{item.a}</div>
+                {item.ex && <div className="mt-2 text-[13px] leading-normal text-muted">{item.ex}</div>}
               </div>
             )}
           </div>
+          {run.flipped && ai && <Explain key={`${keyOf(entry!)}#${run.pos}`} item={item} picked={null} status={ai} onUsed={refreshAi} />}
           {run.flipped ? (
             <div role="group" aria-label="Bạn nhớ được mức nào" className="grid grid-cols-4 gap-2">
               {GRADES.map((g) => (
@@ -170,6 +226,7 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
               >
                 <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong> {item.ex}
               </div>
+              {ai && <Explain key={`${keyOf(entry!)}#${run.pos}`} item={item} picked={run.picked} status={ai} onUsed={refreshAi} />}
               <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun(advance(run))}>
                 {lastQuestion ? "Xem kết quả" : "Câu tiếp"}
               </Button>

@@ -182,7 +182,7 @@ export function LearnPage() {
       </div>
 
       <input ref={fileInput} type="file" hidden accept={DOCUMENT_ACCEPT} aria-label="Chọn tài liệu" onChange={(e) => void onFilePicked(e.target.files?.[0])} />
-      <p className="m-0 px-[22px] pb-4 text-xs text-muted">{hasServer ? LEARN_COPY.serverNote : LEARN_COPY.previewNote}</p>
+      {!hasServer && <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>}
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
