@@ -1,0 +1,54 @@
+"use client";
+
+import { useMemo } from "react";
+import { NEXA_FOCUS_GOAL_MIN } from "@/config/nexa";
+import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useHabitsToday } from "@/hooks/use-habits-view";
+import { useNowMinute } from "@/hooks/use-now";
+import { live } from "@/lib/archive";
+import { habitDayKey } from "@/lib/habits";
+import { dueIn, learnDay } from "@/lib/learn";
+import { buildNexaSummary, type NexaSummary } from "@/lib/nexa";
+import { useFocusLog } from "@/stores/focus-store";
+import { useLearn } from "@/stores/learn-store";
+import { usePlan } from "@/stores/plan-store";
+import { usePomodoro } from "@/stores/pomodoro-store";
+import { useStreak } from "@/stores/streak-store";
+
+/**
+ * What Nexa sums up, read from the stores the app already has (tasks, the streak's list of what was finished today, habits, the review
+ * numbers of Học tập, the minutes of the Pomodoro timer). null until the saved data is restored and the visitor's clock is known.
+ */
+export function useNexa(): NexaSummary | null {
+  const allTasks = usePlan((s) => s.tasks);
+  const doneTodayIds = useStreak((s) => s.todayTaskIds);
+  const streak = useStreak((s) => s.count);
+  const habits = useHabitsToday();
+  const decks = useLearn((s) => s.decks);
+  const log = useLearn((s) => s.log);
+  const minutes = useFocusLog((s) => s.minutes);
+  const timerUsed = usePomodoro((s) => s.started);
+  const minute = useNowMinute();
+  const hydrated = usePersistedHydrated();
+
+  return useMemo(() => {
+    if (!hydrated || !minute || !habits) return null;
+    const today = learnDay(minute);
+    const tally = Object.values(log[String(today)] ?? {});
+    const n = tally.reduce((sum, t) => sum + t.n, 0);
+    const right = tally.reduce((sum, t) => sum + t.right, 0);
+    const dueLeft = live(decks).reduce((sum, d) => sum + dueIn(d, today), 0);
+    const focusMinutes = minutes[habitDayKey(minute)] ?? 0;
+    return buildNexaSummary({
+      now: minute,
+      tasks: live(allTasks),
+      doneTodayIds,
+      habits,
+      review: { n, right, dueLeft },
+      focusMinutes,
+      focusUsed: timerUsed || focusMinutes > 0,
+      focusGoal: NEXA_FOCUS_GOAL_MIN,
+      streak,
+    });
+  }, [hydrated, minute, habits, allTasks, doneTodayIds, streak, decks, log, minutes, timerUsed]);
+}

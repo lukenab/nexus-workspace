@@ -2,6 +2,7 @@
 
 import { LiveDate } from "@/components/live-date";
 import { AvatarMenu } from "@/components/shell/avatar-menu";
+import { NexaButton } from "@/components/shell/nexa-button";
 import { PomodoroChip } from "@/components/shell/pomodoro-chip";
 import { StreakButton } from "@/components/shell/streak-button";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -59,6 +60,7 @@ export function Topbar() {
           </Button>
         )}
         <PomodoroChip />
+        <NexaButton />
         <StreakButton />
         <ThemeToggle />
         <AvatarMenu />

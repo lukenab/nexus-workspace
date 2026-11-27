@@ -16,7 +16,7 @@ src/
     globals.css       # Tailwind + tokens + variants (dark, collapsed, scenic, compact)
   assets/scene/       # city-scene.svg (rendered inline by a Server Component)
   components/
-    shell/            # AppShell, Sidebar, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay, PomodoroChip
+    shell/            # AppShell, Sidebar, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay, PomodoroChip, NexaButton / NexaPanel
     scene/            # CityScene (server) + SceneLayer (motion level, pauses when the tab is hidden)
     plan/             # Today: reminders, timeline, habits panel
     habits/           # Thói quen: today section, week table, details, edit panel, month calendar, habit ring
@@ -70,6 +70,7 @@ The design source of truth is [`docs/nexus-handoff/SPEC.md`](./nexus-handoff/SPE
 - **Streak.** `src/lib/streak.ts` holds the rules as pure functions (no clock, no storage) with unit tests in `streak.test.ts`; `stores/streak-store.ts` persists them (`nexus-streak`) and shows the toasts. A day counts when a task becomes Xong (`setStatus` in the plan store calls the streak store); the day starts at 04:00 Asia/Saigon (`dayKey`) and a counted day is never taken back. A missed day with restores left (3 per calendar month, never shown in the UI) leaves the streak `pending` and opens the break dialog; it expires at the next 04:00, and without enough restores the streak resets at once. `StreakDriver` runs the rollover on open and every minute.
 - **Open state in the URL.** `/plan?task=<id>` opens the task dialog and `/note?note=<id>` opens a note; the Back button closes them. Task and note links are stored in `PlanTask.links` only.
 - **Pomodoro.** Two phases, focus and break (50/10, 25/5, or custom). A finished phase always switches to the other and keeps running. Time is computed from the end timestamp (`endAt`), never counted down tick by tick. State is saved as `nexus-pomodoro` (version 2, with `migrate` from the old shape). One `PomodoroDriver` on the shared 1 s ticker advances phases, shows the toast, plays the chime, pauses and resumes music, and sets the tab title.
+- **Focus time and Nexa.** The Pomodoro feeds `stores/focus-store.ts` (minutes of real focus per habit day, `nexus-focus`, synced to the server as a counter: docs/backend.md "Time spent focusing, and Nexa"). The sparkle in the top bar (`components/shell/nexa-button.tsx`, `nexa-panel.tsx`) opens Nexa's sum-up of the day: `hooks/use-nexa.ts` gathers the stores and `lib/nexa.ts` (pure, tested) makes the score and the sentences; texts, weights and the 2-hour goal are in `config/nexa.ts`. No AI and nothing leaves the browser.
 - **Big clock** (`components/relax/focus-view.tsx`). It opens 10 seconds after Bắt đầu or Tiếp tục, or at once when you enter Relax or click the empty background while the Pomodoro has started. It reuses `data-scenic` to hide the sidebar and main content, and the scene keeps moving. Keys: Space pauses and resumes, F toggles full screen, Esc leaves (it does not reopen until the next start or resume). Scenic mode is entered by clicking the background before the Pomodoro has started.
 - **Music.** `src/lib/music/` defines the `MusicPlayer` interface. `MockPlayer` (preview) and `SpotifyPlayer` both implement it. See [spotify.md](./spotify.md).
 
