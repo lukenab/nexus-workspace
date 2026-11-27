@@ -36,7 +36,8 @@ export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 export function aiEnv(env: Record<string, string | undefined> = process.env): AiEnv {
   return {
     provider: env.AI_PROVIDER === "fake" ? "fake" : "gemini",
-    apiKey: env.AI_API_KEY ?? "",
+    // GEMINI_API_KEY is the name Google itself uses, so it works too
+    apiKey: env.AI_API_KEY || env.GEMINI_API_KEY || "",
     model: env.AI_MODEL || DEFAULT_MODEL,
     dailyLimit: num(env.AI_DAILY_LIMIT, 10),
     explainLimit: num(env.AI_EXPLAIN_DAILY_LIMIT, 30),
