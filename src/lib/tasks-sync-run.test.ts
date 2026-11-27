@@ -157,7 +157,7 @@ describe("sending changes", () => {
     usePlan.getState().toggleStar("a");
     await advance(700);
     expect(api.patchTaskRemote).toHaveBeenCalledTimes(1);
-    expect(api.patchTaskRemote.mock.calls[0][1]).toEqual({ status: "done", star: true, subs: [{ t: "x", done: true }] });
+    expect(api.patchTaskRemote.mock.calls[0][1]).toEqual({ status: "done", star: true, subs: [{ t: "x", done: true }], doneAt: expect.any(String) });
   });
   it("sends a delete, treats 'already gone' as done, and sends nothing when the task came back before the pause (Hoàn tác)", async () => {
     await connected(server("a"), server("b"));

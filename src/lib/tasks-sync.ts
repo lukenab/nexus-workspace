@@ -2,7 +2,7 @@ import type { LifecycleAction, Fields } from "@/lib/tasks-api";
 import type { PlanTask } from "@/types/nexus";
 
 /** The parts of a task that are saved on the server. */
-export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "statusKey", "prioKey", "date", "time", "note", "star", "subs", "links"] as const;
+export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "statusKey", "prioKey", "date", "time", "note", "star", "subs", "links", "doneAt"] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +17,7 @@ export const fieldsOf = (t: PlanTask): Fields => ({
   time: t.time,
   note: t.note,
   star: t.star,
+  doneAt: t.doneAt ?? null,
   subs: t.subs.map((s) => ({ t: s.t, done: s.done })),
   // a set: the server does not keep their order, so they are compared sorted. Only real note ids go: anything else would be refused.
   links: t.links.filter((l) => UUID.test(l)).sort(),

@@ -128,7 +128,8 @@ export const usePlan = create<PlanState & PlanActions>()(
         setStatus: (id, status, statusKey = null) => {
           const before = get().tasks.find((t) => t.id === id)?.status;
           if (before === undefined) return;
-          patch(id, () => ({ status, statusKey }));
+          // Becoming Xong stamps the time ("Nhìn lại" counts tasks per day from it); moving between statuses that count as Xong keeps it.
+          patch(id, (t) => ({ status, statusKey, doneAt: status !== "done" ? null : before === "done" ? (t.doneAt ?? null) : new Date().toISOString() }));
           // The streak counts a day when a task becomes Xong; leaving Xong never takes a counted day back.
           if (status === "done" && before !== "done") useStreak.getState().recordTaskDone(id);
           else if (status !== "done" && before === "done") useStreak.getState().unrecordTask(id);

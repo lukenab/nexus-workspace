@@ -121,6 +121,8 @@ export const planTasks = pgTable(
     note: text("note").notNull().default(""),
     starred: boolean("starred").notNull().default(false),
     position: integer("position").notNull().default(0),
+    /** When the task became Xong (null while it is not): what "Nhìn lại" counts per day. Tasks finished before this column existed have none. */
+    doneAt: timestamp("done_at", { withTimezone: true }),
     /** Put away (Lưu trữ): hidden everywhere until restored. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     /** "Xóa vĩnh viễn": hidden at once, wiped for good by nexus_purge_deleted() after 24 hours so "Hoàn tác" has time. */

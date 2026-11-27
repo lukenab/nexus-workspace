@@ -168,6 +168,25 @@ describe("change", () => {
     expect(next).toMatchObject({ status: "doing", note: "ghi chú", title: "Việc", subs: [{ t: "x", done: true }] });
     expect(new Date(next.updatedAt).getTime()).toBeGreaterThan(new Date(task.updatedAt).getTime());
   });
+  it("stamps doneAt when a task becomes Xong, keeps it while it stays Xong, clears it when it is reopened, and lets the browser say when", async () => {
+    const task = await make(A);
+    expect(task.doneAt).toBeNull();
+    as(A);
+    const done = (await json(await PATCH(req("PATCH", { status: "done" }), ctx(task.id)))).task as Task;
+    expect(Date.now() - Date.parse(done.doneAt as string)).toBeLessThan(60_000);
+    as(A);
+    const again = (await json(await PATCH(req("PATCH", { status: "done", note: "x" }), ctx(task.id)))).task as Task;
+    expect(again.doneAt).toBe(done.doneAt);
+    as(A);
+    const told = (await json(await PATCH(req("PATCH", { status: "done", doneAt: "2026-11-20T08:00:00.000Z" }), ctx(task.id)))).task as Task;
+    expect(told.doneAt).toBe("2026-11-20T08:00:00.000Z");
+    as(A);
+    expect(((await json(await PATCH(req("PATCH", { status: "doing" }), ctx(task.id)))).task as Task).doneAt).toBeNull();
+    as(A);
+    expect((await PATCH(req("PATCH", { doneAt: "not a time" }), ctx(task.id))).status).toBe(422);
+    expect((await make(A, { status: "done" })).doneAt).not.toBeNull();
+    expect((await make(A, { status: "done", doneAt: "2026-11-19T08:00:00.000Z" })).doneAt).toBe("2026-11-19T08:00:00.000Z");
+  });
   it("clears the date and the subject with empty values", async () => {
     const task = await make(A, { date: "2026-11-27", time: "08:00" });
     as(A);
