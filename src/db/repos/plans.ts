@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import { ConflictError, NotFoundError } from "@/db/errors";
 import { notes, planSubtasks, planTasks, subjects, taskNoteLinks } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
@@ -31,12 +31,15 @@ async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<TaskRec
     subjectId: r.subjectId,
     status: r.status as PlanStatus,
     prio: r.prio as PlanPriority,
+    statusKey: r.statusKey,
+    prioKey: r.prioKey,
     date: r.dueDate ?? "",
     time: r.dueTime,
     note: r.note,
     star: r.starred,
     subs: subs.filter((s) => s.taskId === r.id).map((s) => ({ t: s.text, done: s.done })),
     links: links.filter((l) => l.taskId === r.id).map((l) => l.noteId),
+    doneAt: r.doneAt ? r.doneAt.toISOString() : null,
     updatedAt: r.updatedAt.toISOString(),
     archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
     deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
@@ -142,10 +145,14 @@ async function createTaskIn(db: Db, userId: string, input: TaskInput, opts: { id
         subjectId: input.subjectId,
         status: input.status,
         prio: input.prio,
+        statusKey: input.statusKey ?? null,
+        prioKey: input.prioKey ?? null,
         dueDate: input.date || null,
         dueTime: input.time,
         note: input.note,
         starred: input.star,
+        // a task made as Xong is finished now, unless the browser says when
+        doneAt: input.status === "done" ? (input.doneAt ? new Date(input.doneAt) : new Date()) : null,
         position: Number(next),
       })
       .returning();
@@ -169,11 +176,18 @@ export async function updateTask(db: Db, userId: string, id: string, patch: Part
     }
     if (patch.links) await assertOwnNotes(tx, userId, patch.links);
     await assertOwnSubject(tx, userId, patch.subjectId);
-    const set: Partial<typeof planTasks.$inferInsert> = { updatedAt: new Date() };
+    const set: Partial<Omit<typeof planTasks.$inferInsert, "doneAt">> & { doneAt?: Date | SQL | null } = { updatedAt: new Date() };
     if (patch.title !== undefined) set.title = patch.title;
     if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
-    if (patch.status !== undefined) set.status = patch.status;
+    if (patch.status !== undefined) {
+      set.status = patch.status;
+      // Becoming Xong stamps the time (kept if it already was), leaving it clears it; a browser that says when wins.
+      if (patch.doneAt === undefined) set.doneAt = patch.status === "done" ? sql`coalesce(${planTasks.doneAt}, now())` : null;
+    }
+    if (patch.doneAt !== undefined) set.doneAt = patch.doneAt ? new Date(patch.doneAt) : null;
     if (patch.prio !== undefined) set.prio = patch.prio;
+    if (patch.statusKey !== undefined) set.statusKey = patch.statusKey;
+    if (patch.prioKey !== undefined) set.prioKey = patch.prioKey;
     if (patch.date !== undefined) set.dueDate = patch.date || null;
     if (patch.time !== undefined) set.dueTime = patch.time;
     if (patch.note !== undefined) set.note = patch.note;
@@ -219,10 +233,13 @@ export async function importTasks(db: Db, userId: string, items: ImportTask[]): 
           subjectId: item.subjectId && own.has(item.subjectId) ? item.subjectId : null,
           status: item.status,
           prio: item.prio,
+          statusKey: item.statusKey ?? null,
+          prioKey: item.prioKey ?? null,
           dueDate: item.date || null,
           dueTime: item.time,
           note: item.note,
           starred: item.star,
+          doneAt: item.doneAt ? new Date(item.doneAt) : null,
           position: position++,
           archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
           deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,

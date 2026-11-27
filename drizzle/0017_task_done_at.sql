@@ -1,0 +1,1 @@
+ALTER TABLE "plan_tasks" ADD COLUMN IF NOT EXISTS "done_at" timestamp with time zone;

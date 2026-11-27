@@ -185,7 +185,7 @@ function backUp(tasks: PlanTask[], syncedFor: string | null) {
 
 /**
  * Makes the browser agree with the server. The first time as a person: the owner's tasks that only exist in this browser are sent
- * to the server once (everybody else starts with what the server has; their old browser copy is kept aside, see backUp); a browser
+ * to the server once, and only when the server has none yet (everybody else starts with what the server has; their old browser copy is kept aside, see backUp); a browser
  * that last synced as somebody else never sends its tasks. After that the two lists are merged (mergeTasks): what the person changed
  * here is kept and sent, what changed elsewhere comes in. Nothing happens while a request is on its way.
  */
@@ -202,7 +202,8 @@ export function applyServerTasks(data: { userId: string; owner: boolean; tasks: 
       const onServer = new Set(server.map((t) => t.id));
       const toSend = local.filter((t) => !onServer.has(t.id));
       known.clear();
-      if (!foreign && data.owner && toSend.length) {
+      // only into an empty account: when the server already has tasks another browser did the import, and a second one would make every task twice
+      if (!foreign && data.owner && toSend.length && server.length === 0) {
         const idMap = new Map<string, string>();
         for (let i = 0; i < toSend.length; i += 500) {
           const chunk = toSend.slice(i, i + 500);

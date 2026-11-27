@@ -17,7 +17,7 @@ export const PLAN_COLUMNS: { id: PlanColumnId; label: string; min: number; max: 
   { id: "course", label: "Môn", min: 76, max: 240, def: 104 },
   { id: "status", label: "Trạng thái", min: 124, max: 300, def: 156 },
   { id: "prio", label: "Ưu tiên", min: 92, max: 240, def: 116 },
-  { id: "when", label: "Ngày giờ", min: 112, max: 300, def: 150 },
+  { id: "when", label: "Hạn chót", min: 112, max: 300, def: 150 },
   { id: "note", label: "Mô tả", min: 140, max: 900, def: 300 },
 ];
 /** Width of the first column (expand chevron + tick box). */

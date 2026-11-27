@@ -4,6 +4,7 @@ export type PageId =
   | "note"
   | "habit"
   | "learn"
+  | "review"
   | "relax"
   | "archive"
   | "settings";
@@ -22,7 +23,7 @@ export type TaskGroup = "over" | "today" | "soon";
 export type SoundId = "rain" | "river" | "street" | "lofi";
 export type SoundState = { on: boolean; vol: number };
 
-export type SettingsTab = "ui" | "remind" | "subjects" | "account";
+export type SettingsTab = "ui" | "remind" | "notify" | "subjects" | "account";
 /** auto = dark from 18:00 to 06:00 */
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";
@@ -41,8 +42,12 @@ export type PlanTask = {
   title: string;
   /** Id of the subject (see types/subjects.ts); null = Cá nhân. */
   subjectId: string | null;
+  /** What the task counts as. With `statusKey` this is the group of the status the person made. */
   status: PlanStatus;
   prio: PlanPriority;
+  /** The status or priority the person made (see types/plan-options.ts) when the task uses one; null/absent = the built-in. */
+  statusKey?: string | null;
+  prioKey?: string | null;
   date: string;
   time: string;
   note: string;
@@ -50,6 +55,8 @@ export type PlanTask = {
   star: boolean;
   subs: SubTask[];
   links: string[];
+  /** When the task became Xong (ISO time); null/absent while it is not, and for tasks finished before this was recorded. */
+  doneAt?: string | null;
   /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
   archivedAt?: string | null;
   /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */

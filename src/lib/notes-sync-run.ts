@@ -1,4 +1,4 @@
-import { INBOX_CATEGORY, INBOX_ID } from "@/config/notes";
+import { INBOX_CATEGORY, INBOX_ID, NOTE_CATEGORY_RESERVED_NAME } from "@/config/notes";
 import { ApiClientError } from "@/lib/api/client";
 import {
   createCategoryRemote,
@@ -189,8 +189,11 @@ const toCategory = (c: ServerCategory): NoteCategory => ({ id: c.id, name: c.nam
 /** The server's lists become `known`, and the merge of them with the person's own becomes what the screens show (see mergeNotes). */
 function adopt(serverNotes: ServerNote[], serverCats: ServerCategory[], local: { notes: Note[]; categories: NoteCategory[] }, userId: string, edited?: Map<string, string>) {
   const base = new Map(known);
-  const fromServer = serverNotes.map((s) => noteFromServer(s, edited?.get(s.id)));
-  const categories = [INBOX_CATEGORY, ...mergeCategories(serverCats.map(toCategory), local.categories, knownCats)];
+  // Hộp thư is no category of the server. A row with that name (an older version made one when an email was saved) is not shown next
+  // to the real Hộp thư: its notes are in Hộp thư here, and the next sync clears the category of each on the server.
+  const ghost = new Set(serverCats.filter((c) => c.name.trim().toLocaleLowerCase("vi") === NOTE_CATEGORY_RESERVED_NAME.toLocaleLowerCase("vi")).map((c) => c.id));
+  const fromServer = serverNotes.map((s) => noteFromServer(s.categoryId && ghost.has(s.categoryId) ? { ...s, categoryId: null } : s, edited?.get(s.id)));
+  const categories = [INBOX_CATEGORY, ...mergeCategories(serverCats.filter((c) => !ghost.has(c.id)).map(toCategory), local.categories, knownCats)];
   const have = new Set(categories.map((c) => c.id));
   // a note whose category is gone (refused, or made in a browser that lost it) is in Hộp thư
   const notes = mergeNotes(base, local.notes, fromServer).map((n) => (n.cat === INBOX_ID || have.has(n.cat) ? n : { ...n, cat: INBOX_ID }));
@@ -262,7 +265,8 @@ export function applyServerNotes(data: { userId: string; owner: boolean; notes: 
       const hasOwn = local.notes.some((n) => !onServer.has(n.id)) || local.categories.some((c) => c.id !== INBOX_ID);
       known.clear();
       knownCats = new Set();
-      if (!foreign && data.owner && hasOwn) {
+      // only into an empty account: when the server already has notes another browser did the import, and a second one would make every note twice
+      if (!foreign && data.owner && hasOwn && serverNotes.length === 0) {
         const sent = await importOwn(local, serverNotes, serverCats);
         if (sent.idMap.size) {
           usePlan.setState((s) => ({ tasks: s.tasks.map((t) => (t.links.some((l) => sent.idMap.has(l)) ? { ...t, links: t.links.map((l) => sent.idMap.get(l) ?? l) } : t)) }));

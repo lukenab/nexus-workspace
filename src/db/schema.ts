@@ -18,6 +18,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { NoteBlock } from "@/types/nexus";
+import type { PlanOptionsDoc } from "@/types/plan-options";
 
 /**
  * Nexus database (Postgres). Every table that holds a person's own data carries `user_id` (NOT NULL, indexed,
@@ -70,6 +71,8 @@ export const userSettings = pgTable("user_settings", {
   quote: text("quote").notNull().default(""),
   /** IANA time zone: what "today" means for this person (Asia/Ho_Chi_Minh unless they change it). */
   tz: text("tz").notNull().default("Asia/Ho_Chi_Minh"),
+  /** The statuses and priorities the person added to the built-in ones (their names, colors and what a status counts as). */
+  planOptions: jsonb("plan_options").$type<PlanOptionsDoc>().notNull().default({ status: [], prio: [] }),
   updatedAt: at("updated_at"),
 });
 
@@ -107,6 +110,10 @@ export const planTasks = pgTable(
     subjectId: uuid("subject_id"),
     status: text("status").notNull().default("todo"),
     prio: text("prio").notNull().default("mid"),
+    /** The id of the status the person made (its group is in `status`); null = the built-in one of that group. */
+    statusKey: text("status_key"),
+    /** The id of the priority the person made (`prio` then stays "mid"); null = the built-in one. */
+    prioKey: text("prio_key"),
     /** null = no date */
     dueDate: date("due_date", { mode: "string" }),
     /** 'HH:MM' or '' */
@@ -114,6 +121,8 @@ export const planTasks = pgTable(
     note: text("note").notNull().default(""),
     starred: boolean("starred").notNull().default(false),
     position: integer("position").notNull().default(0),
+    /** When the task became Xong (null while it is not): what "Nhìn lại" counts per day. Tasks finished before this column existed have none. */
+    doneAt: timestamp("done_at", { withTimezone: true }),
     /** Put away (Lưu trữ): hidden everywhere until restored. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     /** "Xóa vĩnh viễn": hidden at once, wiped for good by nexus_purge_deleted() after 24 hours so "Hoàn tác" has time. */
@@ -369,6 +378,21 @@ export const reviewTally = pgTable(
   ],
 );
 
+/** Minutes of focus (the Pomodoro timer) on one day, the number behind "đã tập trung bao lâu" in Nexa's summary. One row per person and day. */
+export const focusTally = pgTable(
+  "focus_tally",
+  {
+    userId: owner(),
+    day: date("day", { mode: "string" }).notNull(),
+    minutes: integer("minutes").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    index("focus_tally_user_idx").on(t.userId),
+    check("focus_tally_minutes_check", sql`${t.minutes} between 1 and 1440`),
+  ],
+);
+
 /**
  * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
  * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
@@ -431,6 +455,7 @@ export const USER_TABLES = [
   deckItems,
   documents,
   reviewTally,
+  focusTally,
   gmailConnections,
   gmailItems,
 ] as const;

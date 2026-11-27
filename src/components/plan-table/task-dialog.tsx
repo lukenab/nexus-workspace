@@ -4,7 +4,7 @@ import { isLive, live } from "@/lib/archive";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode, type RefObject, useMemo } from "react";
 import { Icon } from "@/components/icon";
-import { TaskFooter } from "@/components/plan-table/task-footer";
+import { NoteLinkPicker } from "@/components/plan-table/note-link-picker";
 import { TaskHeader } from "@/components/plan-table/task-header";
 import { TaskProperties } from "@/components/plan-table/task-properties";
 import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
@@ -76,7 +76,7 @@ function TaskForm({
         }
       }}
     >
-      <TaskHeader task={task} titleRef={titleRef} onSwitch={onSwitch} />
+      <TaskHeader task={task} titleRef={titleRef} onSwitch={onSwitch} onClose={onClose} />
       <TaskProperties task={task} now={now} />
 
       <Section>
@@ -112,26 +112,9 @@ function TaskForm({
               </button>
             </span>
           ))}
-          <label htmlFor="nx-tm-link" className="sr-only">
-            Liên kết ghi chú
-          </label>
-          <select
-            id="nx-tm-link"
-            value=""
-            onChange={(e) => e.target.value && linkNote(task.id, e.target.value)}
-            className="min-h-9 rounded-xl border border-card-line bg-card px-3 text-sm text-ink"
-          >
-            <option value="">+ Liên kết ghi chú…</option>
-            {linkable.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.title}
-              </option>
-            ))}
-          </select>
+          <NoteLinkPicker notes={linkable} onPick={(noteId) => linkNote(task.id, noteId)} />
         </div>
       </Section>
-
-      <TaskFooter task={task} onClose={onClose} />
 
       {/* One slim row: file upload is not built yet, so it does not get a big drop zone. */}
       <div className="flex items-center gap-2 rounded-xl border border-dashed border-card-line px-3.5 py-2.5 text-[13px] text-muted">

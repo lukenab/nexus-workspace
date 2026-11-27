@@ -108,7 +108,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 
 function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditingChange }: RowProps) {
   const toggleDone = usePlan((s) => s.toggleDone);
-  const { setStatus, updateTask } = usePlan.getState();
+  const { updateTask } = usePlan.getState();
   const done = task.status === "done";
   const title = task.title || PLAN_MESSAGES.untitled;
   const hasSubs = task.subs.length > 0;
@@ -173,10 +173,10 @@ function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditin
           <CourseSelect subjectId={task.subjectId} onChange={(subjectId) => updateTask(task.id, { subjectId })} onEditingChange={onEditingChange} />
         </div>
         <div role="cell" onClick={stop} className={CELL}>
-          <StatusSelect status={task.status} onChange={(status) => setStatus(task.id, status)} onEditingChange={onEditingChange} />
+          <StatusSelect task={task} onEditingChange={onEditingChange} />
         </div>
         <div role="cell" onClick={stop} className={CELL}>
-          <PrioritySelect prio={task.prio} onChange={(prio) => updateTask(task.id, { prio })} onEditingChange={onEditingChange} />
+          <PrioritySelect task={task} onEditingChange={onEditingChange} />
         </div>
         <div
           role="cell"

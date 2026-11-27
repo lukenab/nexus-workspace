@@ -35,9 +35,10 @@ describe("subProgress", () => {
 
 describe("cloneTask", () => {
   it("copies the task under a new id, open, with unticked subtasks", () => {
-    const original = task("p1", { status: "done" });
+    const original = task("p1", { status: "done", doneAt: "2026-11-25T08:00:00.000Z" });
     const copy = cloneTask(original, "p2");
     expect(copy.id).toBe("p2");
+    expect(copy.doneAt).toBeNull();
     expect(copy.title).toBe(`Việc p1${COPY_SUFFIX}`);
     expect(copy.status).toBe("todo");
     expect(copy.subs).toEqual([{ t: "a", done: false }, { t: "b", done: false }, { t: "c", done: false }]);

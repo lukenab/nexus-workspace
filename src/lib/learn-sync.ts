@@ -46,7 +46,7 @@ export const deckFromServer = (s: ServerDeck): Deck => ({
   deletedAt: s.deletedAt,
 });
 
-export const docFromServer = (s: ServerDoc): LearnDoc => ({ id: s.id, name: s.name, subjectId: s.subjectId, ext: s.ext, addedAt: Date.parse(s.createdAt), hasFile: s.hasFile });
+export const docFromServer = (s: ServerDoc): LearnDoc => ({ id: s.id, name: s.name, subjectId: s.subjectId, ext: s.ext, addedAt: Date.parse(s.createdAt), hasFile: s.hasFile, size: s.sizeBytes });
 
 /** What the browser holds of a deck for the server: the whole deck, for a create or an import. */
 export const deckToServer = (d: Deck) => ({

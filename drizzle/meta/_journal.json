@@ -92,6 +92,41 @@
       "when": 1795701439823,
       "tag": "0012_learn_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795750285474,
+      "tag": "0013_inbox_is_no_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795751448285,
+      "tag": "0014_plan_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795757296019,
+      "tag": "0015_focus",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795757298122,
+      "tag": "0016_focus_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795758754641,
+      "tag": "0017_task_done_at",
+      "breakpoints": true
     }
   ]
 }

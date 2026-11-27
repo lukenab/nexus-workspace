@@ -229,7 +229,9 @@ export function applyServerLearn(data: ServerLearn): Promise<void> {
       const rows = tallyRows(local.log);
       known.clear();
       knownLog = {};
-      if (!foreign && data.owner && (decksToSend.length || docsToSend.length || rows.length)) {
+      // only into an empty account: when the server already has decks or documents another browser did the import, and a second one would make every one twice
+      const accountEmpty = server.decks.length === 0 && data.docs.length === 0;
+      if (!foreign && data.owner && accountEmpty && (decksToSend.length || docsToSend.length || rows.length)) {
         const items = decksToSend.map((d) => ({ localId: d.id, ...deckToServerNoId(d), archivedAt: d.archivedAt ?? null, deletedAt: d.deletedAt ?? null }));
         for (const chunk of chunkBySize(items, 50, 150_000)) await importDecksRemote(chunk);
         for (const chunk of chunkBySize(docsToSend, 200, 150_000)) {

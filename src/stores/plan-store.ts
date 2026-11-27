@@ -8,7 +8,7 @@ import type { Lifecycle } from "@/lib/archive";
 import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
-import type { PlanFilter, PlanStatus, PlanTask, Quote } from "@/types/nexus";
+import type { PlanFilter, PlanPriority, PlanStatus, PlanTask, Quote } from "@/types/nexus";
 
 type PlanState = {
   /** Persisted. */
@@ -44,7 +44,9 @@ type PlanActions = {
   /** Adds a copy (open, subtasks unticked) and returns its id. */
   duplicateTask: (id: string) => string | null;
   /** Single entry point for status changes (table pill, tick box and detail dialog all call it). */
-  setStatus: (id: string, status: PlanStatus) => void;
+  setStatus: (id: string, status: PlanStatus, statusKey?: string | null) => void;
+  /** Sets the priority: `prioKey` is the id of one the person made (then `prio` stays "mid"), or none for the built-in one. */
+  setPrio: (id: string, prio: PlanPriority, prioKey?: string | null) => void;
   toggleStar: (id: string) => void;
   /** Tick box: Xong ↔ Chưa bắt đầu. */
   toggleDone: (id: string) => void;
@@ -123,14 +125,16 @@ export const usePlan = create<PlanState & PlanActions>()(
           set((s) => ({ tasks: [...s.tasks, copy] }));
           return copy.id;
         },
-        setStatus: (id, status) => {
+        setStatus: (id, status, statusKey = null) => {
           const before = get().tasks.find((t) => t.id === id)?.status;
           if (before === undefined) return;
-          patch(id, () => ({ status }));
+          // Becoming Xong stamps the time ("Nhìn lại" counts tasks per day from it); moving between statuses that count as Xong keeps it.
+          patch(id, (t) => ({ status, statusKey, doneAt: status !== "done" ? null : before === "done" ? (t.doneAt ?? null) : new Date().toISOString() }));
           // The streak counts a day when a task becomes Xong; leaving Xong never takes a counted day back.
           if (status === "done" && before !== "done") useStreak.getState().recordTaskDone(id);
           else if (status !== "done" && before === "done") useStreak.getState().unrecordTask(id);
         },
+        setPrio: (id, prio, prioKey = null) => patch(id, () => ({ prio, prioKey })),
         toggleStar: (id) => patch(id, (t) => ({ star: !t.star })),
         toggleDone: (id) => get().setStatus(id, get().tasks.find((t) => t.id === id)?.status === "done" ? "todo" : "done"),
         setLifecycle: (id, p) => patch(id, () => p),

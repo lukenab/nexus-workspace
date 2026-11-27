@@ -78,12 +78,12 @@ describe("the first sync as a person", () => {
     expect(useStreak.getState().todayTaskIds).toEqual(["habit:srv-1", "some-task", "habit:ghost"]);
     expect(hasUnsyncedHabits()).toBe(false);
   });
-  it("does not send what the server already has", async () => {
+  it("imports nothing when the server already has habits (another browser did it): the old copy is kept aside, so nothing is made twice", async () => {
     useHabits.setState({ habits: [habit("same"), habit("new-local")] });
-    api.importHabitsRemote.mockResolvedValue({ habits: [{ localId: "new-local", id: "srv-9" }] });
-    api.fetchAllHabits.mockResolvedValue([server("same"), server("srv-9")]);
-    await apply({ owner: true, habits: [server("same")] });
-    expect(api.importHabitsRemote.mock.calls[0][0].map((h: { localId: string }) => h.localId)).toEqual(["new-local"]);
+    await apply({ owner: true, habits: [server("srv-1")] });
+    expect(api.importHabitsRemote).not.toHaveBeenCalled();
+    expect(backup).toHaveBeenCalledWith("nexus-habits-backup-unsynced", expect.stringContaining("new-local"));
+    expect(ids()).toEqual(["srv-1"]);
   });
   it("sends nothing for somebody who is not the owner: their old copy is kept aside and they start with the server's list", async () => {
     useHabits.setState({ habits: [habit("old-1")] });

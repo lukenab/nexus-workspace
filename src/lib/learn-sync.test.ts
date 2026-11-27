@@ -50,7 +50,7 @@ describe("a deck as the server and the browser see it", () => {
   });
   it("shows a document with its file flag and the time it was added", () => {
     const s: ServerDoc = { id: "f1", name: "Đề cương.pdf", subjectId: null, ext: "PDF", sizeBytes: 10, hasFile: true, status: "ready", createdAt: "2026-11-20T00:00:00.000Z" };
-    expect(docFromServer(s)).toEqual({ id: "f1", name: "Đề cương.pdf", subjectId: null, ext: "PDF", addedAt: Date.parse("2026-11-20T00:00:00.000Z"), hasFile: true });
+    expect(docFromServer(s)).toEqual({ id: "f1", name: "Đề cương.pdf", subjectId: null, ext: "PDF", addedAt: Date.parse("2026-11-20T00:00:00.000Z"), hasFile: true, size: 10 });
   });
 });
 

@@ -1,21 +1,20 @@
 "use client";
 
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { Icon } from "@/components/icon";
-import { pillClass } from "@/components/plan-table/pills";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ICONS } from "@/config/icons";
+import type { CSSProperties } from "react";
 import { subjectPillStyle } from "@/components/plan-table/course-badge";
-import { PRIORITY_LABEL, PRIORITY_ORDER, STATUS_LABEL, STATUS_ORDER } from "@/config/plan";
-import { SUBJECT_COPY, SUBJECT_NAME_MAX } from "@/config/subjects";
+import { OptionPicker, type ColorChoice, type PickerEditor, type PickerOption, type Tone } from "@/components/plan-table/option-picker";
+import { OPTION_COLORS, optionHex, STATUS_GROUP_LABEL } from "@/config/plan-options";
+import { SUBJECT_COPY, SUBJECT_MESSAGES, SUBJECT_PALETTE } from "@/config/subjects";
 import { useSubjectList } from "@/hooks/use-subjects";
-import { cn } from "@/lib/utils";
+import { prioOf, prioOptions, statusOf, statusOptions, type OptionView } from "@/lib/plan-options";
+import { pillColors } from "@/lib/subjects";
+import { changePrioOption, changeStatusOption, deletePrioOption, deleteStatusOption } from "@/stores/plan-option-actions";
+import { usePlanOptions } from "@/stores/plan-options-store";
+import { usePlan } from "@/stores/plan-store";
 import { useSubjects } from "@/stores/subjects-store";
-import type { PlanPriority, PlanStatus } from "@/types/nexus";
-
-/** How an option is colored: one of the [data-course|status|prio] pill rules, plus optional inline variables. */
-type Tone = { attr: "data-course" | "data-status" | "data-prio"; key: string; style?: CSSProperties };
-type FieldOption = { value: string; label: string; tone: Tone };
+import { useUi } from "@/stores/ui-store";
+import type { PlanPriority, PlanStatus, PlanTask } from "@/types/nexus";
+import type { OptionColor, StatusGroup } from "@/types/plan-options";
 
 /** Props every field select takes. */
 type SelectUi = {
@@ -26,265 +25,174 @@ type SelectUi = {
   className?: string;
 };
 
-const toneProps = (t: Tone) => ({ [t.attr]: t.key, style: t.style });
-
-/** ArrowUp/Down/Home/End move between the menu's buttons. */
-function onMenuKeys(e: KeyboardEvent<HTMLElement>) {
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-nav]")];
-  const i = items.indexOf(document.activeElement as HTMLButtonElement);
-  if (i < 0) return;
-  e.preventDefault();
-  const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : i + (e.key === "ArrowDown" ? 1 : -1);
-  items[Math.max(0, Math.min(items.length - 1, next))]?.focus();
-}
-
-type FieldSelectProps = SelectUi & {
-  value: string;
-  options: FieldOption[];
-  onChange: (value: string) => void;
-  /** Field name for screen readers ("Môn", "Trạng thái", "Ưu tiên"). */
-  label: string;
-  /** Show the colored dot inside the trigger pill (status). */
-  triggerDot?: boolean;
-  /** Adds the "+ Môn mới…" entry that turns the menu into a name input. */
-  addNew?: { label: string; placeholder: string; onAdd: (name: string) => { ok: true; value: string } | { ok: false; error: string } };
+/** Inline pill colors of an option the person made (the CSS reads --pill-bg / --pill-fg / --pill-dot). */
+const optionPillStyle = (color: OptionColor): CSSProperties => {
+  const hex = optionHex(color);
+  const { bg, fg } = pillColors(hex);
+  return { "--pill-bg": bg, "--pill-fg": fg, "--pill-dot": hex } as CSSProperties;
 };
 
-/**
- * Pill that opens a listbox right under it. Pill look is unchanged; the arrow shows on hover.
- * Enter/Space (or ↑/↓) open, ↑↓ Home End move, Enter picks, Esc closes and focus returns to the pill.
- */
-export function FieldSelect({
-  value,
-  options,
-  onChange,
-  label,
-  triggerDot,
-  addNew,
-  onEditingChange,
-  showArrow,
-  className,
-}: FieldSelectProps) {
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"list" | "new">("list");
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
-  // Scopes initial focus to THIS popup: another one may still be fading out in the DOM.
-  const popupRef = useRef<HTMLDivElement>(null);
-  const current = options.find((o) => o.value === value) ?? options[0];
+const toneOf = (field: "status" | "prio", o: OptionView): Tone => ({
+  attr: field === "status" ? "data-status" : "data-prio",
+  key: o.builtIn ? o.id : "custom",
+  style: o.builtIn || !o.color ? undefined : optionPillStyle(o.color),
+});
 
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    onEditingChange?.(next);
-    if (!next) {
-      setMode("list");
-      setDraft("");
-      setError(null);
-    }
+const GROUPS = (["todo", "doing", "done"] as StatusGroup[]).map((id) => ({ id, label: STATUS_GROUP_LABEL[id] }));
+const COLORS: ColorChoice[] = OPTION_COLORS;
+
+/** Trạng thái: the three built-in statuses and the ones the person made, which can be added, recolored and moved to another group. */
+export function StatusSelect({ task, ...ui }: SelectUi & { task: PlanTask }) {
+  const custom = usePlanOptions((s) => s.status);
+  const { setStatus } = usePlan.getState();
+  const views = statusOptions(custom);
+  const options: PickerOption[] = views.map((o) => ({ value: o.id, label: o.name, tone: toneOf("status", o), editable: !o.builtIn, group: o.group }));
+  const editor: PickerEditor = {
+    colors: COLORS,
+    read: (id) => {
+      const o = usePlanOptions.getState().status.find((x) => x.id === id);
+      return o ? { name: o.name, color: o.color, group: o.group } : null;
+    },
+    rename: (id, name) => {
+      const r = changeStatusOption(id, { name });
+      return r.ok ? null : r.error;
+    },
+    recolor: (id, color) => void changeStatusOption(id, { color: color as OptionColor }),
+    groups: GROUPS,
+    regroup: (id, group) => void changeStatusOption(id, { group: group as StatusGroup }),
+    remove: (id) => {
+      deleteStatusOption(id);
+      return null;
+    },
   };
-
-  const pick = (v: string) => {
-    onChange(v);
-    changeOpen(false);
-  };
-
-  const submitNew = () => {
-    const result = addNew?.onAdd(draft);
-    if (!result) return;
-    if (result.ok) pick(result.value);
-    else setError(result.error);
-  };
-
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
-      <PopoverTrigger
-        aria-haspopup="listbox"
-        aria-label={`${label}: ${current.label}. Bấm để đổi`}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            changeOpen(true);
-          }
-        }}
-        {...toneProps(current.tone)}
-        className={cn(
-          pillClass,
-          // before: grows the hit area to 44px tall without growing the pill.
-          "group/pill relative min-h-[30px] max-w-full cursor-pointer border-0 hover:brightness-95",
-          "before:absolute before:-inset-x-1 before:-inset-y-[7px] before:content-['']",
-          className,
-        )}
-      >
-        {triggerDot && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--pill-dot)" />}
-        <span className="min-w-0 truncate">{current.label}</span>
-        {/* Sits in the cell padding, so the pill keeps its width. */}
-        <Icon
-          d={ICONS.chevron}
-          size={11}
-          strokeWidth={2.5}
-          className={cn(
-            "pointer-events-none absolute top-1/2 left-full ml-0.5 -translate-y-1/2 text-muted transition-opacity motion-reduce:transition-none",
-            showArrow || open ? "opacity-100" : "opacity-0 group-hover/pill:opacity-100 group-focus-visible/pill:opacity-100",
-          )}
-        />
-      </PopoverTrigger>
-
-      <PopoverContent
-        ref={popupRef}
-        className="min-w-[188px] gap-0.5 p-1.5"
-        initialFocus={() => popupRef.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? true}
-        onKeyDown={onMenuKeys}
-      >
-        {mode === "list" ? (
-          <>
-            <div role="listbox" aria-label={label} className="flex flex-col gap-0.5">
-              {options.map((o) => {
-                const selected = o.value === value;
-                return (
-                  <button
-                    key={o.value || "__empty"}
-                    type="button"
-                    role="option"
-                    data-nav=""
-                    aria-selected={selected}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => pick(o.value)}
-                    className="flex min-h-10 w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-track focus-visible:bg-track focus-visible:outline-none"
-                  >
-                    <span {...toneProps(o.tone)} aria-hidden="true" className="pill-swatch size-2.5 shrink-0 rounded-full" />
-                    <span className="min-w-0 flex-auto truncate">{o.label}</span>
-                    {selected && <Icon d={ICONS.check} size={15} strokeWidth={2.5} className="shrink-0 text-live" />}
-                  </button>
-                );
-              })}
-            </div>
-            {addNew && (
-              <button
-                type="button"
-                data-nav=""
-                onClick={() => setMode("new")}
-                className="mt-0.5 flex min-h-10 w-full items-center rounded-[10px] border-0 border-t border-card-line bg-transparent px-2.5 text-left text-sm font-semibold text-muted hover:bg-track hover:text-ink focus-visible:bg-track focus-visible:outline-none"
-              >
-                {addNew.label}
-              </button>
-            )}
-          </>
-        ) : (
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitNew();
-            }}
-            className="flex flex-col gap-1.5 p-1"
-          >
-            <label htmlFor={`${errorId}-in`} className="sr-only">
-              Tên môn mới
-            </label>
-            <input
-              id={`${errorId}-in`}
-              autoFocus
-              value={draft}
-              maxLength={SUBJECT_NAME_MAX}
-              placeholder={addNew?.placeholder}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? errorId : undefined}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
-                // Back to the list instead of closing the popover.
-                e.preventDefault();
-                e.stopPropagation();
-                setMode("list");
-                setDraft("");
-                setError(null);
-              }}
-              className="min-h-10 w-full rounded-xl border border-card-line bg-card px-3 text-sm font-semibold text-ink aria-invalid:border-danger"
-            />
-            {error ? (
-              <p id={errorId} role="alert" className="m-0 text-xs font-semibold text-danger">
-                {error}
-              </p>
-            ) : (
-              <p className="m-0 text-xs text-muted">Enter để thêm · Esc để quay lại</p>
-            )}
-          </form>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-const STATUS_TONE = (s: PlanStatus): Tone => ({ attr: "data-status", key: s });
-const STATUS_OPTIONS: FieldOption[] = STATUS_ORDER.map((s) => ({ value: s, label: STATUS_LABEL[s], tone: STATUS_TONE(s) }));
-const PRIORITY_OPTIONS: FieldOption[] = PRIORITY_ORDER.map((p) => ({
-  value: p,
-  label: PRIORITY_LABEL[p],
-  tone: { attr: "data-prio", key: p },
-}));
-
-export function StatusSelect({ status, onChange, ...ui }: SelectUi & { status: PlanStatus; onChange: (s: PlanStatus) => void }) {
-  return (
-    <FieldSelect
+    <OptionPicker
       {...ui}
       label="Trạng thái"
       triggerDot
-      value={status}
-      options={STATUS_OPTIONS}
-      onChange={(v) => onChange(v as PlanStatus)}
+      value={statusOf(task, custom).id}
+      options={options}
+      onPick={(id) => {
+        const view = views.find((o) => o.id === id);
+        if (!view) return;
+        if (view.builtIn) setStatus(task.id, id as PlanStatus);
+        else setStatus(task.id, view.group!, id);
+      }}
+      groups={GROUPS}
+      create={{
+        onCreate: (name, group) => {
+          const r = usePlanOptions.getState().addStatus(name, (group as StatusGroup | undefined) ?? "todo");
+          return r.ok ? { ok: true, value: r.option.id } : r;
+        },
+      }}
+      editor={editor}
     />
   );
 }
 
-export function PrioritySelect({ prio, onChange, ...ui }: SelectUi & { prio: PlanPriority; onChange: (p: PlanPriority) => void }) {
+/** Ưu tiên: the three built-in priorities and the ones the person made. */
+export function PrioritySelect({ task, ...ui }: SelectUi & { task: PlanTask }) {
+  const custom = usePlanOptions((s) => s.prio);
+  const { setPrio } = usePlan.getState();
+  const views = prioOptions(custom);
+  const options: PickerOption[] = views.map((o) => ({ value: o.id, label: o.name, tone: toneOf("prio", o), editable: !o.builtIn }));
+  const editor: PickerEditor = {
+    colors: COLORS,
+    read: (id) => {
+      const o = usePlanOptions.getState().prio.find((x) => x.id === id);
+      return o ? { name: o.name, color: o.color } : null;
+    },
+    rename: (id, name) => {
+      const r = changePrioOption(id, { name });
+      return r.ok ? null : r.error;
+    },
+    recolor: (id, color) => void changePrioOption(id, { color: color as OptionColor }),
+    remove: (id) => {
+      deletePrioOption(id);
+      return null;
+    },
+  };
   return (
-    <FieldSelect
+    <OptionPicker
       {...ui}
       label="Ưu tiên"
-      value={prio}
-      options={PRIORITY_OPTIONS}
-      onChange={(v) => onChange(v as PlanPriority)}
+      value={prioOf(task, custom).id}
+      options={options}
+      onPick={(id) => {
+        const view = views.find((o) => o.id === id);
+        if (!view) return;
+        if (view.builtIn) setPrio(task.id, id as PlanPriority);
+        else setPrio(task.id, "mid", id);
+      }}
+      addLabel="Thêm mức ưu tiên"
+      create={{
+        onCreate: (name) => {
+          const r = usePlanOptions.getState().addPrio(name);
+          return r.ok ? { ok: true, value: r.option.id } : r;
+        },
+      }}
+      editor={editor}
     />
   );
 }
 
+/** The subject palette with names, for the color list of a subject (the stored value is the shade itself). */
+const SUBJECT_COLOR_NAMES = ["Tím", "Xanh lam", "Xanh lá", "Đỏ", "Vàng đất", "Xanh ngọc", "Hồng", "Xanh rêu"];
+const SUBJECT_COLORS: ColorChoice[] = SUBJECT_PALETTE.map((hex, i) => ({ id: hex, name: SUBJECT_COLOR_NAMES[i] ?? hex, hex }));
+
 /**
- * Môn: "Cá nhân", the subjects that are not archived (plus the task's own subject when it is archived, marked), and "+ Môn mới…".
+ * Môn: "Cá nhân", the subjects that are not archived (plus the task's own subject when it is archived, marked), and a box to type a new
+ * one. A subject can be renamed, recolored and removed from its ⋯ (the same rules as in Cài đặt → Môn học: one that has data is refused).
  * The value is the subject's id; "" is Cá nhân.
  */
 export function CourseSelect({ subjectId, onChange, ...ui }: SelectUi & { subjectId: string | null; onChange: (id: string | null) => void }) {
   const { active, byId } = useSubjectList();
-  const create = useSubjects((s) => s.create);
   const own = byId(subjectId);
   const listed = own && own.archivedAt ? [...active, own] : active;
-  const options: FieldOption[] = [
+  const options: PickerOption[] = [
     { value: "", label: SUBJECT_COPY.personal, tone: { attr: "data-course", key: "personal" } },
     ...listed.map((s) => ({
       value: s.id,
       label: s.archivedAt ? `${s.name} ${SUBJECT_COPY.archivedTag}` : s.name,
       tone: { attr: "data-course" as const, key: "subject", style: subjectPillStyle(s.color) },
+      editable: !s.archivedAt,
     })),
   ];
+  const editor: PickerEditor = {
+    colors: SUBJECT_COLORS,
+    read: (id) => {
+      const s = useSubjects.getState().subjects.find((x) => x.id === id);
+      return s ? { name: s.name, color: s.color } : null;
+    },
+    rename: (id, name) => {
+      const r = useSubjects.getState().rename(id, name);
+      return r.ok ? null : r.error;
+    },
+    recolor: (id, color) => void useSubjects.getState().setColor(id, color),
+    remove: (id) => {
+      const { remove, restore } = useSubjects.getState();
+      const r = remove(id);
+      if (!r.ok) return r.error;
+      useUi.getState().notify(SUBJECT_MESSAGES.removed(r.removed.name), 6000, { label: "Hoàn tác", run: () => restore(r.removed, r.index) });
+      if (subjectId === id) onChange(null);
+      return null;
+    },
+  };
   return (
-    <FieldSelect
+    <OptionPicker
       {...ui}
       label="Môn"
       value={own ? own.id : ""}
       options={options}
-      onChange={(v) => onChange(v || null)}
-      addNew={{
-        label: "+ Môn mới…",
-        placeholder: "Tên môn, ví dụ ABC123",
-        onAdd: (name) => {
-          const r = create(name);
+      onPick={(v) => onChange(v || null)}
+      addLabel="Thêm môn"
+      create={{
+        onCreate: (name) => {
+          const r = useSubjects.getState().create(name);
           return r.ok ? { ok: true, value: r.subject.id } : r;
         },
       }}
+      editor={editor}
     />
   );
 }

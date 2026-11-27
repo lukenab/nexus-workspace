@@ -115,14 +115,17 @@ describe("the first sync as a person", () => {
     expect(store()).toMatchObject({ syncedFor: "me", remote: true });
     expect(hasUnsyncedLearn()).toBe(false);
   });
-  it("does not send what the server already has", async () => {
-    useLearn.setState({ decks: [deck("same"), deck("new-local")] });
-    api.importDecksRemote.mockResolvedValue({ decks: [] });
-    api.fetchAllDecks.mockResolvedValue([serverDeck("same"), serverDeck("srv-9")]);
-    api.fetchDocuments.mockResolvedValue([]);
-    api.fetchTally.mockResolvedValue([]);
-    await apply({ owner: true, decks: [serverDeck("same")] });
-    expect(api.importDecksRemote.mock.calls[0][0].map((d: { localId: string }) => d.localId)).toEqual(["new-local"]);
+  it("imports nothing when the server already has decks or documents (another browser did it): the old copy is kept aside, so nothing is made twice", async () => {
+    useLearn.setState({ decks: [deck("same"), deck("new-local")], log: { [String(TODAY)]: { "": { n: 1, right: 1 } } } });
+    await apply({ owner: true, decks: [serverDeck("srv-1")] });
+    expect(api.importDecksRemote).not.toHaveBeenCalled();
+    expect(api.importTallyRemote).not.toHaveBeenCalled();
+    expect(backup).toHaveBeenCalledWith("nexus-learn-backup-unsynced", expect.stringContaining("new-local"));
+    expect(store().decks.map((d) => d.id)).toEqual(["srv-1"]);
+    useLearn.setState({ decks: [deck("x")], syncedFor: null, remote: false });
+    resetLearnSync();
+    await apply({ owner: true, docs: [serverDoc("f1")] });
+    expect(api.importDecksRemote).not.toHaveBeenCalled(); // a document alone is enough to say the account is not empty
   });
   it("sends nothing for somebody who is not the owner: their old material is kept aside and they start with the server's", async () => {
     useLearn.setState({ decks: [deck("old-1")], docs: [{ id: "f", name: "x.pdf", subjectId: null, ext: "PDF", addedAt: 1 }], log: { [String(TODAY)]: { "": { n: 1, right: 1 } } } });

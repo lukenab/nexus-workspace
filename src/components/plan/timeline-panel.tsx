@@ -6,7 +6,8 @@ import { CourseBadge } from "@/components/plan-table/course-badge";
 import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
 import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { buttonVariants } from "@/components/ui/button";
-import { STATUS_LABEL } from "@/config/plan";
+import { statusOf } from "@/lib/plan-options";
+import { usePlanOptions } from "@/stores/plan-options-store";
 import { isLate } from "@/lib/plan-date";
 import { cn } from "@/lib/utils";
 import type { useTodayView } from "@/hooks/use-today-view";
@@ -16,6 +17,7 @@ type Props = { view: ReturnType<typeof useTodayView>; onOpen: (id: string) => vo
 /** "Dòng thời gian hôm nay": today's tasks by time. Each card opens the task. */
 export function TimelinePanel({ view, onOpen }: Props) {
   const { now, groups } = view;
+  const customStatuses = usePlanOptions((s) => s.status);
   const today = groups?.today ?? [];
 
   return (
@@ -64,7 +66,7 @@ export function TimelinePanel({ view, onOpen }: Props) {
                   </span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
                     <CourseBadge subjectId={t.subjectId} />
-                    <span className="text-[13px] text-muted">{STATUS_LABEL[t.status]}</span>
+                    <span className="text-[13px] text-muted">{statusOf(t, customStatuses).name}</span>
                     <SubProgressChip subs={t.subs} />
                   </span>
                 </button>

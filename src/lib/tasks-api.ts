@@ -3,7 +3,7 @@ import type { PlanTask } from "@/types/nexus";
 
 /** A task as /api/tasks sends it; `links` are the ids of its notes. */
 export type ServerTask = PlanTask & { updatedAt: string; archivedAt: string | null; deletedAt: string | null };
-export type Fields = Pick<PlanTask, "title" | "subjectId" | "status" | "prio" | "date" | "time" | "note" | "star" | "subs" | "links">;
+export type Fields = Pick<PlanTask, "title" | "subjectId" | "status" | "prio" | "statusKey" | "prioKey" | "date" | "time" | "note" | "star" | "subs" | "links" | "doneAt">;
 
 export const fetchMe = () => apiFetch<{ userId: string; owner: boolean }>("/api/me");
 

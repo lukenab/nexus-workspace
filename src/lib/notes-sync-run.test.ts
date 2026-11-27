@@ -119,13 +119,13 @@ describe("the first sync as a person", () => {
     await apply({ owner: true });
     expect(usePlan.getState().tasks[0].links).toEqual([]);
   });
-  it("does not send what the server already has", async () => {
-    useNotes.setState({ notes: [note("same"), note("new-local")] });
-    api.importNotesRemote.mockResolvedValue({ notes: [{ localId: "new-local", id: "srv-9" }] });
-    api.fetchAllNotes.mockResolvedValue([server("same"), server("srv-9")]);
-    api.fetchCategories.mockResolvedValue([]);
-    await apply({ owner: true, notes: [server("same")] });
-    expect(api.importNotesRemote.mock.calls[0][0].map((n: { localId: string }) => n.localId)).toEqual(["new-local"]);
+  it("imports nothing when the server already has notes (another browser did it): the old copy is kept aside, so nothing is made twice", async () => {
+    useNotes.setState({ notes: [note("same"), note("new-local")], categories: [INBOX_CATEGORY, cat("swd")] });
+    await apply({ owner: true, notes: [server("srv-1")] });
+    expect(api.importNotesRemote).not.toHaveBeenCalled();
+    expect(api.importCategoriesRemote).not.toHaveBeenCalled();
+    expect(backup).toHaveBeenCalledWith("nexus-notes-backup-unsynced", expect.stringContaining("new-local"));
+    expect(ids()).toEqual(["srv-1"]);
   });
   it("sends nothing for somebody who is not the owner: their old copy is kept aside and they start with the server's list", async () => {
     useNotes.setState({ notes: [note("old-1")], categories: [INBOX_CATEGORY, cat("swd")] });
@@ -147,6 +147,18 @@ describe("the first sync as a person", () => {
   it("makes no backup when there was nothing to keep", async () => {
     await apply({ notes: [server("srv-1")] });
     expect(backup).not.toHaveBeenCalledWith(expect.stringContaining("nexus-notes-backup"), expect.anything());
+  });
+});
+
+describe("a category named Hộp thư on the server", () => {
+  it("is not shown next to the real Hộp thư; its notes are in Hộp thư, and the server's category is cleared for each", async () => {
+    useNotes.setState({ syncedFor: "me" });
+    await apply({ notes: [server("a", { categoryId: "ghost" }), server("b", { categoryId: "swd" })], categories: [cat("ghost", "Hộp thư"), cat("swd", "SWD392")] });
+    expect(store().categories.map((c) => c.name)).toEqual(["Hộp thư", "SWD392"]);
+    expect(store().notes.map((n) => [n.id, n.cat])).toEqual([["a", "inbox"], ["b", "swd"]]);
+    await advance(100);
+    expect(api.patchNoteRemote).toHaveBeenCalledTimes(1);
+    expect(api.patchNoteRemote).toHaveBeenCalledWith("a", { categoryId: null }, "2026-11-26T10:00:00.000Z");
   });
 });
 

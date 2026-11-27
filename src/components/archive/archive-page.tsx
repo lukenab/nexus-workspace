@@ -94,14 +94,11 @@ export function ArchivePage() {
         </div>
       </div>
 
-      <p className="m-0 px-6 pt-3.5 pb-1 text-[13px] leading-normal text-muted">{ARCHIVE_COPY.note}</p>
-
       <div role="tabpanel" id="ar-panel" aria-labelledby={`ar-tab-${tab}`}>
         {emptyAll ? (
           <div className="flex flex-col items-center gap-2.5 px-6 pt-11 pb-[52px] text-center">
             <Icon d="M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4" size={44} strokeWidth={1.5} className="text-accent" />
             <div className="text-base font-extrabold">{ARCHIVE_COPY.empty}</div>
-            <p className="m-0 max-w-[380px] text-sm leading-normal text-muted">{ARCHIVE_COPY.emptyHint}</p>
           </div>
         ) : shown.length === 0 ? (
           <p className="m-0 px-6 pt-2 pb-5 text-sm text-muted">{emptyText}</p>

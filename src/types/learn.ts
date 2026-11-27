@@ -45,6 +45,8 @@ export type LearnDoc = {
   addedAt: number;
   /** With a server: a file is stored for it and can be opened. */
   hasFile?: boolean;
+  /** With a server: size of the stored file in bytes. */
+  size?: number;
 };
 
 /** What was reviewed on one day for one subject. */

@@ -76,12 +76,13 @@ describe("the first sync as a person", () => {
     expect(backup).not.toHaveBeenCalledWith(expect.stringContaining("nexus-plan-backup"), expect.anything());
     expect(hasUnsyncedChanges()).toBe(false);
   });
-  it("does not send what the server already has", async () => {
+  it("imports nothing when the server already has tasks (another browser did it): the old copy is kept aside, so nothing is made twice", async () => {
     usePlan.setState({ tasks: [task("same-id"), task("new-local")] });
-    api.importTasksRemote.mockResolvedValue({ tasks: [{ localId: "new-local", id: "srv-9" }] });
-    api.fetchAllTasks.mockResolvedValue([server("same-id"), server("srv-9")]);
-    await applyServerTasks({ userId: "me", owner: true, tasks: [server("same-id")] });
-    expect(api.importTasksRemote.mock.calls[0][0].map((t: { localId: string }) => t.localId)).toEqual(["new-local"]);
+    await applyServerTasks({ userId: "me", owner: true, tasks: [server("srv-1")] });
+    expect(api.importTasksRemote).not.toHaveBeenCalled();
+    expect(backup).toHaveBeenCalledWith("nexus-plan-backup-unsynced", expect.stringContaining("new-local"));
+    expect(ids()).toEqual(["srv-1"]);
+    expect(store().syncedFor).toBe("me");
   });
   it("sends nothing for somebody who is not the owner: their old browser copy is kept aside and they start with the server's list", async () => {
     usePlan.setState({ tasks: [task("old-1"), task("old-2")] });
@@ -156,7 +157,7 @@ describe("sending changes", () => {
     usePlan.getState().toggleStar("a");
     await advance(700);
     expect(api.patchTaskRemote).toHaveBeenCalledTimes(1);
-    expect(api.patchTaskRemote.mock.calls[0][1]).toEqual({ status: "done", star: true, subs: [{ t: "x", done: true }] });
+    expect(api.patchTaskRemote.mock.calls[0][1]).toEqual({ status: "done", star: true, subs: [{ t: "x", done: true }], doneAt: expect.any(String) });
   });
   it("sends a delete, treats 'already gone' as done, and sends nothing when the task came back before the pause (Hoàn tác)", async () => {
     await connected(server("a"), server("b"));
