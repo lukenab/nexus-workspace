@@ -376,6 +376,21 @@ export const reviewTally = pgTable(
   ],
 );
 
+/** Minutes of focus (the Pomodoro timer) on one day, the number behind "đã tập trung bao lâu" in Nexa's summary. One row per person and day. */
+export const focusTally = pgTable(
+  "focus_tally",
+  {
+    userId: owner(),
+    day: date("day", { mode: "string" }).notNull(),
+    minutes: integer("minutes").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    index("focus_tally_user_idx").on(t.userId),
+    check("focus_tally_minutes_check", sql`${t.minutes} between 1 and 1440`),
+  ],
+);
+
 /**
  * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
  * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
@@ -438,6 +453,7 @@ export const USER_TABLES = [
   deckItems,
   documents,
   reviewTally,
+  focusTally,
   gmailConnections,
   gmailItems,
 ] as const;
