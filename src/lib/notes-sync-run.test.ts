@@ -150,6 +150,18 @@ describe("the first sync as a person", () => {
   });
 });
 
+describe("a category named Hộp thư on the server", () => {
+  it("is not shown next to the real Hộp thư; its notes are in Hộp thư, and the server's category is cleared for each", async () => {
+    useNotes.setState({ syncedFor: "me" });
+    await apply({ notes: [server("a", { categoryId: "ghost" }), server("b", { categoryId: "swd" })], categories: [cat("ghost", "Hộp thư"), cat("swd", "SWD392")] });
+    expect(store().categories.map((c) => c.name)).toEqual(["Hộp thư", "SWD392"]);
+    expect(store().notes.map((n) => [n.id, n.cat])).toEqual([["a", "inbox"], ["b", "swd"]]);
+    await advance(100);
+    expect(api.patchNoteRemote).toHaveBeenCalledTimes(1);
+    expect(api.patchNoteRemote).toHaveBeenCalledWith("a", { categoryId: null }, "2026-11-26T10:00:00.000Z");
+  });
+});
+
 describe("splitting a big import", () => {
   it("makes calls of at most 100 notes and about 180 KB", () => {
     const small = Array.from({ length: 250 }, (_, i) => ({ i }));

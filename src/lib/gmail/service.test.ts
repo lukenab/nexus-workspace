@@ -229,18 +229,18 @@ describe("what to do with an email", () => {
     ]);
     const [stored] = (await listNotes(t.db, A)).filter((n) => n.id === note!.id);
     expect(stored).toMatchObject({ source: "gmail", title: "Subject of email 12" });
-    const inbox = (await listCategories(t.db, A)).find((c) => c.name === "Hộp thư");
-    expect(inbox?.id).toBe(stored.categoryId);
+    // Hộp thư is where notes with no category are: no category is made for it
+    expect(stored.categoryId).toBeNull();
     expect(await countItems(t.db, A)).toEqual({ pending: 9, saved: 1, skipped: 0 });
     // saving it again is a 404 (it is not pending any more)
     expect(await saveItem(deps(A), email.id)).toBeNull();
   });
 
-  it("the Hộp thư category is created once, however many emails are saved", async () => {
+  it("never makes a category named Hộp thư, however many emails are saved", async () => {
     const items = await withEmails();
     await saveItem(deps(A), items[0].id);
     await saveItem(deps(A), items[1].id);
-    expect((await listCategories(t.db, A)).filter((c) => c.name === "Hộp thư")).toHaveLength(1);
+    expect((await listCategories(t.db, A)).filter((c) => c.name === "Hộp thư")).toHaveLength(0);
   });
 
   it("skip, save all and skip all stay inside the person's own emails", async () => {

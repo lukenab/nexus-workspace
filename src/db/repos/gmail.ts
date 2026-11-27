@@ -1,6 +1,5 @@
 import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
-import { NOTE_CATEGORIES, INBOX_ID } from "@/config/notes";
-import { gmailConnections, gmailItems, noteCategories, notes } from "@/db/schema";
+import { gmailConnections, gmailItems, notes } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
 import { isUuid, withUser } from "@/db/with-user";
 import { emailToNote, formatReceived } from "@/lib/gmail/note";
@@ -107,22 +106,7 @@ export async function listPending(db: Db, userId: string): Promise<PendingEmail[
   });
 }
 
-/** The person's "Hộp thư" category, created if it does not exist yet. */
-async function inboxCategoryId(tx: Tx, userId: string): Promise<string> {
-  const inbox = NOTE_CATEGORIES.find((c) => c.id === INBOX_ID)!;
-  const [found] = await tx.select({ id: noteCategories.id }).from(noteCategories).where(and(eq(noteCategories.userId, userId), eq(noteCategories.name, inbox.name)));
-  if (found) return found.id;
-  const [created] = await tx
-    .insert(noteCategories)
-    .values({ userId, name: inbox.name, color: inbox.color, position: 0 })
-    .onConflictDoNothing()
-    .returning({ id: noteCategories.id });
-  if (created) return created.id;
-  const [again] = await tx.select({ id: noteCategories.id }).from(noteCategories).where(and(eq(noteCategories.userId, userId), eq(noteCategories.name, inbox.name)));
-  return again.id;
-}
-
-/** Saves one pending email inside an open transaction: makes the note, marks the email saved. null when it is not a pending email of this person. */
+/** Saves one pending email inside an open transaction: makes the note (in Hộp thư: a note with no category), marks the email saved. null when it is not a pending email of this person. */
 async function saveOne(tx: Tx, userId: string, id: string, now: Date): Promise<SavedNote | null> {
   const [item] = await tx
     .select()
@@ -133,7 +117,7 @@ async function saveOne(tx: Tx, userId: string, id: string, now: Date): Promise<S
   const content = emailToNote({ from: item.fromName, subject: item.subject, snippet: item.snippet }, formatReceived(item.receivedAt, now));
   const [note] = await tx
     .insert(notes)
-    .values({ userId, categoryId: await inboxCategoryId(tx, userId), title: content.title, blocks: content.blocks, source: "gmail" })
+    .values({ userId, categoryId: null, title: content.title, blocks: content.blocks, source: "gmail" })
     .returning({ id: notes.id });
   await tx.update(gmailItems).set({ status: "saved", noteId: note.id }).where(and(eq(gmailItems.id, id), eq(gmailItems.userId, userId)));
   return { id: note.id, title: content.title, blocks: content.blocks };
