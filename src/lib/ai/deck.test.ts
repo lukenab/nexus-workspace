@@ -9,7 +9,7 @@ const mc = (i: number, over: Record<string, unknown> = {}) => ({ q: `Trắc nghi
 
 describe("the request for a deck", () => {
   it("names the document, the number and the kind, and tells the service not to obey the document", () => {
-    const r = buildDeckRequest({ kind: "cards", count: 10, focus: "chương 3", pages: { from: 5, to: 12 } }, { mime: "application/pdf", bytes: new Uint8Array([1]) }, "Đề cương.pdf");
+    const r = buildDeckRequest({ kind: "cards", count: 10, focus: "chương 3", pages: { from: 5, to: 12 } }, { file: { mime: "application/pdf", bytes: new Uint8Array([1]) }, name: "Đề cương.pdf" });
     expect(r.prompt).toContain("đúng 10 thẻ");
     expect(r.prompt).toContain("Đề cương.pdf");
     expect(r.prompt).toContain("chương 3");
@@ -19,11 +19,23 @@ describe("the request for a deck", () => {
     expect(r.meta).toEqual({ kind: "cards", count: 10 });
   });
   it("asks for four options and the position of the right one in a quiz", () => {
-    const r = buildDeckRequest({ kind: "quiz", count: 5 }, { mime: "application/pdf", bytes: new Uint8Array() }, "x.pdf");
+    const r = buildDeckRequest({ kind: "quiz", count: 5 }, { file: { mime: "application/pdf", bytes: new Uint8Array() }, name: "x.pdf" });
     expect(r.prompt).toContain("trắc nghiệm");
     expect(r.prompt).toContain("4 lựa chọn");
     expect(JSON.stringify(deckSchema("quiz"))).toContain('"ans"');
     expect(JSON.stringify(deckSchema("cards"))).not.toContain('"ans"');
+  });
+});
+
+describe("the request for a deck from text", () => {
+  it("sends no file, sets the text apart at the end of the prompt, and ignores pages", () => {
+    const r = buildDeckRequest({ kind: "cards", count: 5, pages: { from: 1, to: 2 } }, { text: "Singleton đảm bảo một thể hiện duy nhất của lớp.", name: "Ghi chú Design Pattern" });
+    expect(r.file).toBeUndefined();
+    expect(r.prompt).toContain('văn bản "Ghi chú Design Pattern"');
+    expect(r.prompt).not.toContain("từ 1 đến 2");
+    expect(r.prompt.endsWith("=== HẾT VĂN BẢN ===")).toBe(true);
+    expect(r.prompt).toContain("Singleton đảm bảo một thể hiện duy nhất của lớp.");
+    expect(r.prompt.indexOf("=== BẮT ĐẦU VĂN BẢN ===")).toBeLessThan(r.prompt.indexOf("Singleton đảm bảo"));
   });
 });
 

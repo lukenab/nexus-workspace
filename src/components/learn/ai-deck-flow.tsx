@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { AI_COUNTS, AI_FOCUS_MAX } from "@/config/ai";
-import { AI_COPY, KIND_LABEL, START_EASE } from "@/config/learn";
+import { AI_COUNTS, AI_FOCUS_MAX, AI_TEXT_MAX, AI_TEXT_MIN } from "@/config/ai";
+import { AI_COPY, KIND_LABEL, LEARN_COPY, START_EASE } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useSubjectList } from "@/hooks/use-subjects";
-import { giveAiConsentRemote, startDeckJobRemote, type AiStatus, type DeckDraft } from "@/lib/ai-api";
+import { giveAiConsentRemote, startDeckJobRemote, type AiStatus, type DeckDraft, type StartInput } from "@/lib/ai-api";
 import { waitForJob } from "@/lib/ai-poll";
 import { ApiClientError } from "@/lib/api/client";
+import { live } from "@/lib/archive";
+import { noteToText } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
+import { useNotes } from "@/stores/notes-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, DeckKind, LearnItem } from "@/types/learn";
 
@@ -42,10 +45,16 @@ export function AiDeckFlow({ docId, today, status, onStatus, onCreated }: Props)
   const docs = useLearn((s) => s.docs);
   const addDeck = useLearn((s) => s.addDeck);
   const notify = useUi((s) => s.notify);
-  const { byId } = useSubjectList();
+  const { byId, active } = useSubjectList();
+  const notes = useNotes((s) => s.notes);
   // Only a document with a file there can be read by the AI.
   const usable = docs.filter((d) => d.hasFile);
+  const myNotes = live(notes).filter((n) => noteToText(n).length > 0);
+  const [source, setSource] = useState<"doc" | "text" | "note">(docId || usable.length > 0 ? "doc" : "text");
   const [chosen, setChosen] = useState(docId && usable.some((d) => d.id === docId) ? docId : (usable[0]?.id ?? ""));
+  const [text, setText] = useState("");
+  const [noteId, setNoteId] = useState(myNotes[0]?.id ?? "");
+  const [subjectId, setSubjectId] = useState<string | null>(null);
   const [kind, setKind] = useState<DeckKind>("cards");
   const [count, setCount] = useState<number>(AI_COUNTS[1]);
   const [focus, setFocus] = useState("");
@@ -62,23 +71,34 @@ export function AiDeckFlow({ docId, today, status, onStatus, onCreated }: Props)
   }, []);
 
   const doc = usable.find((d) => d.id === chosen);
+  const note = myNotes.find((n) => n.id === noteId);
+  const noteText = note ? noteToText(note) : "";
+  // what is sent when the source is text: the pasted text, or the note
+  const sourceText = (source === "text" ? text : noteText).trim();
+  const textBad = source !== "doc" && (sourceText.length < AI_TEXT_MIN || sourceText.length > AI_TEXT_MAX);
+  const ready = source === "doc" ? !!doc : !textBad;
   const left = Math.max(0, status.deck.limit - status.deck.used);
-  const paged = doc ? ["PDF", "PPTX"].includes(doc.ext.toUpperCase()) : false;
+  const paged = source === "doc" && doc ? ["PDF", "PPTX"].includes(doc.ext.toUpperCase()) : false;
   const pages = paged && from && to ? { from: Number(from), to: Number(to) } : undefined;
   const pagesBad = paged && ((from !== "" && to === "") || (from === "" && to !== "") || (pages !== undefined && (!(pages.from >= 1) || !(pages.to >= pages.from))));
 
+  const sourceName = source === "doc" ? (doc?.name ?? "") : source === "note" ? (note?.title.trim() || "Ghi chú") : "Văn bản";
   const start = async () => {
-    if (!doc || busy) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     try {
       if (!status.consent) await giveAiConsentRemote();
-      const { job } = await startDeckJobRemote({ documentId: doc.id, kind, count, ...(focus.trim() ? { focus: focus.trim() } : {}), ...(pages ? { pages } : {}) });
+      const input: StartInput =
+        source === "doc"
+          ? { documentId: doc!.id, kind, count, ...(focus.trim() ? { focus: focus.trim() } : {}), ...(pages ? { pages } : {}) }
+          : { text: sourceText, name: sourceName.slice(0, 80), kind, count, ...(focus.trim() ? { focus: focus.trim() } : {}) };
+      const { job } = await startDeckJobRemote(input);
       setStep({ name: "working" });
       onStatus();
       const outcome = await waitForJob(job.id, stopped.current);
       if (!outcome) return;
-      setStep(outcome.kind === "done" ? { name: "review", draft: outcome.draft, subjectId: doc.subjectId } : { name: "failed", message: outcome.message });
+      setStep(outcome.kind === "done" ? { name: "review", draft: outcome.draft, subjectId: source === "doc" ? doc!.subjectId : subjectId } : { name: "failed", message: outcome.message });
       onStatus();
     } catch (e) {
       setError(e instanceof ApiClientError ? e.message : AI_COPY.failed);
@@ -98,7 +118,7 @@ export function AiDeckFlow({ docId, today, status, onStatus, onCreated }: Props)
         <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
           <span aria-hidden="true" className="size-9 animate-spin rounded-full border-[3px] border-track border-t-accent motion-reduce:animate-none" />
           <p id="ai-working" className="m-0 text-[15px] font-bold">
-            {AI_COPY.working(doc?.name ?? "")}
+            {AI_COPY.working(source === "doc" ? sourceName : "")}
           </p>
           <p className="m-0 max-w-[340px] text-[13px] leading-normal text-muted">{AI_COPY.workingNote}</p>
         </div>
@@ -130,21 +150,71 @@ export function AiDeckFlow({ docId, today, status, onStatus, onCreated }: Props)
   return (
     <DialogContent aria-describedby="lr-gen-note" className="w-[min(500px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
       <div className="flex items-center justify-between gap-3">
-        <DialogTitle className="m-0 text-xl font-extrabold">Tạo bộ thẻ từ tài liệu</DialogTitle>
+        <DialogTitle className="m-0 text-xl font-extrabold">Tạo bộ thẻ bằng AI</DialogTitle>
         <DialogCloseButton className="size-11" />
       </div>
 
-      <label className="flex flex-col gap-1.5 text-[13px] font-bold">
-        Nguồn
-        <select value={chosen} disabled={busy} onChange={(e) => setChosen(e.target.value)} className={FIELD}>
-          {usable.length === 0 && <option value="">{AI_COPY.noFileDocs}</option>}
-          {usable.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} ({byId(d.subjectId)?.name ?? SUBJECT_COPY.noSubject})
-            </option>
+      <div role="group" aria-label="Nguồn" className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-bold">Nguồn</span>
+        <div className="flex flex-wrap gap-1.5">
+          {([["doc", "Tài liệu"], ["text", "Văn bản"], ["note", "Ghi chú"]] as const).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={source === k} disabled={busy} className={CHOICE} onClick={() => setSource(k)}>
+              {label}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
+
+      {source === "doc" && (
+        <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+          Tài liệu
+          <select value={chosen} disabled={busy} onChange={(e) => setChosen(e.target.value)} className={FIELD}>
+            {usable.length === 0 && <option value="">{AI_COPY.noFileDocs}</option>}
+            {usable.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({byId(d.subjectId)?.name ?? SUBJECT_COPY.noSubject})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {source === "text" && (
+        <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+          {AI_COPY.textLabel}
+          <textarea value={text} maxLength={AI_TEXT_MAX + 1000} disabled={busy} rows={7} onChange={(e) => setText(e.target.value)} placeholder={AI_COPY.textHint} className={cn(FIELD, "min-h-[150px] resize-y py-2.5 leading-normal")} />
+          <span className={cn("text-xs font-normal", text.trim().length > AI_TEXT_MAX ? "text-danger" : "text-muted")}>{AI_COPY.textCount(text.trim().length, AI_TEXT_MIN, AI_TEXT_MAX)}</span>
+        </label>
+      )}
+
+      {source === "note" && (
+        <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+          Ghi chú
+          <select value={noteId} disabled={busy} onChange={(e) => setNoteId(e.target.value)} className={FIELD}>
+            {myNotes.length === 0 && <option value="">{AI_COPY.noNotes}</option>}
+            {myNotes.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.title.trim() || "Ghi chú chưa có tên"}
+              </option>
+            ))}
+          </select>
+          {note && <span className={cn("text-xs font-normal", noteText.length > AI_TEXT_MAX ? "text-danger" : "text-muted")}>{AI_COPY.textCount(noteText.length, AI_TEXT_MIN, AI_TEXT_MAX)}</span>}
+        </label>
+      )}
+
+      {source !== "doc" && (
+        <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+          {LEARN_COPY.subject}
+          <select value={subjectId ?? ""} disabled={busy} onChange={(e) => setSubjectId(e.target.value || null)} className={FIELD}>
+            <option value="">{SUBJECT_COPY.noSubject}</option>
+            {active.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <div role="group" aria-label="Loại bộ thẻ" className="flex flex-col gap-1.5">
         <span className="text-[13px] font-bold">Loại</span>
@@ -208,9 +278,9 @@ export function AiDeckFlow({ docId, today, status, onStatus, onCreated }: Props)
         </p>
       )}
       <p id="lr-gen-note" className="m-0 text-[13px] leading-normal text-muted">
-        {AI_COPY.left(left, status.deck.limit)} {AI_COPY.note(status.maxBytes / 1024 / 1024)}
+        {AI_COPY.left(left, status.deck.limit)} {source === "doc" ? AI_COPY.note(status.maxBytes / 1024 / 1024) : AI_COPY.noteText}
       </p>
-      <Button variant="primary" className="min-h-12 text-[15px]" disabled={busy || !doc || left === 0 || pagesBad || (!status.consent && !agreed)} onClick={start}>
+      <Button variant="primary" className="min-h-12 text-[15px]" disabled={busy || !ready || left === 0 || pagesBad || (!status.consent && !agreed)} onClick={start}>
         {busy ? "Đang gửi…" : left === 0 ? AI_COPY.noneLeft : AI_COPY.create}
       </Button>
     </DialogContent>
@@ -235,7 +305,7 @@ function Review({ draft, subjectId, today, onBack, onSave }: { draft: DeckDraft;
   };
 
   return (
-    <DialogContent aria-describedby="ai-review-note" className="flex max-h-[min(88dvh,760px)] w-[min(620px,calc(100%-32px))] flex-col gap-3.5 p-[22px_22px_24px]">
+    <DialogContent aria-describedby="ai-review-note" className="flex max-h-[min(88dvh,760px)] w-[min(620px,calc(100%-32px))] flex-col gap-3.5 overflow-hidden p-[22px_22px_24px]">
       <div className="flex items-center justify-between gap-3">
         <DialogTitle className="m-0 text-xl font-extrabold">{AI_COPY.reviewTitle}</DialogTitle>
         <DialogCloseButton className="size-11" />
@@ -247,7 +317,7 @@ function Review({ draft, subjectId, today, onBack, onSave }: { draft: DeckDraft;
         Tên bộ thẻ
         <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} className={FIELD} />
       </label>
-      <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-0" aria-label="Các mục AI đã tạo">
+      <ul className="m-0 flex min-h-0 flex-1 shrink! list-none flex-col gap-2 overflow-y-auto p-0" aria-label="Các mục AI đã tạo">
         {rows.map((r, i) => (
           <li key={r.id} className={cn("rounded-[14px] border border-card-line bg-card p-3", !r.keep && "opacity-55")}>
             <div className="flex items-start gap-2.5">

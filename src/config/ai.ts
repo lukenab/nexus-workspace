@@ -4,6 +4,9 @@
 export const AI_COUNTS = [5, 10, 20] as const;
 /** The biggest document sent to the AI service (the file is sent inside the request). */
 export const AI_DOC_MAX_BYTES = 10 * 1024 * 1024;
+/** Pasted text, or a note: at least this much to make cards from, at most this much (characters). */
+export const AI_TEXT_MIN = 40;
+export const AI_TEXT_MAX = 30_000;
 /** "Tập trung vào…" (a chapter, a topic). */
 export const AI_FOCUS_MAX = 200;
 export const AI_DECK_MAX_OUTPUT_TOKENS = 8192;

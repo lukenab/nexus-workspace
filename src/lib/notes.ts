@@ -21,3 +21,14 @@ export function filterNotes(notes: Note[], cat: string, query: string): Note[] {
     (n) => (cat === "all" || n.cat === cat) && (!q || `${n.title} ${notePreview(n)}`.toLowerCase().includes(q)),
   );
 }
+
+/** The text of a note, for making cards from it: the title, then each block (a to-do list as "- [x] …" lines). */
+export function noteToText(n: Note): string {
+  const parts: string[] = [];
+  if (n.title.trim()) parts.push(`# ${n.title.trim()}`);
+  for (const b of n.blocks) {
+    if (b.k === "check") parts.push(b.items.map((i) => `- [${i.done ? "x" : " "}] ${i.t}`).join("\n"));
+    else if (b.text.trim()) parts.push(b.text.trim());
+  }
+  return parts.join("\n\n").trim();
+}

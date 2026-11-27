@@ -1,10 +1,10 @@
-import { AI_COUNTS, AI_DOC_MAX_BYTES, aiEnabled, aiEnv, aiErrorMessage } from "@/config/ai";
+import { AI_COUNTS, AI_DOC_MAX_BYTES, AI_TEXT_MAX, AI_TEXT_MIN, aiEnabled, aiEnv, aiErrorMessage } from "@/config/ai";
 import { addTokens, createJob, endJob, getJob, giveAiConsent, hasAiConsent, releaseUse, reserveUse, spentThisMonth, startJob, STALE_JOB_MS, usedToday, type AiKind } from "@/db/repos/ai";
 import { getDocumentKey } from "@/db/repos/learn";
 import type { Db } from "@/db/types";
 import { NotFoundError } from "@/db/errors";
 import { ApiError } from "@/lib/api/errors";
-import { buildDeckRequest, parseDeck, TooFewItems, type DeckAsk, type DeckDraft } from "@/lib/ai/deck";
+import { buildDeckRequest, parseDeck, TooFewItems, type DeckAsk, type DeckDraft, type DeckSource } from "@/lib/ai/deck";
 import { buildExplainRequest, parseExplain, type ExplainAsk } from "@/lib/ai/explain";
 import { AiProviderError, type AiProvider } from "@/lib/ai/types";
 import { captureError } from "@/lib/observability";
@@ -29,7 +29,8 @@ export type AiStatus = {
 
 export type JobView = { id: string; status: "queued" | "running" | "done" | "failed"; result?: DeckDraft; error?: { code: string; message: string } };
 
-export type StartInput = { documentId: string; kind: "cards" | "quiz"; count: number; focus?: string; pages?: { from: number; to: number } };
+/** Cards are made from a document of the person's (`documentId`) or from text (pasted, or a note), never both. `name` is only a title for the text. */
+export type StartInput = { documentId?: string; text?: string; name?: string; kind: "cards" | "quiz"; count: number; focus?: string; pages?: { from: number; to: number } };
 
 /**
  * Where the document is read from: the bucket. The fake provider (tests and trying the screens) does not read the file, so without a
@@ -81,23 +82,38 @@ async function take(db: Db, userId: string, kind: AiKind, limit: number): Promis
   }
 }
 
-/** Checks the document and makes the job. The work itself is `runDeckJob`, started by the route after it has answered. */
+/**
+ * Checks the source (a document of the person's, or some text) and makes the job. The work itself is `runDeckJob`, started by the
+ * route after it has answered. The text of a pasted text or a note is not kept in the job: the route hands it to `runDeckJob` directly.
+ */
 export async function startDeckJob(db: Db, userId: string, input: StartInput): Promise<JobView> {
   await ensureAllowed(db, userId);
-  const doc = await getDocumentKey(db, userId, input.documentId);
-  if (!doc) throw new NotFoundError("document");
-  if (doc.status !== "ready") throw new ApiError("ai_document", "Tài liệu chưa tải lên xong.");
-  if (!mimeOfKey(doc.key)) throw new ApiError("ai_document", "Loại tài liệu này chưa dùng được để tạo thẻ.");
-  if (doc.sizeBytes > AI_DOC_MAX_BYTES) throw new ApiError("ai_document", `Tài liệu lớn quá (${Math.ceil(doc.sizeBytes / 1024 / 1024)} MB). Tạo thẻ dùng được tài liệu tới ${AI_DOC_MAX_BYTES / 1024 / 1024} MB.`);
+  if (input.text !== undefined) {
+    const len = input.text.trim().length;
+    if (len < AI_TEXT_MIN) throw new ApiError("ai_document", `Văn bản ngắn quá: cần ít nhất ${AI_TEXT_MIN} ký tự để tạo thẻ.`);
+    if (len > AI_TEXT_MAX) throw new ApiError("ai_document", `Văn bản dài quá (tối đa ${AI_TEXT_MAX.toLocaleString("vi-VN")} ký tự). Hãy chọn một phần ngắn hơn hoặc dùng tài liệu.`);
+  } else {
+    const doc = input.documentId ? await getDocumentKey(db, userId, input.documentId) : null;
+    if (!doc) throw new NotFoundError("document");
+    if (doc.status !== "ready") throw new ApiError("ai_document", "Tài liệu chưa tải lên xong.");
+    if (!mimeOfKey(doc.key)) throw new ApiError("ai_document", "Loại tài liệu này chưa dùng được để tạo thẻ.");
+    if (doc.sizeBytes > AI_DOC_MAX_BYTES) throw new ApiError("ai_document", `Tài liệu lớn quá (${Math.ceil(doc.sizeBytes / 1024 / 1024)} MB). Tạo thẻ dùng được tài liệu tới ${AI_DOC_MAX_BYTES / 1024 / 1024} MB.`);
+  }
   await take(db, userId, "deck", aiEnv().dailyLimit);
-  const job = await createJob(db, userId, { documentId: input.documentId, kind: input.kind, count: input.count, focus: input.focus ?? null, pages: input.pages ?? null });
+  const job = await createJob(db, userId, {
+    ...(input.text !== undefined ? { source: "text", chars: input.text.trim().length, name: input.name ?? null } : { documentId: input.documentId }),
+    kind: input.kind,
+    count: input.count,
+    focus: input.focus ?? null,
+    pages: input.pages ?? null,
+  });
   return { id: job.id, status: "queued" };
 }
 
 const PROVIDER_CODES = new Set(["busy", "blocked", "unreadable", "budget", "failed"]);
 
 /** Does the work of a job and ends it, done or failed (a failed job gives its use back). Never throws. */
-export async function runDeckJob(db: Db, store: ObjectStore, provider: AiProvider, userId: string, jobId: string): Promise<void> {
+export async function runDeckJob(db: Db, store: ObjectStore, provider: AiProvider, userId: string, jobId: string, text?: string): Promise<void> {
   const fail = async (code: string) => {
     if (await endJob(db, userId, jobId, { status: "failed", errorCode: code })) await releaseUse(db, userId, "deck");
   };
@@ -105,23 +121,34 @@ export async function runDeckJob(db: Db, store: ObjectStore, provider: AiProvide
     if (!(await startJob(db, userId, jobId))) return;
     const job = await getJob(db, userId, jobId);
     if (!job) return;
-    const p = job.params as { documentId?: string; kind?: "cards" | "quiz"; count?: number; focus?: string | null; pages?: { from: number; to: number } | null };
+    const p = job.params as { documentId?: string; source?: string; name?: string | null; kind?: "cards" | "quiz"; count?: number; focus?: string | null; pages?: { from: number; to: number } | null };
     const ask: DeckAsk = { kind: p.kind === "quiz" ? "quiz" : "cards", count: p.count ?? 10, ...(p.focus ? { focus: p.focus } : {}), ...(p.pages ? { pages: p.pages } : {}) };
-    const doc = p.documentId ? await getDocumentKey(db, userId, p.documentId) : null;
-    const mime = doc ? mimeOfKey(doc.key) : null;
-    if (!doc || !mime) return void (await fail("document"));
-
-    let bytes: Uint8Array;
-    try {
-      bytes = await store.read(doc.key, AI_DOC_MAX_BYTES);
-    } catch (error) {
-      captureError(error, { where: "ai read document" });
-      return void (await fail("document"));
+    let source: DeckSource;
+    let fileTitle: string;
+    if (p.source === "text") {
+      // the text came with the request (it is not kept in the job); a job started elsewhere has none
+      if (text === undefined) return void (await fail("document"));
+      const name = (p.name ?? "").trim().slice(0, 80) || "Văn bản";
+      source = { text: text.trim(), name };
+      fileTitle = name;
+    } else {
+      const doc = p.documentId ? await getDocumentKey(db, userId, p.documentId) : null;
+      const mime = doc ? mimeOfKey(doc.key) : null;
+      if (!doc || !mime) return void (await fail("document"));
+      let bytes: Uint8Array;
+      try {
+        bytes = await store.read(doc.key, AI_DOC_MAX_BYTES);
+      } catch (error) {
+        captureError(error, { where: "ai read document" });
+        return void (await fail("document"));
+      }
+      source = { file: { mime, bytes }, name: doc.name };
+      fileTitle = doc.name.replace(/\.[^./\\]+$/, "");
     }
 
     let response;
     try {
-      response = await provider.generate(buildDeckRequest(ask, { mime, bytes }, doc.name));
+      response = await provider.generate(buildDeckRequest(ask, source));
     } catch (error) {
       if (error instanceof AiProviderError) {
         if (error.tokens) await addTokens(db, userId, "deck", error.tokens).catch(() => undefined);
@@ -134,7 +161,7 @@ export async function runDeckJob(db: Db, store: ObjectStore, provider: AiProvide
 
     let draft: DeckDraft;
     try {
-      draft = parseDeck(response.json, ask, doc.name.replace(/\.[^./\\]+$/, ""));
+      draft = parseDeck(response.json, ask, fileTitle);
     } catch (error) {
       if (error instanceof TooFewItems) return void (await fail("too_few"));
       throw error;

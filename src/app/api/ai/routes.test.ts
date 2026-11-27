@@ -216,6 +216,61 @@ describe("making a deck", () => {
   });
 });
 
+describe("making a deck from text (pasted, or a note)", () => {
+  const TEXT = "Singleton là một mẫu thiết kế đảm bảo một lớp chỉ có duy nhất một thể hiện và cung cấp một điểm truy cập toàn cục tới nó.";
+  const startText = (who: string, over: Record<string, unknown> = {}) => {
+    as(who);
+    return decksRoute(req("POST", { text: TEXT, kind: "cards", count: 5, ...over }));
+  };
+  it("makes the cards from the text: no file goes to the service, the text is in the prompt, and it is not kept in the job", async () => {
+    await agree(A);
+    const seen: AiRequest[] = [];
+    setAiProviderForTests({ name: "spy", generate: async (r) => (seen.push(r), { json: { title: "Singleton", items: Array.from({ length: 5 }, (_, i) => ({ q: `Q${i}?`, a: `A${i}` })) }, tokens: { in: 5, out: 5 } }) });
+    const res = await startText(A, { name: "Ghi chú Design Pattern" });
+    expect(res.status).toBe(202);
+    const { job: made } = await json(res);
+    await settle();
+    expect((await job(A, made.id)).status).toBe("done");
+    expect(seen).toHaveLength(1);
+    expect(seen[0].file).toBeUndefined();
+    expect(seen[0].prompt).toContain(TEXT);
+    expect(seen[0].prompt).toContain("Ghi chú Design Pattern");
+    await t.asOwner();
+    const stored = JSON.stringify(((await t.client.query("select params from ai_jobs where id = $1", [made.id])) as { rows: { params: unknown }[] }).rows[0].params);
+    await t.asApp();
+    expect(stored).not.toContain("Singleton");
+    expect(stored).toContain('"source":"text"');
+    expect((await status(A)).deck.used).toBe(1);
+  });
+  it("refuses text that is too short or too long before taking a use, and a request with neither a document nor text", async () => {
+    await agree(A);
+    expect((await json(await startText(A, { text: "ngắn quá" }))).error).toMatchObject({ code: "ai_document", message: expect.stringContaining("ít nhất 40") });
+    expect((await json(await startText(A, { text: "x".repeat(30_001) }))).error.message).toContain("dài quá");
+    as(A);
+    expect((await decksRoute(req("POST", { kind: "cards", count: 5 }))).status).toBe(422);
+    expect((await status(A)).deck.used).toBe(0);
+  });
+  it("gives the use back when the service fails, like a document does", async () => {
+    await agree(A);
+    setAiProviderForTests({ name: "busy", generate: async () => { throw new AiProviderError("busy"); } });
+    const made = await json(await startText(A));
+    await settle();
+    expect(await job(A, made.job.id)).toMatchObject({ status: "failed", error: { code: "busy" } });
+    expect((await status(A)).deck.used).toBe(0);
+  });
+  it("counts in the same daily limit as documents, and needs consent", async () => {
+    expect((await startText(B)).status).toBe(403);
+    await agree(B);
+    for (let i = 0; i < 3; i++) {
+      (globalThis as unknown as { __nexusLimiter?: unknown }).__nexusLimiter = new MemoryLimiter();
+      expect((await startText(B)).status).toBe(202);
+    }
+    (globalThis as unknown as { __nexusLimiter?: unknown }).__nexusLimiter = new MemoryLimiter();
+    expect((await startText(B)).status).toBe(429);
+    await settle();
+  });
+});
+
 describe("the daily limit", () => {
   it("allows the number set and then answers 429 with the words, and the next person still has theirs", async () => {
     await agree(A);
