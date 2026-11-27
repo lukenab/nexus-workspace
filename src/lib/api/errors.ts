@@ -6,7 +6,7 @@ import { ForbiddenError, UnauthorizedError } from "@/lib/auth/errors";
  * One error shape for every /api route: `{ "error": { "code", "message", "fields"? } }`, the message in Vietnamese and never
  * a detail of the inside (no SQL, no stack, no table names). `fields` maps a field to what is wrong with it.
  */
-export type ApiErrorCode = "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "validation" | "rate_limited" | "unavailable" | "internal" | "ai_consent" | "ai_limit" | "ai_budget" | "ai_document";
+export type ApiErrorCode = "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "validation" | "rate_limited" | "unavailable" | "internal";
 
 const STATUS: Record<ApiErrorCode, number> = {
   bad_request: 400,
@@ -18,10 +18,6 @@ const STATUS: Record<ApiErrorCode, number> = {
   rate_limited: 429,
   unavailable: 503,
   internal: 500,
-  ai_consent: 403,
-  ai_limit: 429,
-  ai_budget: 503,
-  ai_document: 422,
 };
 const MESSAGE: Record<ApiErrorCode, string> = {
   bad_request: "Yêu cầu không hợp lệ.",
@@ -33,10 +29,6 @@ const MESSAGE: Record<ApiErrorCode, string> = {
   rate_limited: "Bạn thao tác quá nhanh. Hãy thử lại sau ít giây.",
   unavailable: "Dịch vụ chưa sẵn sàng.",
   internal: "Có lỗi xảy ra. Hãy thử lại sau.",
-  ai_consent: "Bạn cần đồng ý gửi nội dung tới dịch vụ AI trước.",
-  ai_limit: "Bạn đã dùng hết lượt AI hôm nay.",
-  ai_budget: "Tính năng AI tạm nghỉ vì đã hết ngân sách của tháng này.",
-  ai_document: "Không dùng được tài liệu này.",
 };
 
 export class ApiError extends Error {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { CreateDeckDialog } from "@/components/learn/create-deck-dialog";
 import { DeckEditor, type EditorRequest } from "@/components/learn/deck-editor";
 import { DecksTab } from "@/components/learn/decks-tab";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
@@ -11,7 +10,6 @@ import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, EDIT_COPY, LEARN_COPY, LEARN_TABS } from "@/config/learn";
-import { useAiStatus } from "@/hooks/use-ai-status";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
@@ -30,7 +28,6 @@ export function LearnPage() {
   const removeDoc = useLearn((s) => s.removeDoc);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
-  const ai = useAiStatus();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<LearnTab>("review");
@@ -38,7 +35,6 @@ export function LearnPage() {
   const [subjectOpen, setSubjectOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [removing, setRemoving] = useState<LearnDoc | null>(null);
-  const [gen, setGen] = useState<{ id: number; docId: string | null } | null>(null);
   const [editor, setEditor] = useState<EditorRequest>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -97,15 +93,6 @@ export function LearnPage() {
     startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }));
   };
 
-  const openCreate = (docId: string | null = null) => {
-    runs.current += 1;
-    setGen({ id: runs.current, docId });
-  };
-  const onCreated = (deck: Deck) => {
-    setGen(null);
-    if (activeSubject !== ALL_SUBJECTS && activeSubject !== deck.subjectId) setSubject(deck.subjectId ?? ALL_SUBJECTS);
-    selectTab("decks");
-  };
   /** With a server the person picks a real file; the file goes to the private bucket (lib/documents-upload.ts). */
   const onAddDoc = () => {
     if (hasServer) {
@@ -148,7 +135,6 @@ export function LearnPage() {
     }
     setRemoving(null);
   };
-  const makeQuestions = (doc: LearnDoc) => openCreate(doc.id);
   const onCreateSubject = (name: string) => {
     const result = createSubject(name);
     if (!result.ok) {
@@ -195,8 +181,8 @@ export function LearnPage() {
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
         {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} />}
-        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onCreate={() => openCreate()} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} aiOn={ai.status !== null} />}
-        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onMakeQuestions={makeQuestions} onOpen={onOpenDoc} onRemove={setRemoving} />}
+        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} />}
+        {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onOpen={onOpenDoc} onRemove={setRemoving} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
 
@@ -210,13 +196,7 @@ export function LearnPage() {
         today={today}
         onClose={() => setEditor(null)}
         onSaved={onSaved}
-        aiOn={ai.status !== null}
-        onAi={() => {
-          setEditor(null);
-          openCreate();
-        }}
       />
-      <CreateDeckDialog request={gen} today={today} onClose={() => setGen(null)} onCreated={onCreated} />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What a card or a question must look like, whoever made it: the AI, an import or the person typing. One place, so the three agree.
+ * What a card or a question must look like, whoever made it: an import or the person typing. One place, so the two agree.
  * `checkItem` takes what was given (any shape) and returns the clean item, or null when it cannot be used.
  */
 
@@ -9,8 +9,6 @@ export type DraftItem = { q: string; a: string; ex?: string; src?: string; opts?
 export type ItemKind = "cards" | "quiz";
 
 export type Limits = { q: number; a: number; opt: number; ex: number; src: number; minOpts: number; maxOpts: number };
-/** What the AI is asked for: short, one idea each, always four options. */
-export const AI_LIMITS: Limits = { q: 300, a: 600, opt: 200, ex: 400, src: 60, minOpts: 4, maxOpts: 4 };
 /** What a deck may hold when a person writes or imports it (the server's own limits are a little wider). */
 export const FULL_LIMITS: Limits = { q: 2000, a: 4000, opt: 500, ex: 4000, src: 60, minOpts: 2, maxOpts: 6 };
 
@@ -43,5 +41,3 @@ export function checkItem(kind: ItemKind, raw: unknown, limits: Limits, opts: { 
   return { q, a, ...(ex ? { ex } : {}), ...(src ? { src } : {}) };
 }
 
-/** A key to tell whether two questions are the same one: case, accents and punctuation do not count. */
-export const foldKey = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

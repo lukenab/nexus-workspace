@@ -141,6 +141,13 @@
       "when": 1795763527374,
       "tag": "0019_ai_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795782431026,
+      "tag": "0020_drop_ai",
+      "breakpoints": true
     }
   ]
 }

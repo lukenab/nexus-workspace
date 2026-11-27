@@ -30,22 +30,18 @@ type Props = {
   onClose: () => void;
   /** A deck was saved (made or changed). */
   onSaved: (deck: Deck, created: boolean) => void;
-  /** "Tạo bằng AI": the editor closes and the AI dialog opens. */
-  onAi: () => void;
-  /** Whether the AI button is offered (there is a server with AI on). */
-  aiOn: boolean;
 };
 
 /** Writing a deck by hand, as Quizlet's "Tạo bộ thẻ" page does: a name, a list of cards each with a term and a definition (or a question with options), "Nhập" to paste or load many at once, and "Lưu". */
-export function DeckEditor({ request, today, onClose, onSaved, onAi, aiOn }: Props) {
+export function DeckEditor({ request, today, onClose, onSaved }: Props) {
   return (
     <Dialog open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      {request && <Body key={request.id} deckId={request.deckId} today={today} onClose={onClose} onSaved={onSaved} onAi={onAi} aiOn={aiOn} />}
+      {request && <Body key={request.id} deckId={request.deckId} today={today} onClose={onClose} onSaved={onSaved} />}
     </Dialog>
   );
 }
 
-function Body({ deckId, today, onClose, onSaved, onAi, aiOn }: { deckId: string | null; today: number; onClose: () => void; onSaved: Props["onSaved"]; onAi: () => void; aiOn: boolean }) {
+function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; today: number; onClose: () => void; onSaved: Props["onSaved"] }) {
   const existing = useLearn((s) => (deckId ? s.decks.find((d) => d.id === deckId) : undefined));
   const addDeck = useLearn((s) => s.addDeck);
   const saveDeck = useLearn((s) => s.saveDeck);
@@ -163,11 +159,6 @@ function Body({ deckId, today, onClose, onSaved, onAi, aiOn }: { deckId: string 
                 <Button size="sm" onClick={() => setView("import")}>
                   {EDIT_COPY.import}
                 </Button>
-                {aiOn && !existing && (
-                  <Button size="sm" onClick={onAi}>
-                    {EDIT_COPY.ai}
-                  </Button>
-                )}
               </div>
             </div>
 

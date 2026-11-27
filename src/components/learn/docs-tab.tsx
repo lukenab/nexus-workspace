@@ -13,7 +13,6 @@ type Props = {
   subject: string;
   today: number;
   onAdd: () => void;
-  onMakeQuestions: (doc: LearnDoc) => void;
   /** Opens the file of a document (only offered when it has one). */
   onOpen: (doc: LearnDoc) => void;
   /** Removes a document (the page asks first). */
@@ -21,7 +20,7 @@ type Props = {
 };
 
 /** Tài liệu: search, add, and turn a document into questions. */
-export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions, onOpen, onRemove }: Props) {
+export function DocsTab({ docs, byId, subject, today, onAdd, onOpen, onRemove }: Props) {
   const [query, setQuery] = useState("");
   const shown = docs.filter((d) => inSubject(d.subjectId, subject) && (!query.trim() || matchesQuery(d.name, query)));
   return (
@@ -68,9 +67,6 @@ export function DocsTab({ docs, byId, subject, today, onAdd, onMakeQuestions, on
                     {LEARN_COPY.openDoc}
                   </button>
                 )}
-                <button type="button" className="lr-ghost" aria-label={`${LEARN_COPY.makeQuestions} từ ${doc.name}`} onClick={() => onMakeQuestions(doc)}>
-                  {LEARN_COPY.makeQuestions}
-                </button>
                 <button type="button" className="lr-ghost lr-ghost--danger" aria-label={`${LEARN_COPY.removeDoc} ${doc.name}`} onClick={() => onRemove(doc)}>
                   {LEARN_COPY.removeDoc}
                 </button>

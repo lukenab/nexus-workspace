@@ -1,5 +1,5 @@
-import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
-import type { Deck, DeckKind, Grade, LearnItem, ReviewLog } from "@/types/learn";
+import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM } from "@/config/learn";
+import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
 const DAY_MS = 86_400_000;
@@ -152,21 +152,6 @@ export const docKind = (ext: string): DocKind => ({ PDF: "pdf", DOCX: "docx", PP
 
 /** Name of a file without its extension. */
 export const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "");
-
-/** The few sample items the preview "generates" (real generation would come from the document). */
-export function sampleItems(deckId: string, title: string, kind: DeckKind, count: number, today: number): LearnItem[] {
-  return Array.from({ length: count }, (_, i) => {
-    const base = { id: crypto.randomUUID(), ease: START_EASE, ivl: 0, dueDay: today };
-    const n = i + 1;
-    if (kind === "cards") {
-      return { ...base, q: `Ý chính ${n} của “${title}”?`, a: `Nội dung mẫu ${n}. Khi làm thật, đáp án sẽ lấy từ tài liệu bạn chọn.` };
-    }
-    const right = (i * 3 + 1) % 4;
-    const wrongs = [1, 2, 3].map((k) => `Phương án sai ${k}`);
-    const opts = [...wrongs.slice(0, right), `Đáp án đúng của câu ${n}`, ...wrongs.slice(right)];
-    return { ...base, q: `Câu hỏi mẫu ${n} về “${title}”?`, a: `Đáp án đúng của câu ${n}`, opts, ans: right, ex: "Đây là nội dung mẫu của bản xem trước." };
-  });
-}
 
 /** "Hôm nay", "Hôm qua", "3 ngày trước", "Tuần trước", "3 tuần trước". */
 export function agoText(at: number, today: number): string {

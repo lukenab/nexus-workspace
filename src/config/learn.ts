@@ -2,7 +2,7 @@ import type { DeckKind, Grade, LearnTab } from "@/types/learn";
 
 export const LEARN_TABS: { id: LearnTab; label: string }[] = [
   { id: "review", label: "Ôn tập" },
-  { id: "decks", label: "Bộ thẻ" },
+  { id: "decks", label: "Flashcard" },
   { id: "docs", label: "Tài liệu" },
   { id: "progress", label: "Tiến độ" },
 ];
@@ -32,17 +32,12 @@ export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */
 export const CHART_DAYS = 7;
 
-export const GEN_COUNTS = [5, 10, 20] as const;
-/** The preview creates this many sample items whatever the count chosen. */
-export const GEN_SAMPLE_ITEMS = 5;
-export const GEN_DELAY_MS = 1200;
-
 export const LEARN_COPY = {
   panel: "Học tập",
   tabs: "Mục học tập",
   subject: "Môn",
   allSubjects: "Tất cả môn",
-  newDeck: "+ Bộ thẻ mới",
+  newDeck: "+ Flashcard mới",
   fromDoc: "+ Tạo từ tài liệu",
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
@@ -77,43 +72,6 @@ export const LEARN_COPY = {
   sessionDoneSub: (seen: number, right: number) => `Đã xem ${seen} mục, nhớ đúng ${right}.`,
   right: "Chính xác.",
   wrong: "Chưa đúng.",
-} as const;
-
-/** Making cards with AI (the dialog "Tạo bộ thẻ từ tài liệu" and "Giải thích thêm" in a session). */
-export const AI_COPY = {
-  create: "Tạo bằng AI",
-  optional: "(không bắt buộc)",
-  focusLabel: "Tập trung vào",
-  focusHint: "Ví dụ: chương 3, hoặc “thì hiện tại hoàn thành”",
-  pagesLabel: "Chỉ dùng trang (hoặc slide)",
-  pagesBad: "Nhập cả hai số, từ trang nhỏ đến trang lớn.",
-  noFileDocs: "Chưa có tài liệu nào có tệp",
-  noneLeft: "Hết lượt hôm nay",
-  left: (n: number, limit: number) => `Còn ${n}/${limit} lượt hôm nay.`,
-  note: (mb: number) => `Tài liệu tối đa ${mb} MB. Bạn sẽ xem lại và bỏ mục chưa đúng trước khi lưu.`,
-  consent: (provider: string) => `Tôi đồng ý gửi tài liệu tôi chọn tới ${provider} để tạo thẻ. Chỉ nội dung tài liệu được gửi, không kèm tên hay email của tôi.`,
-  workingTitle: "AI đang tạo bộ thẻ",
-  working: (name: string) => (name ? `Đang đọc “${name}”…` : "Đang đọc tài liệu…"),
-  workingNote: "Thường mất từ 20 đến 60 giây. Nếu bạn đóng cửa sổ này, kết quả sẽ không được giữ lại.",
-  failedTitle: "Chưa tạo được bộ thẻ",
-  failed: "Không tạo được bộ thẻ. Hãy thử lại. Lượt của bạn không bị tính.",
-  tooLong: "Việc tạo bộ thẻ mất quá lâu. Lượt của bạn sẽ được hoàn lại, hãy thử lại sau.",
-  tryAgain: "Thử lại",
-  reviewTitle: "Xem lại trước khi lưu",
-  reviewNote: "AI có thể sai hoặc hiểu lệch tài liệu. Hãy bỏ tick những mục chưa đúng và sửa chữ nếu cần. Mục nào có ghi nguồn thì đối chiếu được với tài liệu.",
-  save: (n: number) => (n === 0 ? "Chọn ít nhất một mục" : `Lưu ${n} mục`),
-  redo: "Tạo lại",
-  saved: (n: number) => `Đã tạo bộ thẻ gồm ${n} mục`,
-  textLabel: "Dán văn bản cần học",
-  textHint: "Dán ghi chép, đoạn sách, bài giảng…",
-  textCount: (n: number, min: number, max: number) => (n < min ? `${n.toLocaleString("vi-VN")} ký tự, cần ít nhất ${min}.` : n > max ? `${n.toLocaleString("vi-VN")} ký tự, vượt mức tối đa ${max.toLocaleString("vi-VN")}.` : `${n.toLocaleString("vi-VN")}/${max.toLocaleString("vi-VN")} ký tự`),
-  noNotes: "Chưa có ghi chú nào có nội dung",
-  noteText: "Bạn sẽ xem lại và bỏ mục chưa đúng trước khi lưu.",
-  explain: "Giải thích thêm",
-  explaining: "Đang giải thích…",
-  explainWarn: "AI có thể sai. Hãy đối chiếu với tài liệu của bạn.",
-  explainLeft: (n: number) => `Còn ${n} lượt giải thích hôm nay.`,
-  explainConsent: (provider: string) => `Nội dung của thẻ này sẽ được gửi tới ${provider} để giải thích. Đồng ý và giải thích`,
 } as const;
 
 /** Writing and importing decks by hand (the editor and "Nhập"). */

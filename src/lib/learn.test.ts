@@ -14,7 +14,6 @@ import {
   matchesQuery,
   nextEase,
   nextInterval,
-  sampleItems,
   studyTimeText,
   weekSeries,
   weekTotals,
@@ -163,17 +162,6 @@ describe("documents and sample generation", () => {
   it("drops the extension from a file name", () => {
     expect(baseName("Slide Design Pattern.pptx")).toBe("Slide Design Pattern");
     expect(baseName("no extension")).toBe("no extension");
-  });
-  it("makes sample cards and quiz items that are due today", () => {
-    const cards = sampleItems("g1", "Bài 1", "cards", 5, TODAY);
-    expect(cards).toHaveLength(5);
-    expect(cards.every((c) => c.dueDay === TODAY && c.ivl === 0 && !c.opts)).toBe(true);
-    const quiz = sampleItems("g2", "Bài 1", "quiz", 5, TODAY);
-    for (const q of quiz) {
-      expect(q.opts).toHaveLength(4);
-      expect(q.opts![q.ans!]).toBe(q.a);
-    }
-    expect(new Set([...cards, ...quiz].map((i) => i.id)).size).toBe(10);
   });
 });
 
