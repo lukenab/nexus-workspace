@@ -5,7 +5,7 @@ import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
-import { canChoose, dueIn, masteredIn, reviewDueIn } from "@/lib/learn";
+import { dueIn, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
@@ -19,12 +19,10 @@ type Props = {
   onStart: (deck: Deck, review: boolean) => void;
   /** "Sửa bộ thẻ": opens the editor. */
   onEdit: (deck: Deck) => void;
-  /** "Ôn trắc nghiệm": a round of multiple choice made from the cards. */
-  onQuiz: (deck: Deck) => void;
 };
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
-export function DeckRow({ deck, today, subject, onStart, onEdit, onQuiz }: Props) {
+export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
@@ -40,7 +38,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, onQuiz }: Props
         <span className="lr-sub">
           <span aria-hidden="true" className="lr-dot" style={subject ? ({ "--hc": subject.color } as CSSProperties) : undefined} />
           <span className="truncate">
-            {subject ? subject.name : SUBJECT_COPY.noSubject} · {KIND_LABEL[deck.kind]}
+            {subject ? subject.name : SUBJECT_COPY.noSubject} · {studyModes(deck).map((m) => (m === "quiz" ? KIND_LABEL.quiz : KIND_LABEL.cards)).join(", ")}
           </span>
         </span>
       </div>
@@ -71,7 +69,6 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, onQuiz }: Props
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
             <DropdownMenuItem onClick={() => onEdit(deck)}>{EDIT_COPY.editDeck}</DropdownMenuItem>
-            {canChoose(deck) && <DropdownMenuItem onClick={() => onQuiz(deck)}>{EDIT_COPY.quizFromCards}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -5,6 +5,7 @@ import {
   dueIn,
   isNew,
   reviewDueIn,
+  studyModes,
   canChoose,
   agoText,
   baseName,
@@ -229,5 +230,16 @@ describe("new items and what is due to review", () => {
     expect(reviewDueIn(deck(it0("1"), it0("2")), 100)).toBe(0);
     expect(dueIn(deck(it0("1"), it0("2")), 100)).toBe(2);
     expect(reviewDueIn(deck(it0("1"), it0("2", { ease: 2.3 }), it0("3", { ivl: 3, dueDay: 100 }), it0("4", { ivl: 3, dueDay: 105 })), 100)).toBe(2);
+  });
+});
+
+describe("the ways a deck can be studied", () => {
+  const card = (id: string, a: string) => ({ id, q: `q${id}`, a, ease: 2.5, ivl: 0, dueDay: 1 });
+  const mk = (kind: "cards" | "quiz", answers: string[]): Deck => ({ id: "d", subjectId: null, title: "T", kind, lastAt: 0, items: answers.map((a, i) => card(`i${i}`, a)) });
+  it("lists flashcard and multiple choice for a deck of cards with four different answers, flashcard alone for fewer, and multiple choice alone for a quiz", () => {
+    expect(studyModes(mk("cards", ["a", "b", "c", "d"]))).toEqual(["flashcard", "quiz"]);
+    expect(studyModes(mk("cards", ["a", "b", "c"]))).toEqual(["flashcard"]);
+    expect(studyModes(mk("cards", ["a", "a", "a", "a", "b"]))).toEqual(["flashcard"]);
+    expect(studyModes(mk("quiz", ["a", "b", "c", "d"]))).toEqual(["quiz"]);
   });
 });

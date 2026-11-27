@@ -11,11 +11,10 @@ type Props = {
   subject: string;
   onStart: (deck: Deck, review: boolean) => void;
   onEdit: (deck: Deck) => void;
-  onQuiz: (deck: Deck) => void;
 };
 
 /** Bộ thẻ: one row per deck (no card around each), and a way to make a new one from a document. */
-export function DecksTab({ decks, today, byId, subject, onStart, onEdit, onQuiz }: Props) {
+export function DecksTab({ decks, today, byId, subject, onStart, onEdit }: Props) {
   const shown = decks.filter((d) => inSubject(d.subjectId, subject));
   return (
     <div className="lr-body">
@@ -24,7 +23,7 @@ export function DecksTab({ decks, today, byId, subject, onStart, onEdit, onQuiz 
       ) : (
         <div className="lr-list">
           {shown.map((deck) => (
-            <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} onEdit={onEdit} onQuiz={onQuiz} />
+            <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} onEdit={onEdit} />
           ))}
         </div>
       )}

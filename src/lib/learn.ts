@@ -210,3 +210,9 @@ export function buildChoices(deck: Deck, rng: () => number = Math.random): Recor
   }
   return out;
 }
+
+/** The ways a deck can be studied, for the line under its name: a deck of cards can be a flashcard round and, with enough different answers, multiple choice; a quiz is multiple choice only. */
+export function studyModes(deck: Deck): ("flashcard" | "quiz")[] {
+  if (deck.kind === "quiz") return ["quiz"];
+  return canChoose(deck) ? ["flashcard", "quiz"] : ["flashcard"];
+}

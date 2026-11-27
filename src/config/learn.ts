@@ -9,7 +9,17 @@ export const LEARN_TABS: { id: LearnTab; label: string }[] = [
 
 export const ALL_SUBJECTS = "all";
 
-export const KIND_LABEL: Record<DeckKind, string> = { cards: "Thẻ ghi nhớ", quiz: "Trắc nghiệm" };
+export const KIND_LABEL: Record<DeckKind, string> = { cards: "Flashcard", quiz: "Trắc nghiệm" };
+
+/** Learning a deck that can be studied both ways: the window that asks how. */
+export const MODE_COPY = {
+  title: (review: boolean, deck: string) => `${review ? "Ôn" : "Học"} “${deck}”`,
+  ask: "Chọn cách bạn muốn học bộ này.",
+  flashcard: "Flashcard",
+  flashcardText: "Lật thẻ để xem đáp án rồi tự chấm mức nhớ: Quên, Khó, Nhớ, Dễ.",
+  quiz: "Trắc nghiệm",
+  quizText: "Mỗi thẻ có 4 lựa chọn, gồm đáp án đúng và 3 đáp án lấy từ các thẻ khác trong bộ.",
+} as const;
 
 export const GRADES: { grade: Grade; label: string }[] = [
   { grade: 0, label: "Quên" },
@@ -104,8 +114,6 @@ export const EDIT_COPY = {
   saved: (title: string) => `Đã lưu “${title}”`,
   tooMany: (max: number) => `Một bộ thẻ có tối đa ${max} mục.`,
   editDeck: "Sửa bộ thẻ",
-  quizFromCards: "Ôn trắc nghiệm",
-  quizFromCardsHint: "Cần ít nhất 4 thẻ có đáp án khác nhau.",
 } as const;
 
 export const IMPORT_COPY = {

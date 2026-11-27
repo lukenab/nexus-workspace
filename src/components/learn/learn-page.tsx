@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from "react";
 import { DeckEditor, type EditorRequest } from "@/components/learn/deck-editor";
+import { ModeDialog, type ModeRequest } from "@/components/learn/mode-dialog";
 import { DecksTab } from "@/components/learn/decks-tab";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
 import { DocsTab } from "@/components/learn/docs-tab";
@@ -9,13 +10,13 @@ import { ProgressTab } from "@/components/learn/progress-tab";
 import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
-import { ALL_SUBJECTS, EDIT_COPY, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS, MODE_COPY } from "@/config/learn";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
-import { buildChoices, buildQueue } from "@/lib/learn";
+import { buildChoices, buildQueue, canChoose } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
@@ -36,6 +37,7 @@ export function LearnPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [removing, setRemoving] = useState<LearnDoc | null>(null);
   const [editor, setEditor] = useState<EditorRequest>(null);
+  const [mode, setMode] = useState<ModeRequest>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -70,10 +72,19 @@ export function LearnPage() {
     setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}) });
   };
   /** A round of multiple choice made from the cards of a deck: every card, asked with its own answer among three of the others. */
-  const onQuiz = (deck: Deck) => {
+  const onQuiz = (deck: Deck, review = false) => {
     const made = buildChoices(deck);
     const keyed = Object.fromEntries(Object.entries(made).map(([itemId, c]) => [`${deck.id}/${itemId}`, c]));
-    startSession(`${deck.title} · ${EDIT_COPY.quizFromCards.toLowerCase()}`, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: true }).filter((e) => `${e.deckId}/${e.itemId}` in keyed), keyed);
+    startSession(`${deck.title} · ${MODE_COPY.quiz.toLowerCase()}`, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }).filter((e) => `${e.deckId}/${e.itemId}` in keyed), keyed);
+  };
+  /** "Học" or "Ôn" on a deck: a deck that can be studied both ways asks how; one that can only be studied one way goes straight in. */
+  const onStartDeck = (deck: Deck | null, review: boolean) => {
+    if (deck && canChoose(deck)) {
+      runs.current += 1;
+      setMode({ id: runs.current, deck, review });
+      return;
+    }
+    onStart(deck, review);
   };
   const openEditor = (deckId: string | null) => {
     runs.current += 1;
@@ -180,8 +191,8 @@ export function LearnPage() {
       </div>
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
-        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} />}
-        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStart} onEdit={(d) => openEditor(d.id)} onQuiz={onQuiz} />}
+        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} />}
+        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} />}
         {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onOpen={onOpenDoc} onRemove={setRemoving} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
@@ -191,6 +202,12 @@ export function LearnPage() {
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
+      <ModeDialog
+        request={mode}
+        onClose={() => setMode(null)}
+        onFlashcard={(deck, review) => (setMode(null), onStart(deck, review))}
+        onQuiz={(deck, review) => (setMode(null), onQuiz(deck, review))}
+      />
       <DeckEditor
         request={editor}
         today={today}
