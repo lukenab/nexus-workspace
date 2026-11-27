@@ -10,7 +10,6 @@ import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
-import { useAiStatus } from "@/hooks/use-ai-status";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
@@ -29,7 +28,6 @@ export function LearnPage() {
   const removeDoc = useLearn((s) => s.removeDoc);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
-  const ai = useAiStatus();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [tab, setTab] = useState<LearnTab>("review");
@@ -184,7 +182,7 @@ export function LearnPage() {
       </div>
 
       <input ref={fileInput} type="file" hidden accept={DOCUMENT_ACCEPT} aria-label="Chọn tài liệu" onChange={(e) => void onFilePicked(e.target.files?.[0])} />
-      <p className="m-0 px-[22px] pb-4 text-xs text-muted">{hasServer ? (ai.status ? LEARN_COPY.serverNoteAi : LEARN_COPY.serverNote) : LEARN_COPY.previewNote}</p>
+      {!hasServer && <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>}
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />

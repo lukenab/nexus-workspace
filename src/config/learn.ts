@@ -73,8 +73,6 @@ export const LEARN_COPY = {
   removeDocConfirm: "Xóa tài liệu",
   removingDoc: "Đang xóa…",
   docRemoved: (name: string) => `Đã xóa ${name}`,
-  serverNoteAi: "Bộ thẻ, tài liệu và số liệu ôn tập được lưu trên máy chủ. Câu hỏi tạo từ tài liệu do AI viết: hãy xem lại trước khi lưu.",
-  serverNote: "Bộ thẻ, tài liệu và số liệu ôn tập được lưu trên máy chủ. Câu hỏi tạo từ tài liệu hiện vẫn là nội dung mẫu, chưa có AI.",
   sessionDone: "Xong phiên học",
   sessionDoneSub: (seen: number, right: number) => `Đã xem ${seen} mục, nhớ đúng ${right}.`,
   right: "Chính xác.",
