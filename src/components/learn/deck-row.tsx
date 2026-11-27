@@ -5,7 +5,7 @@ import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
-import { canChoose, dueIn, masteredIn } from "@/lib/learn";
+import { canChoose, dueIn, masteredIn, reviewDueIn } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
@@ -15,7 +15,7 @@ type Props = {
   today: number;
   /** The deck's subject (it may be archived), null for none. */
   subject: Subject | null;
-  /** `review`: the deck has items due (so the button is "Ôn"); otherwise it is studied ahead ("Học"). */
+  /** `review`: the deck has items seen before that are due (so the button is "Ôn"); otherwise it is learnt or studied ahead ("Học"). */
   onStart: (deck: Deck, review: boolean) => void;
   /** "Sửa bộ thẻ": opens the editor. */
   onEdit: (deck: Deck) => void;
@@ -28,7 +28,8 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, onQuiz }: Props
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
-  const review = due > 0;
+  // "Ôn" when something seen before is due; a deck of new cards (or one with nothing due) is learnt: "Học"
+  const review = reviewDueIn(deck, today) > 0;
   const verb = review ? LEARN_COPY.review : LEARN_COPY.study;
   return (
     <div className="lr-row">

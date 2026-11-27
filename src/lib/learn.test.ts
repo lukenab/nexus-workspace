@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   addReview,
   buildChoices,
+  dueIn,
+  isNew,
+  reviewDueIn,
   canChoose,
   agoText,
   baseName,
@@ -210,5 +213,21 @@ describe("multiple choice made from cards", () => {
     const a = buildChoices(deck, () => 0.0).i0.opts;
     const b = buildChoices(deck, () => 0.99).i0.opts;
     expect(a).not.toEqual(b);
+  });
+});
+
+describe("new items and what is due to review", () => {
+  const it0 = (id: string, over: Partial<{ ease: number; ivl: number; dueDay: number }> = {}) => ({ id, q: "q", a: `a${id}`, ease: 2.5, ivl: 0, dueDay: 100, ...over });
+  const deck = (...items: ReturnType<typeof it0>[]): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items });
+
+  it("treats an item that was never answered as new, and one that was answered, even with Quên, as seen", () => {
+    expect(isNew(it0("1"))).toBe(true);
+    expect(isNew(it0("2", { ease: 2.3 }))).toBe(false); // Quên lowers the ease
+    expect(isNew(it0("3", { ivl: 2 }))).toBe(false); // Nhớ gives an interval
+  });
+  it("counts only what was seen before and is due as 'to review': a deck of new cards has none", () => {
+    expect(reviewDueIn(deck(it0("1"), it0("2")), 100)).toBe(0);
+    expect(dueIn(deck(it0("1"), it0("2")), 100)).toBe(2);
+    expect(reviewDueIn(deck(it0("1"), it0("2", { ease: 2.3 }), it0("3", { ivl: 3, dueDay: 100 }), it0("4", { ivl: 3, dueDay: 105 })), 100)).toBe(2);
   });
 });

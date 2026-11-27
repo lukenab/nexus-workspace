@@ -1,4 +1,4 @@
-import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM } from "@/config/learn";
+import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
 import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
@@ -50,6 +50,10 @@ export function intervalText(days: number): string {
 }
 
 export const dueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today)).length;
+/** Never answered yet: still where a new item starts (any answer moves the ease or the interval). */
+export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_EASE;
+/** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
+export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
 
 /** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */
