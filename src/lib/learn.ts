@@ -146,6 +146,10 @@ const strip = (s: string) =>
 /** Search that ignores case and Vietnamese accents ("de cuong" finds "Đề cương"). */
 export const matchesQuery = (text: string, query: string) => strip(text).includes(strip(query.trim()));
 
+/** The kind of a document, for the color of its badge ("ẢNH" is any image). */
+export type DocKind = "pdf" | "docx" | "pptx" | "img" | "other";
+export const docKind = (ext: string): DocKind => ({ PDF: "pdf", DOCX: "docx", PPTX: "pptx", ẢNH: "img" } as Record<string, DocKind>)[ext.toUpperCase()] ?? "other";
+
 /** Name of a file without its extension. */
 export const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "");
 

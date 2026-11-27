@@ -174,3 +174,13 @@ describe("documents and sample generation", () => {
     expect(new Set([...cards, ...quiz].map((i) => i.id)).size).toBe(10);
   });
 });
+
+describe("the color of a document's badge", () => {
+  it("has a kind for each type the screens show, whatever the letter case, and 'other' for anything else", async () => {
+    const { docKind } = await import("@/lib/learn");
+    expect(["PDF", "DOCX", "PPTX", "ẢNH"].map(docKind)).toEqual(["pdf", "docx", "pptx", "img"]);
+    expect(docKind("pdf")).toBe("pdf");
+    expect(docKind("ảnh")).toBe("img");
+    expect(docKind("ZIP")).toBe("other");
+  });
+});
