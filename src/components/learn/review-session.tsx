@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { ICONS } from "@/config/icons";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
@@ -43,6 +44,8 @@ type Run = {
   right: number;
   /** Items already put back once after "Quên". */
   again: string[];
+  /** The grade given to the item at each place of the queue (a card that was graded is not graded twice when the person goes back to it). */
+  graded: Record<number, Grade>;
 };
 
 const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
@@ -50,7 +53,7 @@ const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
 function SessionBody({ session, today, onClose }: { session: Session; today: number; onClose: () => void }) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
-  const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [] });
+  const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [], graded: {} });
 
   const total = session.queue.length;
   const done = run.pos >= run.queue.length;
@@ -72,9 +75,17 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
       right: current.right + (right ? 1 : 0),
       queue: again ? [...current.queue, entry] : current.queue,
       again: again ? [...current.again, keyOf(entry)] : current.again,
+      graded: { ...current.graded, [current.pos]: g },
     };
   };
   const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null });
+  /** Previous or next card, graded or not (the end of the queue is the result screen). */
+  const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null }));
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+  };
 
   // Handlers (not state updaters) save the grade, so it is stored exactly once.
   const pickGrade = (g: Grade) => setRun(advance(record(g, run)));
@@ -89,7 +100,7 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
   const lastQuestion = run.pos + 1 >= run.queue.length;
 
   return (
-    <DialogContent aria-describedby={undefined} className="w-[min(580px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
+    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className="w-[min(580px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
@@ -121,31 +132,70 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
 
       {!done && item && !isQuiz && (
         <>
-          <div className="flex min-h-[180px] flex-col justify-center gap-3.5 rounded-[18px] border border-card-line bg-card p-[22px]">
-            <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
-            <div className="text-xl leading-snug font-bold">{item.q}</div>
-            {run.flipped && (
-              <div className="border-t border-card-line pt-3.5">
-                <div className="mb-1.5 text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</div>
-                <div className="text-[17px] leading-normal">{item.a}</div>
-                {item.ex && <div className="mt-2 text-[13px] leading-normal text-muted">{item.ex}</div>}
+          {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. */}
+          <div className="[perspective:1400px]">
+            <button
+              key={run.pos}
+              type="button"
+              autoFocus
+              data-flipped={run.flipped}
+              aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
+              onClick={() => setRun({ ...run, flipped: !run.flipped })}
+              className="relative block h-[min(320px,46dvh)] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
+            >
+              <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
+                <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
+                <span className="text-[22px] leading-snug font-bold whitespace-pre-line">{item.q}</span>
+              </span>
+              <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
+                <span className="text-[19px] leading-normal whitespace-pre-line">{item.a}</span>
+                {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              aria-label="Thẻ trước"
+              title="Thẻ trước (←)"
+              disabled={run.pos === 0}
+              onClick={() => go(-1)}
+              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-card"
+            >
+              <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
+            </button>
+            <span className="min-w-24 text-center text-sm font-bold tabular-nums">
+              {run.pos + 1} / {run.queue.length}
+            </span>
+            <button
+              type="button"
+              aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
+              title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
+              onClick={() => go(1)}
+              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"
+            >
+              <Icon d={ICONS.chevronRight} size={22} strokeWidth={2.2} />
+            </button>
+          </div>
+
+          <div className="min-h-[64px]">
+            {run.graded[run.pos] !== undefined ? (
+              <p className="m-0 py-4 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
+            ) : run.flipped ? (
+              <div role="group" aria-label="Bạn nhớ được mức nào" className="grid grid-cols-4 gap-2">
+                {GRADES.map((g) => (
+                  <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
+                    <span>{g.label}</span>
+                    <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
+                  </button>
+                ))}
               </div>
+            ) : (
+              <p className="m-0 py-4 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
             )}
           </div>
-          {run.flipped ? (
-            <div role="group" aria-label="Bạn nhớ được mức nào" className="grid grid-cols-4 gap-2">
-              {GRADES.map((g) => (
-                <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
-                  <span>{g.label}</span>
-                  <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun({ ...run, flipped: true })}>
-              Hiện đáp án
-            </Button>
-          )}
         </>
       )}
 
