@@ -6,6 +6,7 @@ import { pillClass } from "@/components/plan-table/pills";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ICONS } from "@/config/icons";
 import { OPTION_COPY } from "@/config/plan-options";
+import { PLAN_ICONS } from "@/config/plan";
 import { cn } from "@/lib/utils";
 
 /** How an option is colored: one of the [data-course|status|prio] pill rules, plus optional inline variables. */
@@ -24,6 +25,8 @@ export type PickerOption = {
   hint?: string;
   /** Can be renamed, recolored and removed (the built-in ones cannot). */
   editable?: boolean;
+  /** In a grouped list (statuses): the id of the group it is listed under. */
+  group?: string;
 };
 
 export type ColorChoice = { id: string; name: string; hex: string };
@@ -40,7 +43,8 @@ export type PickerEditor = {
 };
 
 export type PickerCreate = {
-  onCreate: (name: string) => { ok: true; value: string } | { ok: false; error: string };
+  /** `group` is the group the person added it under (grouped lists only). */
+  onCreate: (name: string, group?: string) => { ok: true; value: string } | { ok: false; error: string };
 };
 
 type Props = {
@@ -53,6 +57,10 @@ type Props = {
   triggerDot?: boolean;
   create?: PickerCreate;
   editor?: PickerEditor;
+  /** Lists the options under these headings, each with its own "+" to add one there (Trạng thái, like Notion's status groups). */
+  groups?: { id: string; label: string }[];
+  /** Flat lists: the words of the row at the bottom that adds an option ("Thêm môn"). */
+  addLabel?: string;
   /** Called with true while the menu is open, so the table can keep rows still. */
   onEditingChange?: (editing: boolean) => void;
   /** Always show the small arrow (the detail dialog); the table shows it on hover/focus. */
@@ -81,12 +89,28 @@ function onMenuKeys(e: KeyboardEvent<HTMLElement>) {
  * colored chips, a ⋯ on each one the person made to rename it, choose its color (and what a status counts as) or remove it, and
  * "Tạo “…”" when what was typed matches none. Esc steps back (edit panel → list → close), Enter picks or creates.
  */
-export function OptionPicker({ value, options, onPick, label, triggerDot, create, editor, onEditingChange, showArrow, className }: Props) {
+export function OptionPicker({
+  value,
+  options,
+  onPick,
+  label,
+  triggerDot,
+  create,
+  editor,
+  groups,
+  addLabel,
+  onEditingChange,
+  showArrow,
+  className,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
+  /** The inline row where a new option is typed: under a group's heading, or (flat lists) at the bottom. null = not adding. */
+  const [adding, setAdding] = useState<{ group?: string } | null>(null);
+  const [addDraft, setAddDraft] = useState("");
   const errorId = useId();
   // Scopes initial focus to THIS popup: another one may still be fading out in the DOM.
   const popupRef = useRef<HTMLDivElement>(null);
@@ -99,6 +123,8 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
       setMode({ kind: "list" });
       setQuery("");
       setError(null);
+      setAdding(null);
+      setAddDraft("");
     }
   };
   const pick = (v: string) => {
@@ -120,16 +146,29 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
   const exact = options.some((o) => strip(o.label) === q);
   const canCreate = !!create && q.length > 0 && !exact;
 
-  const doCreate = () => {
+  /** Makes the option (named by what was typed in the search box or in the inline row) and opens its panel to choose the color. */
+  const doCreate = (name: string, group?: string) => {
     if (!create) return;
-    const result = create.onCreate(query);
+    const result = create.onCreate(name, group);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setQuery("");
+    setAdding(null);
+    setAddDraft("");
     if (editor) edit(result.value, true);
     else pick(result.value);
+  };
+  const startAdd = (group?: string) => {
+    setError(null);
+    setAddDraft("");
+    setAdding({ group });
+  };
+  const cancelAdd = () => {
+    setAdding(null);
+    setAddDraft("");
+    setError(null);
   };
 
   /** Applies a renamed option; false (and the reason shown) when the name is refused. */
@@ -148,6 +187,82 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
     if (fresh) pick(v);
     else back();
   };
+
+  const row = (o: PickerOption) => {
+    const selected = o.value === value;
+    return (
+      <div
+        key={o.value || "__empty"}
+        role="presentation"
+        className="group/row flex items-center rounded-[10px] hover:bg-track focus-within:bg-track"
+      >
+        <button
+          type="button"
+          role="option"
+          data-nav=""
+          aria-selected={selected}
+          tabIndex={selected ? 0 : -1}
+          onClick={() => pick(o.value)}
+          className="flex min-h-10 min-w-0 flex-auto items-center gap-2 rounded-[10px] border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink focus-visible:outline-none"
+        >
+          <span {...toneProps(o.tone)} className={cn(pillClass, "min-w-0 max-w-full")}>
+            {triggerDot && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--pill-dot)" />}
+            <span className="truncate">{o.label}</span>
+          </span>
+          {o.hint && <span className="shrink-0 text-xs font-normal text-muted">{o.hint}</span>}
+          {selected && <Icon d={ICONS.check} size={15} strokeWidth={2.5} className="ml-auto shrink-0 text-live" />}
+        </button>
+        {editor && o.editable && (
+          <button
+            type="button"
+            data-nav=""
+            aria-label={OPTION_COPY.edit(o.label)}
+            onClick={() => edit(o.value)}
+            className="mr-1 grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:bg-card hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 pointer-coarse:opacity-100"
+          >
+            <Icon d={ICONS.more} size={17} strokeWidth={3} />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const inlineAdd = (group?: string) => (
+    <div className="flex flex-col gap-1 px-1.5 py-1">
+      <input
+        autoFocus
+        value={addDraft}
+        maxLength={60}
+        placeholder={OPTION_COPY.newPlaceholder}
+        aria-label={OPTION_COPY.newPlaceholder}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(e) => {
+          setAddDraft(e.target.value);
+          setError(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            doCreate(addDraft, group);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelAdd();
+          }
+        }}
+        className="min-h-10 w-full rounded-xl border-2 border-focus bg-card px-3 text-sm font-semibold text-ink placeholder:font-normal placeholder:text-muted aria-invalid:border-danger"
+      />
+      {error ? (
+        <p id={errorId} role="alert" className="m-0 px-1 text-xs font-semibold text-danger">
+          {error}
+        </p>
+      ) : (
+        <p className="m-0 px-1 text-xs text-muted">{OPTION_COPY.addHint}</p>
+      )}
+    </div>
+  );
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
@@ -187,7 +302,7 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
         ref={popupRef}
         className="max-h-[min(78dvh,560px)] w-[260px] gap-1 overflow-y-auto p-2"
         initialFocus={() =>
-          (create
+          (create && !groups
             ? popupRef.current?.querySelector<HTMLElement>("input")
             : popupRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')) ?? true
         }
@@ -195,7 +310,7 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
       >
         {mode.kind === "list" ? (
           <>
-            {create && (
+            {create && !groups && (
               <input
                 value={query}
                 maxLength={60}
@@ -211,7 +326,7 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
                   if (e.nativeEvent.isComposing) return;
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    if (canCreate) doCreate();
+                    if (canCreate) doCreate(query);
                     else if (shown.length >= 1 && q) pick((shown.find((o) => strip(o.label) === q) ?? shown[0]).value);
                   } else if (e.key === "Escape" && query) {
                     // first Esc clears what was typed; the next one closes the menu
@@ -225,51 +340,35 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
               />
             )}
             <div role="listbox" aria-label={label} className="flex flex-col gap-0.5">
-              {shown.map((o) => {
-                const selected = o.value === value;
-                return (
-                  <div
-                    key={o.value || "__empty"}
-                    role="presentation"
-                    className="group/row flex items-center rounded-[10px] hover:bg-track focus-within:bg-track"
-                  >
-                    <button
-                      type="button"
-                      role="option"
-                      data-nav=""
-                      aria-selected={selected}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => pick(o.value)}
-                      className="flex min-h-10 min-w-0 flex-auto items-center gap-2 rounded-[10px] border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink focus-visible:outline-none"
-                    >
-                      <span {...toneProps(o.tone)} className={cn(pillClass, "min-w-0 max-w-full")}>
-                        {triggerDot && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--pill-dot)" />}
-                        <span className="truncate">{o.label}</span>
-                      </span>
-                      {o.hint && <span className="shrink-0 text-xs font-normal text-muted">{o.hint}</span>}
-                      {selected && <Icon d={ICONS.check} size={15} strokeWidth={2.5} className="ml-auto shrink-0 text-live" />}
-                    </button>
-                    {editor && o.editable && (
-                      <button
-                        type="button"
-                        data-nav=""
-                        aria-label={OPTION_COPY.edit(o.label)}
-                        onClick={() => edit(o.value)}
-                        className="mr-1 grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:bg-card hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 pointer-coarse:opacity-100"
-                      >
-                        <Icon d={ICONS.more} size={17} strokeWidth={3} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {shown.length === 0 && !canCreate && <p className="m-0 px-2.5 py-2 text-sm text-muted">{OPTION_COPY.none}</p>}
+              {groups
+                ? groups.map((g) => (
+                    <div key={g.id} role="group" aria-label={g.label} className="flex flex-col gap-0.5 pb-1">
+                      <div className="flex items-center justify-between px-2.5 pt-1.5">
+                        <span className="text-xs font-bold text-muted">{g.label}</span>
+                        {create && (
+                          <button
+                            type="button"
+                            data-nav=""
+                            aria-label={OPTION_COPY.addToGroup(g.label)}
+                            onClick={() => startAdd(g.id)}
+                            className="grid size-7 place-items-center rounded-lg border-0 bg-transparent p-0 text-muted hover:bg-track hover:text-ink focus-visible:bg-track focus-visible:outline-none"
+                          >
+                            <Icon d={PLAN_ICONS.plus} size={15} strokeWidth={2.4} />
+                          </button>
+                        )}
+                      </div>
+                      {shown.filter((o) => o.group === g.id).map((o) => row(o))}
+                      {adding?.group === g.id && inlineAdd(g.id)}
+                    </div>
+                  ))
+                : shown.map((o) => row(o))}
+              {shown.length === 0 && !canCreate && !groups && <p className="m-0 px-2.5 py-2 text-sm text-muted">{OPTION_COPY.none}</p>}
             </div>
-            {canCreate && (
+            {canCreate && !groups && (
               <button
                 type="button"
                 data-nav=""
-                onClick={doCreate}
+                onClick={() => doCreate(query)}
                 className="mt-0.5 flex min-h-10 w-full items-center gap-2 rounded-[10px] border-0 border-t border-card-line bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-track focus-visible:bg-track focus-visible:outline-none"
               >
                 <span aria-hidden="true" className="text-muted">
@@ -278,7 +377,23 @@ export function OptionPicker({ value, options, onPick, label, triggerDot, create
                 <span className="min-w-0 truncate">{OPTION_COPY.create(query.trim())}</span>
               </button>
             )}
-            {error && (
+            {create &&
+              !groups &&
+              !canCreate &&
+              (adding ? (
+                inlineAdd()
+              ) : (
+                <button
+                  type="button"
+                  data-nav=""
+                  onClick={() => startAdd()}
+                  className="mt-0.5 flex min-h-10 w-full items-center gap-2 rounded-[10px] border-0 border-t border-card-line bg-transparent px-2.5 text-left text-sm font-semibold text-muted hover:bg-track hover:text-ink focus-visible:bg-track focus-visible:outline-none"
+                >
+                  <Icon d={PLAN_ICONS.plus} size={15} strokeWidth={2.4} />
+                  <span className="min-w-0 truncate">{addLabel ?? OPTION_COPY.add}</span>
+                </button>
+              ))}
+            {error && !adding && (
               <p id={errorId} role="alert" className="m-0 px-2.5 pt-1 text-xs font-semibold text-danger">
                 {error}
               </p>

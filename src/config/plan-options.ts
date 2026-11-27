@@ -41,4 +41,8 @@ export const OPTION_COPY = {
   duplicate: "Đã có tùy chọn trùng tên.",
   tooMany: `Tối đa ${OPTIONS_MAX} tùy chọn.`,
   builtIn: "Có sẵn",
+  addToGroup: (group: string) => `Thêm trạng thái vào nhóm ${group}`,
+  newPlaceholder: "Tên mới",
+  add: "Thêm mới",
+  addHint: "Enter để tạo · Esc để hủy",
 } as const;

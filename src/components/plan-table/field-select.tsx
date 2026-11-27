@@ -46,7 +46,7 @@ export function StatusSelect({ task, ...ui }: SelectUi & { task: PlanTask }) {
   const custom = usePlanOptions((s) => s.status);
   const { setStatus } = usePlan.getState();
   const views = statusOptions(custom);
-  const options: PickerOption[] = views.map((o) => ({ value: o.id, label: o.name, tone: toneOf("status", o), editable: !o.builtIn, hint: o.builtIn ? undefined : STATUS_GROUP_LABEL[o.group!] }));
+  const options: PickerOption[] = views.map((o) => ({ value: o.id, label: o.name, tone: toneOf("status", o), editable: !o.builtIn, group: o.group }));
   const editor: PickerEditor = {
     colors: COLORS,
     read: (id) => {
@@ -78,9 +78,10 @@ export function StatusSelect({ task, ...ui }: SelectUi & { task: PlanTask }) {
         if (view.builtIn) setStatus(task.id, id as PlanStatus);
         else setStatus(task.id, view.group!, id);
       }}
+      groups={GROUPS}
       create={{
-        onCreate: (name) => {
-          const r = usePlanOptions.getState().addStatus(name);
+        onCreate: (name, group) => {
+          const r = usePlanOptions.getState().addStatus(name, (group as StatusGroup | undefined) ?? "todo");
           return r.ok ? { ok: true, value: r.option.id } : r;
         },
       }}
@@ -123,6 +124,7 @@ export function PrioritySelect({ task, ...ui }: SelectUi & { task: PlanTask }) {
         if (view.builtIn) setPrio(task.id, id as PlanPriority);
         else setPrio(task.id, "mid", id);
       }}
+      addLabel="Thêm mức ưu tiên"
       create={{
         onCreate: (name) => {
           const r = usePlanOptions.getState().addPrio(name);
@@ -183,6 +185,7 @@ export function CourseSelect({ subjectId, onChange, ...ui }: SelectUi & { subjec
       value={own ? own.id : ""}
       options={options}
       onPick={(v) => onChange(v || null)}
+      addLabel="Thêm môn"
       create={{
         onCreate: (name) => {
           const r = useSubjects.getState().create(name);
