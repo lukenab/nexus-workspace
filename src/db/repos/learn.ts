@@ -277,11 +277,11 @@ export async function createDocument(
 }
 
 /** The storage key of one of the person's documents (null when it is not theirs or has no file). */
-export async function getDocumentKey(db: Db, userId: string, id: string): Promise<{ key: string; name: string; status: string } | null> {
+export async function getDocumentKey(db: Db, userId: string, id: string): Promise<{ key: string; name: string; status: string; sizeBytes: number } | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
     const [row] = await tx.select().from(documents).where(and(eq(documents.id, id), eq(documents.userId, userId)));
-    return row?.storageKey ? { key: row.storageKey, name: row.name, status: row.status } : null;
+    return row?.storageKey ? { key: row.storageKey, name: row.name, status: row.status, sizeBytes: Number(row.sizeBytes) } : null;
   });
 }
 

@@ -127,6 +127,20 @@
       "when": 1795758754641,
       "tag": "0017_task_done_at",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795763518819,
+      "tag": "0018_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795763527374,
+      "tag": "0019_ai_rls",
+      "breakpoints": true
     }
   ]
 }

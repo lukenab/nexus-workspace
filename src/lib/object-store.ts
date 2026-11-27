@@ -12,6 +12,8 @@ export type ObjectStore = {
   presignUpload(key: string, opts: { contentType: string; size: number }): Promise<string>;
   /** A signed address to open `key` (with `name` as the file name when saved). */
   presignDownload(key: string, name: string): Promise<string>;
+  /** The whole file (the server reads it to hand it to the AI service). Refuses a file bigger than `maxBytes`. */
+  read(key: string, maxBytes: number): Promise<Uint8Array>;
   /** The size of the stored file, or null when there is none. */
   head(key: string): Promise<{ size: number } | null>;
   remove(key: string): Promise<void>;
@@ -27,8 +29,9 @@ const env = () => ({
   bucket: process.env.R2_BUCKET ?? "",
 });
 
-/** All four R2 variables are set. */
+/** All four R2 variables are set (or a store was put in place for a test). */
 export function objectStoreConfigured(): boolean {
+  if (override) return true;
   const e = env();
   return Boolean(e.accountId && e.accessKeyId && e.secretAccessKey && e.bucket);
 }
@@ -65,6 +68,11 @@ export function getObjectStore(): ObjectStore {
         if (status === 404) return null;
         throw error;
       }
+    },
+    read: async (key, maxBytes) => {
+      const res = await client.send(new GetObjectCommand({ Bucket: e.bucket, Key: key }));
+      if (Number(res.ContentLength ?? 0) > maxBytes) throw new Error("file too large");
+      return res.Body ? await res.Body.transformToByteArray() : new Uint8Array();
     },
     remove: async (key) => void (await client.send(new DeleteObjectCommand({ Bucket: e.bucket, Key: key }))),
   };
