@@ -167,6 +167,70 @@ export async function setItemState(db: Db, userId: string, deckId: string, itemI
   });
 }
 
+/** A card has no options; a question has two to eight and one right answer among them. */
+function assertItemFits(kind: string, i: { opts?: string[] | null; ans?: number | null }) {
+  const hasOpts = Boolean(i.opts && i.opts.length > 0);
+  if (kind === "quiz") {
+    if (!hasOpts || i.ans === undefined || i.ans === null || i.ans >= (i.opts as string[]).length) throw new InvalidError("opts", "Câu trắc nghiệm cần các phương án và một đáp án đúng.");
+  } else if (hasOpts || (i.ans !== undefined && i.ans !== null)) {
+    throw new InvalidError("opts", "Thẻ ghi nhớ không có phương án.");
+  }
+}
+
+/** Adds one card or question to the end of a deck. null when the deck is not this person's (or is put away). */
+export async function addItem(db: Db, userId: string, deckId: string, input: ItemInput): Promise<ItemRecord | null> {
+  if (!isUuid(deckId) || (input.id !== undefined && !isUuid(input.id)) || !isRealDay(input.dueDate)) return null;
+  try {
+    return await withUser(db, userId, async (tx) => {
+      const [deck] = await tx.select().from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId), live(decks)));
+      if (!deck) return null;
+      assertItemFits(deck.kind, input);
+      const [{ count, next }] = await tx
+        .select({ count: sql<number>`count(*)::int`, next: sql<number>`coalesce(max(${deckItems.position}), -1) + 1` })
+        .from(deckItems)
+        .where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, deckId)));
+      if (Number(count) >= MAX_ITEMS_PER_DECK) throw new InvalidError("items", "Bộ thẻ có quá nhiều mục.");
+      const [row] = await tx.insert(deckItems).values(itemRow(userId, deckId, input, Number(next))).returning();
+      return toItem(row);
+    });
+  } catch (e) {
+    if (hasCode(e, "23505")) throw new ConflictError();
+    throw e;
+  }
+}
+
+export type ItemPatch = { q?: string; a?: string; opts?: string[]; ans?: number; ex?: string };
+
+/** Changes what is written on an item (not where it is in the schedule). null when the deck or the item is not this person's. */
+export async function updateItem(db: Db, userId: string, deckId: string, itemId: string, patch: ItemPatch): Promise<ItemRecord | null> {
+  if (!isUuid(deckId) || !isUuid(itemId)) return null;
+  return withUser(db, userId, async (tx) => {
+    const [deck] = await tx.select().from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId), live(decks)));
+    if (!deck) return null;
+    const [cur] = await tx.select().from(deckItems).where(and(eq(deckItems.id, itemId), eq(deckItems.deckId, deckId), eq(deckItems.userId, userId)));
+    if (!cur) return null;
+    const next = {
+      question: patch.q ?? cur.question,
+      answer: patch.a ?? cur.answer,
+      options: patch.opts ?? cur.options,
+      answerIndex: patch.ans ?? cur.answerIndex,
+      explanation: patch.ex === undefined ? cur.explanation : patch.ex === "" ? null : patch.ex,
+    };
+    assertItemFits(deck.kind, { opts: next.options, ans: next.answerIndex });
+    const [row] = await tx.update(deckItems).set({ ...next, updatedAt: new Date() }).where(eq(deckItems.id, itemId)).returning();
+    return toItem(row);
+  });
+}
+
+/** Takes one card or question out of a deck. true when it was there. */
+export async function deleteItem(db: Db, userId: string, deckId: string, itemId: string): Promise<boolean> {
+  if (!isUuid(deckId) || !isUuid(itemId)) return false;
+  return withUser(db, userId, async (tx) => {
+    const gone = await tx.delete(deckItems).where(and(eq(deckItems.id, itemId), eq(deckItems.deckId, deckId), eq(deckItems.userId, userId))).returning({ id: deckItems.id });
+    return gone.length > 0;
+  });
+}
+
 /** Deletes a deck and its items for good. true when a deck was deleted. */
 export async function deleteDeck(db: Db, userId: string, id: string): Promise<boolean> {
   if (!isUuid(id)) return false;

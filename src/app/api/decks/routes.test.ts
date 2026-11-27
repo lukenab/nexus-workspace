@@ -8,7 +8,8 @@ vi.mock("next/server", async (original) => ({ ...(await original<typeof import("
 
 import { POST as archiveRoute } from "@/app/api/archive/[type]/[id]/[action]/route";
 import { DELETE, PATCH } from "@/app/api/decks/[id]/route";
-import { PUT as itemRoute } from "@/app/api/decks/[id]/items/[itemId]/route";
+import { DELETE as itemDelete, PATCH as itemPatch, PUT as itemRoute } from "@/app/api/decks/[id]/items/[itemId]/route";
+import { POST as itemAdd } from "@/app/api/decks/[id]/items/route";
 import { POST as importRoute } from "@/app/api/decks/import/route";
 import { GET, POST } from "@/app/api/decks/route";
 import { DELETE as deleteDocumentRoute } from "@/app/api/documents/[id]/route";
@@ -471,5 +472,94 @@ describe("documents", () => {
     await create(A, { subjectId: id });
     expect((await subjectsRepo.listSubjects(t.db, A)).find((s) => s.id === id)?.usage.documents).toBe(1);
     expect(await subjectsRepo.deleteSubject(t.db, A, id)).toEqual(expect.objectContaining({ ok: false }));
+  });
+});
+
+describe("cards and questions of a deck that exists (the editor)", () => {
+  const add = (who: string, deckId: string, body: Record<string, unknown>) => {
+    as(who);
+    return itemAdd(req("POST", body), ctx(deckId));
+  };
+  const patch = (who: string, deckId: string, itemId: string, body: Record<string, unknown>) => {
+    as(who);
+    return itemPatch(req("PATCH", body), { params: Promise.resolve({ id: deckId, itemId }) });
+  };
+  const del = (who: string, deckId: string, itemId: string) => {
+    as(who);
+    return itemDelete(req("DELETE"), { params: Promise.resolve({ id: deckId, itemId }) });
+  };
+  const fresh = (n: number, over: Record<string, unknown> = {}) => ({ id: uuid(), q: `Mới ${n}?`, a: `Đáp ${n}`, ease: 2.5, ivl: 0, dueDate: "2026-11-27", ...over });
+  const itemsOf = async (who: string, id: string) => (await listAll(who)).find((d) => d.id === id)!.items;
+
+  it("adds a card at the end with the id the browser sent, and the deck lists it", async () => {
+    const deck = await make(A, { items: [card(1), card(2)] });
+    const item = fresh(3);
+    const res = await add(A, deck.id, item);
+    expect(res.status).toBe(201);
+    expect((await json(res)).item).toMatchObject({ id: item.id, q: "Mới 3?", a: "Đáp 3" });
+    expect((await itemsOf(A, deck.id)).map((i) => i.q)).toEqual(["Câu 1?", "Câu 2?", "Mới 3?"]);
+    expect((await add(A, deck.id, item)).status).toBe(409); // the same id again
+  });
+  it("keeps cards without options and questions with options and a right answer", async () => {
+    const cards = await make(A, { items: [card(1)] });
+    expect((await add(A, cards.id, fresh(2, { opts: ["a", "b"], ans: 0 }))).status).toBe(422);
+    const quizDeck = await make(A, { kind: "quiz", items: [quiz(1)] });
+    expect((await add(A, quizDeck.id, fresh(2))).status).toBe(422); // a question needs options
+    const ok = await add(A, quizDeck.id, fresh(3, { opts: ["a", "b", "c", "d"], ans: 2, ex: "vì" }));
+    expect(ok.status).toBe(201);
+    expect((await json(ok)).item).toMatchObject({ opts: ["a", "b", "c", "d"], ans: 2, ex: "vì" });
+    expect((await add(A, quizDeck.id, fresh(4, { opts: ["a", "b"], ans: 5 }))).status).toBe(422);
+  });
+  it("changes what is written and leaves the schedule alone; an empty explanation takes it away", async () => {
+    const deck = await make(A, { items: [card(1, { ex: "ghi chú" })] });
+    const id = deck.items[0].id;
+    await (async () => {
+      as(A);
+      await itemRoute(req("PUT", { ease: 2.1, ivl: 6, dueDate: "2026-12-05" }), { params: Promise.resolve({ id: deck.id, itemId: id }) });
+    })();
+    const res = await patch(A, deck.id, id, { q: "Đã sửa?", a: "Câu trả lời mới" });
+    expect(res.status).toBe(200);
+    expect((await json(res)).item).toMatchObject({ q: "Đã sửa?", a: "Câu trả lời mới", ex: "ghi chú", ease: 2.1, ivl: 6, dueDate: "2026-12-05" });
+    expect((await json(await patch(A, deck.id, id, { ex: "" }))).item.ex).toBeUndefined();
+    expect((await patch(A, deck.id, id, {})).status).toBe(422);
+  });
+  it("checks a change to the options of a question against the answer", async () => {
+    const deck = await make(A, { kind: "quiz", items: [quiz(1)] });
+    const id = deck.items[0].id;
+    expect((await patch(A, deck.id, id, { opts: ["x", "y", "z"], ans: 2 })).status).toBe(200);
+    expect((await patch(A, deck.id, id, { opts: ["x", "y"] })).status).toBe(422); // the answer is still option 3, which is gone
+    expect((await patch(A, deck.id, id, { opts: ["x"], ans: 0 })).status).toBe(422); // a question needs at least two options
+    expect((await patch(A, deck.id, id, { ans: 7 })).status).toBe(422);
+    expect((await itemsOf(A, deck.id))[0]).toMatchObject({ opts: ["x", "y", "z"], ans: 2 });
+  });
+  it("takes a card out, once", async () => {
+    const deck = await make(A, { items: [card(1), card(2), card(3)] });
+    expect((await del(A, deck.id, deck.items[1].id)).status).toBe(200);
+    expect((await itemsOf(A, deck.id)).map((i) => i.q)).toEqual(["Câu 1?", "Câu 3?"]);
+    expect((await del(A, deck.id, deck.items[1].id)).status).toBe(404);
+  });
+  it("allows at most 500 items in a deck", async () => {
+    const deck = await make(A, { items: Array.from({ length: 500 }, (_, i) => card(i)) });
+    const res = await add(A, deck.id, fresh(501));
+    expect(res.status).toBe(422);
+    expect((await json(res)).error.message).toContain("quá nhiều");
+  });
+  it("answers not found for somebody else's deck and items, a deck put away, and bad ids", async () => {
+    const deck = await make(A, { items: [card(1)] });
+    expect((await add(B, deck.id, fresh(2))).status).toBe(404);
+    expect((await patch(B, deck.id, deck.items[0].id, { q: "hack" })).status).toBe(404);
+    expect((await del(B, deck.id, deck.items[0].id)).status).toBe(404);
+    expect((await itemsOf(A, deck.id))[0].q).toBe("Câu 1?");
+    as(A);
+    await archive("deck", deck.id, "archive");
+    expect((await add(A, deck.id, fresh(3))).status).toBe(404);
+    expect((await add(A, "nope", fresh(3))).status).toBe(404);
+    expect((await del(A, deck.id, "nope")).status).toBe(404);
+  });
+  it("refuses a change from another site", async () => {
+    const deck = await make(A, { items: [card(1)] });
+    as(A);
+    const res = await itemAdd(new Request("https://nexus.test/x", { method: "POST", headers: { host: "nexus.test", origin: "https://evil.test", "content-type": "application/json" }, body: JSON.stringify(fresh(2)) }), ctx(deck.id));
+    expect(res.status).toBe(403);
   });
 });

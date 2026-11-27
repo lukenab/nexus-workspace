@@ -36,6 +36,11 @@ export const createDeckRemote = (deck: Omit<ServerDeck, "archivedAt" | "deletedA
 export const patchDeckRemote = (id: string, patch: Partial<DeckFields> & { lastAt?: string | null }) => apiFetch<{ deck: ServerDeck }>(`/api/decks/${id}`, { method: "PATCH", body: patch });
 export const deleteDeckRemote = (id: string) => apiFetch<{ ok: true }>(`/api/decks/${id}`, { method: "DELETE" });
 export const lifecycleDeckRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/deck/${id}/${action}`, { method: "POST" });
+/** What is written on an item (as opposed to where it is in the schedule). `ex: ""` takes the explanation away. */
+export type ItemContent = { q: string; a: string; opts: string[]; ans: number; ex: string };
+export const addItemRemote = (deckId: string, item: ServerItem) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items`, { method: "POST", body: item });
+export const patchItemRemote = (deckId: string, itemId: string, fields: Partial<ItemContent>) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PATCH", body: fields });
+export const deleteItemRemote = (deckId: string, itemId: string) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "DELETE" });
 export const setItemRemote = (deckId: string, itemId: string, state: ItemState) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PUT", body: state });
 export const putTallyRemote = (entry: ServerTally) => apiFetch<{ ok: true }>("/api/learn/log", { method: "PUT", body: entry });
 

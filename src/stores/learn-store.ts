@@ -5,7 +5,7 @@ import type { Lifecycle } from "@/lib/archive";
 import { databaseOn } from "@/lib/db-flag";
 import { addReview, gradeItem, learnDay } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { Deck, Grade, LearnDoc, ReviewLog } from "@/types/learn";
+import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
 
 type LearnState = {
   decks: Deck[];
@@ -26,6 +26,8 @@ type LearnActions = {
   /** Grades one item on `today`: new interval and due day, the log, and "last studied" of its deck. `right` = remembered. */
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   addDeck: (deck: Deck) => void;
+  /** The editor saved a deck: its name, its subject and its items (each keeps its place in the schedule; the sync sends what changed). */
+  saveDeck: (id: string, patch: { title: string; subjectId: string | null; items: LearnItem[] }) => void;
   addDoc: (doc: LearnDoc) => void;
   /** Takes a document out of the list (with a server it was already removed there). */
   removeDoc: (id: string) => void;
@@ -77,6 +79,7 @@ export const useLearn = create<LearnState & LearnActions>()(
         }),
 
       addDeck: (deck) => set((s) => ({ decks: [deck, ...s.decks] })),
+      saveDeck: (id, patch) => set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...patch } : d)) })),
       addDoc: (doc) => set((s) => ({ docs: [doc, ...s.docs] })),
       removeDoc: (id) => set((s) => ({ docs: s.docs.filter((d) => d.id !== id) })),
       // A deck put away keeps its items and their schedule (so restoring loses no progress); it just stops counting as due.
