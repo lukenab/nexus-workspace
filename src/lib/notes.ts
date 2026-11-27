@@ -21,3 +21,4 @@ export function filterNotes(notes: Note[], cat: string, query: string): Note[] {
     (n) => (cat === "all" || n.cat === cat) && (!q || `${n.title} ${notePreview(n)}`.toLowerCase().includes(q)),
   );
 }
+

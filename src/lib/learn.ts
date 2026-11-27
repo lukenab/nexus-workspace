@@ -1,5 +1,5 @@
 import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
-import type { Deck, DeckKind, Grade, LearnItem, ReviewLog } from "@/types/learn";
+import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
 const DAY_MS = 86_400_000;
@@ -50,6 +50,10 @@ export function intervalText(days: number): string {
 }
 
 export const dueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today)).length;
+/** Never answered yet: still where a new item starts (any answer moves the ease or the interval). */
+export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_EASE;
+/** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
+export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
 
 /** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */
@@ -153,21 +157,6 @@ export const docKind = (ext: string): DocKind => ({ PDF: "pdf", DOCX: "docx", PP
 /** Name of a file without its extension. */
 export const baseName = (name: string) => name.replace(/\.[^./\\]+$/, "");
 
-/** The few sample items the preview "generates" (real generation would come from the document). */
-export function sampleItems(deckId: string, title: string, kind: DeckKind, count: number, today: number): LearnItem[] {
-  return Array.from({ length: count }, (_, i) => {
-    const base = { id: crypto.randomUUID(), ease: START_EASE, ivl: 0, dueDay: today };
-    const n = i + 1;
-    if (kind === "cards") {
-      return { ...base, q: `Ý chính ${n} của “${title}”?`, a: `Nội dung mẫu ${n}. Khi làm thật, đáp án sẽ lấy từ tài liệu bạn chọn.` };
-    }
-    const right = (i * 3 + 1) % 4;
-    const wrongs = [1, 2, 3].map((k) => `Phương án sai ${k}`);
-    const opts = [...wrongs.slice(0, right), `Đáp án đúng của câu ${n}`, ...wrongs.slice(right)];
-    return { ...base, q: `Câu hỏi mẫu ${n} về “${title}”?`, a: `Đáp án đúng của câu ${n}`, opts, ans: right, ex: "Đây là nội dung mẫu của bản xem trước." };
-  });
-}
-
 /** "Hôm nay", "Hôm qua", "3 ngày trước", "Tuần trước", "3 tuần trước". */
 export function agoText(at: number, today: number): string {
   const days = Math.max(0, today - learnDay(new Date(at)));
@@ -176,4 +165,54 @@ export function agoText(at: number, today: number): string {
   if (days < 7) return `${days} ngày trước`;
   const weeks = Math.floor(days / 7);
   return weeks <= 1 ? "Tuần trước" : `${weeks} tuần trước`;
+}
+
+/* ---------- multiple choice made from a deck of cards (the way Quizlet's Learn and Test do) ---------- */
+
+export type Choice = { opts: string[]; ans: number };
+/** How many options a question made from a card has: the right answer and three taken from other cards. */
+export const CHOICE_COUNT = 4;
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+function shuffled<T>(list: T[], rng: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** A deck of cards with at least four different answers can be asked as multiple choice. */
+export const canChoose = (deck: Deck): boolean => deck.kind === "cards" && new Set(deck.items.map((i) => norm(i.a))).size >= CHOICE_COUNT;
+
+/**
+ * For every card of a deck, a multiple-choice question: its own answer among three answers of other cards of the same deck (never one
+ * that says the same thing), in a random order. Made once when the round starts, so a card keeps its options for the whole round.
+ */
+export function buildChoices(deck: Deck, rng: () => number = Math.random): Record<string, Choice> {
+  const out: Record<string, Choice> = {};
+  for (const item of deck.items) {
+    const own = norm(item.a);
+    const seen = new Set([own]);
+    const pool: string[] = [];
+    for (const other of deck.items) {
+      const key = norm(other.a);
+      if (other.id !== item.id && !seen.has(key)) {
+        seen.add(key);
+        pool.push(other.a);
+      }
+    }
+    if (pool.length < CHOICE_COUNT - 1) continue;
+    const opts = shuffled([item.a, ...shuffled(pool, rng).slice(0, CHOICE_COUNT - 1)], rng);
+    out[item.id] = { opts, ans: opts.indexOf(item.a) };
+  }
+  return out;
+}
+
+/** The ways a deck can be studied, for the line under its name: a deck of cards can be a flashcard round and, with enough different answers, multiple choice; a quiz is multiple choice only. */
+export function studyModes(deck: Deck): ("flashcard" | "quiz")[] {
+  if (deck.kind === "quiz") return ["quiz"];
+  return canChoose(deck) ? ["flashcard", "quiz"] : ["flashcard"];
 }

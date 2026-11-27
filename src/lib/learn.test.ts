@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   addReview,
+  buildChoices,
+  dueIn,
+  isNew,
+  reviewDueIn,
+  studyModes,
+  canChoose,
   agoText,
   baseName,
   buildQueue,
@@ -12,7 +18,6 @@ import {
   matchesQuery,
   nextEase,
   nextInterval,
-  sampleItems,
   studyTimeText,
   weekSeries,
   weekTotals,
@@ -162,17 +167,6 @@ describe("documents and sample generation", () => {
     expect(baseName("Slide Design Pattern.pptx")).toBe("Slide Design Pattern");
     expect(baseName("no extension")).toBe("no extension");
   });
-  it("makes sample cards and quiz items that are due today", () => {
-    const cards = sampleItems("g1", "Bài 1", "cards", 5, TODAY);
-    expect(cards).toHaveLength(5);
-    expect(cards.every((c) => c.dueDay === TODAY && c.ivl === 0 && !c.opts)).toBe(true);
-    const quiz = sampleItems("g2", "Bài 1", "quiz", 5, TODAY);
-    for (const q of quiz) {
-      expect(q.opts).toHaveLength(4);
-      expect(q.opts![q.ans!]).toBe(q.a);
-    }
-    expect(new Set([...cards, ...quiz].map((i) => i.id)).size).toBe(10);
-  });
 });
 
 describe("the color of a document's badge", () => {
@@ -182,5 +176,70 @@ describe("the color of a document's badge", () => {
     expect(docKind("pdf")).toBe("pdf");
     expect(docKind("ảnh")).toBe("img");
     expect(docKind("ZIP")).toBe("other");
+  });
+});
+
+describe("multiple choice made from cards", () => {
+  const card = (id: string, a: string) => ({ id, q: `Hỏi ${id}?`, a, ease: 2.5, ivl: 0, dueDay: 0 });
+  const deckOf = (answers: string[], kind: "cards" | "quiz" = "cards"): Deck => ({ id: "d", subjectId: null, title: "T", kind, lastAt: 0, items: answers.map((a, i) => card(`i${i}`, a)) });
+  // a rng that always answers the same makes the shuffle repeatable
+  const fixed = () => 0.3;
+
+  it("needs a deck of cards with at least four different answers", () => {
+    expect(canChoose(deckOf(["a", "b", "c", "d"]))).toBe(true);
+    expect(canChoose(deckOf(["a", "b", "c"]))).toBe(false);
+    expect(canChoose(deckOf(["a", "A ", "b", "c"]))).toBe(false); // the same answer twice does not count twice
+    expect(canChoose(deckOf(["a", "b", "c", "d"], "quiz"))).toBe(false);
+  });
+  it("gives each card four options with its own answer among them and the right position", () => {
+    const deck = deckOf(["một", "hai", "ba", "bốn", "năm", "sáu"]);
+    const choices = buildChoices(deck, fixed);
+    expect(Object.keys(choices)).toHaveLength(6);
+    for (const item of deck.items) {
+      const c = choices[item.id];
+      expect(c.opts).toHaveLength(4);
+      expect(new Set(c.opts).size).toBe(4);
+      expect(c.opts[c.ans]).toBe(item.a);
+      expect(c.opts.every((o) => deck.items.some((i) => i.a === o))).toBe(true);
+    }
+  });
+  it("never offers an answer that says the same as the right one, and skips a card that has too few others", () => {
+    const deck = deckOf(["Paris", "paris ", "Rome", "Lyon", "Nice"]);
+    const choices = buildChoices(deck, fixed);
+    expect(choices.i0.opts.filter((o) => o.trim().toLowerCase() === "paris")).toHaveLength(1);
+    expect(Object.keys(buildChoices(deckOf(["a", "b", "c"]), fixed))).toEqual([]);
+  });
+  it("shuffles with the random numbers it is given", () => {
+    const deck = deckOf(["a", "b", "c", "d", "e", "f"]);
+    const a = buildChoices(deck, () => 0.0).i0.opts;
+    const b = buildChoices(deck, () => 0.99).i0.opts;
+    expect(a).not.toEqual(b);
+  });
+});
+
+describe("new items and what is due to review", () => {
+  const it0 = (id: string, over: Partial<{ ease: number; ivl: number; dueDay: number }> = {}) => ({ id, q: "q", a: `a${id}`, ease: 2.5, ivl: 0, dueDay: 100, ...over });
+  const deck = (...items: ReturnType<typeof it0>[]): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items });
+
+  it("treats an item that was never answered as new, and one that was answered, even with Quên, as seen", () => {
+    expect(isNew(it0("1"))).toBe(true);
+    expect(isNew(it0("2", { ease: 2.3 }))).toBe(false); // Quên lowers the ease
+    expect(isNew(it0("3", { ivl: 2 }))).toBe(false); // Nhớ gives an interval
+  });
+  it("counts only what was seen before and is due as 'to review': a deck of new cards has none", () => {
+    expect(reviewDueIn(deck(it0("1"), it0("2")), 100)).toBe(0);
+    expect(dueIn(deck(it0("1"), it0("2")), 100)).toBe(2);
+    expect(reviewDueIn(deck(it0("1"), it0("2", { ease: 2.3 }), it0("3", { ivl: 3, dueDay: 100 }), it0("4", { ivl: 3, dueDay: 105 })), 100)).toBe(2);
+  });
+});
+
+describe("the ways a deck can be studied", () => {
+  const card = (id: string, a: string) => ({ id, q: `q${id}`, a, ease: 2.5, ivl: 0, dueDay: 1 });
+  const mk = (kind: "cards" | "quiz", answers: string[]): Deck => ({ id: "d", subjectId: null, title: "T", kind, lastAt: 0, items: answers.map((a, i) => card(`i${i}`, a)) });
+  it("lists flashcard and multiple choice for a deck of cards with four different answers, flashcard alone for fewer, and multiple choice alone for a quiz", () => {
+    expect(studyModes(mk("cards", ["a", "b", "c", "d"]))).toEqual(["flashcard", "quiz"]);
+    expect(studyModes(mk("cards", ["a", "b", "c"]))).toEqual(["flashcard"]);
+    expect(studyModes(mk("cards", ["a", "a", "a", "a", "b"]))).toEqual(["flashcard"]);
+    expect(studyModes(mk("quiz", ["a", "b", "c", "d"]))).toEqual(["quiz"]);
   });
 });

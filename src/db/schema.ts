@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
   date,
@@ -74,8 +73,6 @@ export const userSettings = pgTable("user_settings", {
   tz: text("tz").notNull().default("Asia/Ho_Chi_Minh"),
   /** The statuses and priorities the person added to the built-in ones (their names, colors and what a status counts as). */
   planOptions: jsonb("plan_options").$type<PlanOptionsDoc>().notNull().default({ status: [], prio: [] }),
-  /** When the person agreed that their documents are sent to the AI service to make cards (null = not yet). */
-  aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
   updatedAt: at("updated_at"),
 });
 
@@ -396,60 +393,6 @@ export const focusTally = pgTable(
   ],
 );
 
-/** How many times a person used each AI feature on one day (by Ho Chi Minh time) and how many tokens it took: the daily limit and the numbers behind the cost. */
-export const aiUsage = pgTable(
-  "ai_usage",
-  {
-    userId: owner(),
-    day: date("day", { mode: "string" }).notNull(),
-    /** "deck" (cards made from a document) or "explain" (one card explained). */
-    kind: text("kind").notNull(),
-    count: integer("count").notNull().default(0),
-    tokensIn: bigint("tokens_in", { mode: "number" }).notNull().default(0),
-    tokensOut: bigint("tokens_out", { mode: "number" }).notNull().default(0),
-  },
-  (t) => [
-    primaryKey({ columns: [t.userId, t.day, t.kind] }),
-    index("ai_usage_user_idx").on(t.userId),
-    check("ai_usage_kind_check", sql`${t.kind} in ('deck', 'explain')`),
-    check("ai_usage_count_check", sql`${t.count} >= 0`),
-  ],
-);
-
-/** One run of "make cards from a document": it is made at once, finished in the background, and the browser asks how it is going. The result waits here (24 hours) until the person has looked at it. */
-export const aiJobs = pgTable(
-  "ai_jobs",
-  {
-    id: id(),
-    userId: owner(),
-    /** What was asked: { documentId, kind, count, focus, pages }. */
-    params: jsonb("params").$type<Record<string, unknown>>().notNull(),
-    status: text("status").notNull().default("queued"),
-    /** The cards, when done. */
-    result: jsonb("result").$type<unknown>(),
-    /** A code the screen turns into words, when it failed. */
-    errorCode: text("error_code"),
-    createdAt: at("created_at"),
-    updatedAt: at("updated_at"),
-  },
-  (t) => [
-    unique("ai_jobs_user_id_key").on(t.userId, t.id),
-    index("ai_jobs_user_idx").on(t.userId),
-    check("ai_jobs_status_check", sql`${t.status} in ('queued', 'running', 'done', 'failed')`),
-  ],
-);
-
-/** Tokens used by everybody in one month: the one number the monthly budget is checked against. Holds no personal data, so it has no user_id and no row level security. */
-export const aiSpend = pgTable(
-  "ai_spend",
-  {
-    month: text("month").primaryKey(),
-    tokensIn: bigint("tokens_in", { mode: "number" }).notNull().default(0),
-    tokensOut: bigint("tokens_out", { mode: "number" }).notNull().default(0),
-  },
-  (t) => [check("ai_spend_month_check", sql`${t.month} ~ '^[0-9]{4}-[0-9]{2}$'`)],
-);
-
 /**
  * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
  * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
@@ -513,8 +456,6 @@ export const USER_TABLES = [
   documents,
   reviewTally,
   focusTally,
-  aiUsage,
-  aiJobs,
   gmailConnections,
   gmailItems,
 ] as const;

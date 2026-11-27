@@ -2,14 +2,24 @@ import type { DeckKind, Grade, LearnTab } from "@/types/learn";
 
 export const LEARN_TABS: { id: LearnTab; label: string }[] = [
   { id: "review", label: "Ôn tập" },
-  { id: "decks", label: "Bộ thẻ" },
+  { id: "decks", label: "Flashcard" },
   { id: "docs", label: "Tài liệu" },
   { id: "progress", label: "Tiến độ" },
 ];
 
 export const ALL_SUBJECTS = "all";
 
-export const KIND_LABEL: Record<DeckKind, string> = { cards: "Thẻ ghi nhớ", quiz: "Trắc nghiệm" };
+export const KIND_LABEL: Record<DeckKind, string> = { cards: "Flashcard", quiz: "Trắc nghiệm" };
+
+/** Learning a deck that can be studied both ways: the window that asks how. */
+export const MODE_COPY = {
+  title: (review: boolean, deck: string) => `${review ? "Ôn" : "Học"} “${deck}”`,
+  ask: "Chọn cách bạn muốn học bộ này.",
+  flashcard: "Flashcard",
+  flashcardText: "Lật thẻ để xem đáp án rồi tự chấm mức nhớ: Quên, Khó, Nhớ, Dễ.",
+  quiz: "Trắc nghiệm",
+  quizText: "Mỗi thẻ có 4 lựa chọn, gồm đáp án đúng và 3 đáp án lấy từ các thẻ khác trong bộ.",
+} as const;
 
 export const GRADES: { grade: Grade; label: string }[] = [
   { grade: 0, label: "Quên" },
@@ -32,17 +42,12 @@ export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */
 export const CHART_DAYS = 7;
 
-export const GEN_COUNTS = [5, 10, 20] as const;
-/** The preview creates this many sample items whatever the count chosen. */
-export const GEN_SAMPLE_ITEMS = 5;
-export const GEN_DELAY_MS = 1200;
-
 export const LEARN_COPY = {
   panel: "Học tập",
   tabs: "Mục học tập",
   subject: "Môn",
   allSubjects: "Tất cả môn",
-  newDeck: "+ Bộ thẻ mới",
+  newDeck: "+ Flashcard mới",
   fromDoc: "+ Tạo từ tài liệu",
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
@@ -79,34 +84,67 @@ export const LEARN_COPY = {
   wrong: "Chưa đúng.",
 } as const;
 
-/** Making cards with AI (the dialog "Tạo bộ thẻ từ tài liệu" and "Giải thích thêm" in a session). */
-export const AI_COPY = {
-  create: "Tạo bằng AI",
-  optional: "(không bắt buộc)",
-  focusLabel: "Tập trung vào",
-  focusHint: "Ví dụ: chương 3, hoặc “thì hiện tại hoàn thành”",
-  pagesLabel: "Chỉ dùng trang (hoặc slide)",
-  pagesBad: "Nhập cả hai số, từ trang nhỏ đến trang lớn.",
-  noFileDocs: "Chưa có tài liệu nào có tệp",
-  noneLeft: "Hết lượt hôm nay",
-  left: (n: number, limit: number) => `Còn ${n}/${limit} lượt hôm nay.`,
-  note: (mb: number) => `Tài liệu tối đa ${mb} MB. Bạn sẽ xem lại và bỏ mục chưa đúng trước khi lưu.`,
-  consent: (provider: string) => `Tôi đồng ý gửi tài liệu tôi chọn tới ${provider} để tạo thẻ. Chỉ nội dung tài liệu được gửi, không kèm tên hay email của tôi.`,
-  workingTitle: "AI đang tạo bộ thẻ",
-  working: (name: string) => (name ? `Đang đọc “${name}”…` : "Đang đọc tài liệu…"),
-  workingNote: "Thường mất từ 20 đến 60 giây. Nếu bạn đóng cửa sổ này, kết quả sẽ không được giữ lại.",
-  failedTitle: "Chưa tạo được bộ thẻ",
-  failed: "Không tạo được bộ thẻ. Hãy thử lại. Lượt của bạn không bị tính.",
-  tooLong: "Việc tạo bộ thẻ mất quá lâu. Lượt của bạn sẽ được hoàn lại, hãy thử lại sau.",
-  tryAgain: "Thử lại",
-  reviewTitle: "Xem lại trước khi lưu",
-  reviewNote: "AI có thể sai hoặc hiểu lệch tài liệu. Hãy bỏ tick những mục chưa đúng và sửa chữ nếu cần. Mục nào có ghi nguồn thì đối chiếu được với tài liệu.",
-  save: (n: number) => (n === 0 ? "Chọn ít nhất một mục" : `Lưu ${n} mục`),
-  redo: "Tạo lại",
-  saved: (n: number) => `Đã tạo bộ thẻ gồm ${n} mục`,
-  explain: "Giải thích thêm",
-  explaining: "Đang giải thích…",
-  explainWarn: "AI có thể sai. Hãy đối chiếu với tài liệu của bạn.",
-  explainLeft: (n: number) => `Còn ${n} lượt giải thích hôm nay.`,
-  explainConsent: (provider: string) => `Nội dung của thẻ này sẽ được gửi tới ${provider} để giải thích. Đồng ý và giải thích`,
+/** Writing and importing decks by hand (the editor and "Nhập"). */
+export const EDIT_COPY = {
+  newTitle: "Tạo bộ thẻ mới",
+  editTitle: "Sửa bộ thẻ",
+  name: "Tên bộ thẻ",
+  namePlaceholder: "Ví dụ: Design Pattern, chương 3",
+  nameMissing: "Hãy đặt tên cho bộ thẻ.",
+  noItems: "Hãy thêm ít nhất một thẻ có nội dung.",
+  kind: "Loại",
+  kindFixed: "Loại bộ thẻ không đổi được sau khi tạo.",
+  term: "Thuật ngữ",
+  definition: "Định nghĩa",
+  question: "Câu hỏi",
+  option: (n: number) => `Lựa chọn ${n}`,
+  rightOption: (n: number) => `Lựa chọn ${n} là đáp án đúng`,
+  addOption: "+ Thêm lựa chọn",
+  removeOption: (n: number) => `Xóa lựa chọn ${n}`,
+  note: "Ghi chú hoặc giải thích",
+  addNote: "+ Ghi chú",
+  addCard: "+ Thêm thẻ",
+  addQuestion: "+ Thêm câu hỏi",
+  removeRow: (n: number) => `Xóa mục ${n}`,
+  count: (n: number, quiz: boolean) => `${n} ${quiz ? "câu hỏi" : "thẻ"}`,
+  save: "Lưu bộ thẻ",
+  cancel: "Hủy",
+  import: "Nhập",
+  ai: "Tạo bằng AI",
+  saved: (title: string) => `Đã lưu “${title}”`,
+  tooMany: (max: number) => `Một bộ thẻ có tối đa ${max} mục.`,
+  editDeck: "Sửa bộ thẻ",
+} as const;
+
+export const IMPORT_COPY = {
+  title: "Nhập từ văn bản hoặc tệp",
+  paste: "Dán dữ liệu của bạn vào đây",
+  placeholder: "Mỗi dòng một thẻ, thuật ngữ và định nghĩa cách nhau bằng một dấu Tab.\nVí dụ:\napple\ttáo\nbanana\tchuối",
+  pickFile: "Chọn tệp (.txt, .csv, .tsv, .json)",
+  fileTooBig: "Tệp lớn quá (tối đa 2 MB).",
+  fileError: "Không đọc được tệp này.",
+  formats: { delimited: "Thuật ngữ và định nghĩa", json: "JSON", mc: "Trắc nghiệm dạng văn bản" },
+  detected: (label: string) => `Đã nhận dạng: ${label}`,
+  between: "Giữa thuật ngữ và định nghĩa",
+  rows: "Giữa các thẻ",
+  tab: "Tab",
+  comma: "Dấu phẩy",
+  newline: "Dòng mới",
+  semicolon: "Dấu chấm phẩy",
+  custom: "Tùy chọn",
+  customLabel: "Ký tự tùy chọn",
+  preview: (n: number) => `Xem trước · ${n} mục`,
+  more: (n: number) => `và ${n} mục nữa`,
+  skipped: (n: number) => `Bỏ qua ${n} dòng không dùng được (thiếu định nghĩa, hoặc câu trắc nghiệm không có đáp án đúng).`,
+  truncated: (max: number) => `Chỉ nhập ${max} mục đầu.`,
+  nothing: "Chưa có mục nào để nhập.",
+  apply: (n: number) => `Nhập ${n} mục`,
+  back: "Quay lại",
+  wrongKind: (deck: string, data: string) => `Bộ thẻ này là ${deck}, còn dữ liệu là ${data}. Hãy nhập vào một bộ thẻ cùng loại.`,
+  copyPrompt: "Sao chép lời nhắc cho chatbot",
+  copied: "Đã sao chép lời nhắc. Dán vào Gemini hoặc ChatGPT cùng nội dung bạn muốn học, rồi dán kết quả vào đây.",
+  prompt: `Hãy tạo bộ thẻ ôn tập từ nội dung tôi gửi bên dưới và chỉ trả về MỘT đối tượng JSON, không giải thích thêm, theo khuôn:
+{"title":"tên ngắn của bộ thẻ","kind":"cards","items":[{"q":"câu hỏi hoặc thuật ngữ","a":"đáp án hoặc định nghĩa","ex":"ghi chú ngắn (không bắt buộc)"}]}
+Nếu tôi muốn trắc nghiệm thì dùng "kind":"quiz" và mỗi mục có "opts" (các lựa chọn) cùng "ans" (vị trí đáp án đúng, bắt đầu từ 0), ví dụ: {"q":"Singleton đảm bảo điều gì?","opts":["A","B","C","D"],"ans":1,"ex":"giải thích ngắn"}.
+Chỉ dùng thông tin có trong nội dung. Viết bằng ngôn ngữ của nội dung. Mỗi mục chỉ hỏi một ý. Tạo khoảng 20 mục.`,
 } as const;

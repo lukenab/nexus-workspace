@@ -1,0 +1,123 @@
+Câu 1: Chuyển 100 từ A sang B: hệ thống trừ A xong nhưng cộng B bị lỗi nên hoàn lại phần đã trừ. Đây là tính chất nào của ACID?
+A. Atomicity *
+B. Consistency
+C. Isolation
+D. Durability
+Giải thích: Atomicity là làm hết cả nhóm thao tác hoặc không làm gì.
+
+Câu 2: Trong ACID, chữ I (Isolation) đảm bảo điều gì?
+A. Dữ liệu đã COMMIT không bao giờ mất
+B. Mọi ràng buộc vẫn đúng sau giao dịch
+C. Các giao dịch chạy cùng lúc không nhìn thấy trạng thái dở dang của nhau *
+D. Cả nhóm thao tác thành công hoặc bị hủy hết
+
+Câu 3: Ai đề xuất mô hình quan hệ vào năm 1970?
+A. Michael Stonebraker
+B. Dennis Ritchie
+C. Edgar F. Codd *
+D. Linus Torvalds
+
+Câu 4: Trong "CSDL quan hệ", từ "quan hệ" (relation) chỉ cái gì?
+A. Mối liên kết giữa các bảng
+B. Mối quan hệ giữa người dùng và dữ liệu
+C. Quan hệ cha con giữa các dòng
+D. Chính cái bảng, tức tập các dòng cùng cấu trúc *
+Giải thích: Đây là chỗ nhiều người hay nhầm.
+
+Câu 5: Khóa ngoại (foreign key) dùng để làm gì?
+A. Định danh duy nhất mỗi dòng
+B. Trỏ tới khóa chính của bảng khác và chặn giá trị không tồn tại *
+C. Tăng tốc độ tìm kiếm
+D. Mã hóa nội dung cột
+
+Câu 6: UNIQUE khác khóa chính ở điểm nào?
+A. UNIQUE không cho phép trùng nhưng cho phép NULL, và một bảng có thể có nhiều UNIQUE *
+B. UNIQUE luôn nhanh hơn khóa chính
+C. UNIQUE chỉ dùng được cho cột kiểu chữ
+D. UNIQUE bắt buộc phải là khóa ngoại
+
+Câu 7: Đánh đổi của việc thêm chỉ mục (index) là gì?
+A. Mất tính bền vững của dữ liệu
+B. Không dùng được khóa ngoại nữa
+C. Chỉ tìm kiếm được trên cột số
+D. Ghi chậm hơn và tốn thêm dung lượng *
+
+Câu 8: Nexus dùng Upstash Redis cho việc gì?
+A. Lưu ghi chú của người dùng
+B. Đếm giới hạn tần suất yêu cầu *
+C. Lưu tệp PDF
+D. Lưu mật khẩu
+
+Câu 9: Vì sao tài liệu PDF được lưu ở Cloudflare R2 mà không nhét vào bảng CSDL?
+A. Vì R2 là CSDL quan hệ nhanh hơn PostgreSQL
+B. Vì PostgreSQL không lưu được chữ
+C. Vì R2 là lưu trữ đối tượng cho tệp lớn, còn CSDL chỉ giữ khóa tệp *
+D. Vì R2 miễn phí mãi mãi
+
+Câu 10: Chữ "SQL" trong tên PostgreSQL xuất hiện khi nào?
+A. Năm 1986, ngay khi dự án POSTGRES bắt đầu
+B. Năm 1996, khi Postgres95 đổi tên để thể hiện nó là POSTGRES có SQL *
+C. Năm 2009, cùng lúc với MongoDB
+D. Năm 1970, cùng mô hình quan hệ
+
+Câu 11: Vì sao môi trường serverless cần connection pooler với PostgreSQL?
+A. Mỗi kết nối PostgreSQL tốn tài nguyên và số lượng có giới hạn, nên cần cho nhiều yêu cầu dùng chung ít kết nối thật *
+B. Để mã hóa dữ liệu trên đường truyền
+C. Để tự động sao lưu dữ liệu
+D. Để thay thế khóa ngoại
+
+Câu 12: WHERE và HAVING khác nhau ở điểm nào?
+A. WHERE dùng cho chữ, HAVING dùng cho số
+B. WHERE lọc dòng trước khi nhóm, HAVING lọc nhóm sau khi tính hàm tổng hợp *
+C. HAVING chạy nhanh hơn WHERE
+D. Hai lệnh giống hệt nhau
+
+Câu 13: Với LEFT JOIN, một sinh viên không đăng ký môn nào. COUNT(*) và COUNT(cột) cho kết quả thế nào?
+A. Cả hai bằng 0
+B. COUNT(*) bằng 0, COUNT(cột) bằng 1
+C. COUNT(*) bằng 1, COUNT(cột) bằng 0 *
+D. Cả hai bằng 1
+Giải thích: COUNT(*) đếm cả dòng NULL do LEFT JOIN tạo ra; COUNT(cột) bỏ qua NULL.
+
+Câu 14: Sau khi tạo chỉ mục trên cột id của bảng 200.000 dòng, truy vấn WHERE id = 123456 thường chuyển từ kiểu quét nào sang kiểu nào?
+A. Từ Index Scan sang Seq Scan
+B. Từ Hash Join sang Merge Join
+C. Không đổi kiểu quét
+D. Từ Seq Scan sang Index Scan hoặc Bitmap *
+
+Câu 15: Khi chưa đặt biến phiên app.user_id, truy vấn trên bảng có RLS trả về gì?
+A. Toàn bộ các dòng
+B. Lỗi cú pháp
+C. 0 dòng *
+D. Chỉ dòng đầu tiên
+Giải thích: Không dòng nào khớp chính sách nên kết quả rỗng; đó là hành vi fail-closed.
+
+Câu 16: Vì sao ứng dụng Nexus không kết nối bằng superuser hoặc vai trò chủ bảng?
+A. Chúng bỏ qua RLS (chủ bảng chỉ bị áp RLS nếu bật FORCE ROW LEVEL SECURITY) *
+B. Chúng không có quyền SELECT
+C. Chúng không hỗ trợ kết nối bảo mật
+D. Chúng chạy chậm hơn vai trò thường
+
+Câu 17: Nếu tầng dữ liệu của Nexus lỡ quên điều kiện WHERE user_id thì lớp nào còn chặn?
+A. Không còn lớp nào
+B. Giới hạn tần suất yêu cầu
+C. Row Level Security của PostgreSQL *
+D. Kiểm tra Origin của yêu cầu
+
+Câu 18: GRANT thuộc nhóm lệnh SQL nào?
+A. DDL
+B. DML
+C. TCL
+D. DCL *
+
+Câu 19: Cách phòng SQL injection mà Nexus dùng là gì?
+A. Chặn mọi ký tự đặc biệt trong tên người dùng
+B. Truy vấn có tham số qua Drizzle và kiểm tra đầu vào bằng Zod *
+C. Chỉ cho phép đọc, không cho phép ghi
+D. Mã hóa toàn bộ câu SQL
+
+Câu 20: Khi nào nên chọn CSDL tài liệu (như MongoDB) thay vì CSDL quan hệ?
+A. Khi dữ liệu liên kết chặt và cần khóa ngoại
+B. Khi cần giao dịch nhiều bảng với ràng buộc mạnh
+C. Khi cần Row Level Security
+D. Khi cấu trúc thay đổi liên tục và dữ liệu lồng nhau thường được đọc ghi cùng nhau *

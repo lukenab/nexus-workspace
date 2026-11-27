@@ -1,0 +1,169 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { IMPORT_COPY, KIND_LABEL } from "@/config/learn";
+import { detectSeparators, parseImport } from "@/lib/deck-import";
+import type { DraftItem, ItemKind } from "@/lib/deck-items";
+import { cn } from "@/lib/utils";
+
+const FIELD = "min-h-11 rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
+const FILE_MAX = 2 * 1024 * 1024;
+const PREVIEW_ROWS = 5;
+
+type Between = "tab" | "comma" | "custom";
+type Rows = "newline" | "semicolon" | "custom";
+
+type Props = {
+  /** The kind of the deck being written, and whether it may still become the kind of what is imported (a new deck with nothing written yet). */
+  kind: ItemKind;
+  canSwitchKind: boolean;
+  onApply: (kind: ItemKind, items: DraftItem[], title?: string) => void;
+  onBack: () => void;
+  notify: (message: string) => void;
+};
+
+/**
+ * "Nhập", the way Quizlet has it: paste, choose what separates a term from its definition and a card from the next, look at the cards,
+ * and import. A file (CSV, TSV, TXT, JSON) is the same thing loaded into the box. JSON, a table with a header row and multiple-choice
+ * text are recognised without choosing anything.
+ */
+export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Props) {
+  const [text, setText] = useState("");
+  const [between, setBetween] = useState<{ pick: Between; custom: string } | null>(null);
+  const [rows, setRows] = useState<{ pick: Rows; custom: string } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  const detected = useMemo(() => detectSeparators(text), [text]);
+  const chosenBetween = between ? (between.pick === "tab" ? "\t" : between.pick === "comma" ? "," : between.custom) : detected.between;
+  const chosenRows = rows ? (rows.pick === "newline" ? "\n" : rows.pick === "semicolon" ? ";" : rows.custom) : detected.rows;
+  const result = useMemo(() => parseImport(text, { between: chosenBetween, rows: chosenRows }), [text, chosenBetween, chosenRows]);
+
+  const betweenPick: Between = between?.pick ?? (detected.between === "\t" ? "tab" : detected.between === "," ? "comma" : "custom");
+  const rowsPick: Rows = rows?.pick ?? (detected.rows === "\n" ? "newline" : detected.rows === ";" ? "semicolon" : "custom");
+  const betweenCustom = between?.custom ?? (betweenPick === "custom" ? detected.between : "");
+  const rowsCustom = rows?.custom ?? "";
+
+  const mismatch = result.items.length > 0 && result.kind !== kind && !canSwitchKind;
+  const blocked = result.items.length === 0 || mismatch;
+
+  const loadFile = async (f: File | undefined) => {
+    if (file.current) file.current.value = "";
+    if (!f) return;
+    if (f.size > FILE_MAX) return notify(IMPORT_COPY.fileTooBig);
+    try {
+      setText(await f.text());
+      setBetween(null);
+      setRows(null);
+    } catch {
+      notify(IMPORT_COPY.fileError);
+    }
+  };
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(IMPORT_COPY.prompt);
+      notify(IMPORT_COPY.copied);
+    } catch {
+      notify(IMPORT_COPY.fileError);
+    }
+  };
+
+  const radio = (name: string, label: string, checked: boolean, onChange: () => void) => (
+    <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+      <input type="radio" name={name} checked={checked} onChange={onChange} className="size-4 accent-[var(--accent)]" />
+      {label}
+    </label>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-base font-extrabold">{IMPORT_COPY.title}</h3>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" onClick={() => file.current?.click()}>
+            {IMPORT_COPY.pickFile}
+          </Button>
+          <Button size="sm" onClick={() => void copyPrompt()}>
+            {IMPORT_COPY.copyPrompt}
+          </Button>
+        </div>
+        <input ref={file} type="file" hidden accept=".txt,.csv,.tsv,.json,text/plain,text/csv,application/json" aria-label="Chọn tệp để nhập" onChange={(e) => void loadFile(e.target.files?.[0])} />
+      </div>
+
+      <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+        {IMPORT_COPY.paste}
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder={IMPORT_COPY.placeholder} spellCheck={false} className={cn(FIELD, "min-h-[160px] resize-y py-2.5 font-mono text-[13px] font-normal leading-normal")} />
+      </label>
+
+      {text.trim() !== "" && <p className="m-0 text-[13px] font-bold text-muted">{IMPORT_COPY.detected(IMPORT_COPY.formats[result.format])}</p>}
+
+      {result.format === "delimited" && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset className="m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0">
+            <legend className="mb-1 p-0 text-[13px] font-bold">{IMPORT_COPY.between}</legend>
+            {radio("imp-between", IMPORT_COPY.tab, betweenPick === "tab", () => setBetween({ pick: "tab", custom: betweenCustom }))}
+            {radio("imp-between", IMPORT_COPY.comma, betweenPick === "comma", () => setBetween({ pick: "comma", custom: betweenCustom }))}
+            <div className="flex items-center gap-2">
+              {radio("imp-between", IMPORT_COPY.custom, betweenPick === "custom", () => setBetween({ pick: "custom", custom: betweenCustom || "::" }))}
+              <input aria-label={`${IMPORT_COPY.between}: ${IMPORT_COPY.customLabel}`} value={betweenCustom} maxLength={8} disabled={betweenPick !== "custom"} onChange={(e) => setBetween({ pick: "custom", custom: e.target.value })} className={cn(FIELD, "min-h-9 w-24")} />
+            </div>
+          </fieldset>
+          <fieldset className="m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0">
+            <legend className="mb-1 p-0 text-[13px] font-bold">{IMPORT_COPY.rows}</legend>
+            {radio("imp-rows", IMPORT_COPY.newline, rowsPick === "newline", () => setRows({ pick: "newline", custom: rowsCustom }))}
+            {radio("imp-rows", IMPORT_COPY.semicolon, rowsPick === "semicolon", () => setRows({ pick: "semicolon", custom: rowsCustom }))}
+            <div className="flex items-center gap-2">
+              {radio("imp-rows", IMPORT_COPY.custom, rowsPick === "custom", () => setRows({ pick: "custom", custom: rowsCustom || "|" }))}
+              <input aria-label={`${IMPORT_COPY.rows}: ${IMPORT_COPY.customLabel}`} value={rowsCustom} maxLength={8} disabled={rowsPick !== "custom"} onChange={(e) => setRows({ pick: "custom", custom: e.target.value })} className={cn(FIELD, "min-h-9 w-24")} />
+            </div>
+          </fieldset>
+        </div>
+      )}
+
+      {result.error && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {result.error}
+        </p>
+      )}
+
+      {text.trim() !== "" && !result.error && (
+        <section aria-label="Xem trước" className="flex flex-col gap-2 rounded-[14px] border border-card-line bg-card p-3.5">
+          <h4 className="m-0 text-sm font-extrabold">{IMPORT_COPY.preview(result.items.length)}</h4>
+          {result.items.length === 0 ? (
+            <p className="m-0 text-sm text-muted">{IMPORT_COPY.nothing}</p>
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+              {result.items.slice(0, PREVIEW_ROWS).map((it, i) => (
+                <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
+                  <span className="text-muted tabular-nums">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="font-bold">{it.q}</span>
+                    <span className="block truncate text-muted">{it.opts ? it.opts.map((o, k) => `${String.fromCharCode(65 + k)}. ${o}${k === it.ans ? " ✓" : ""}`).join("  ") : it.a}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {result.items.length > PREVIEW_ROWS && <p className="m-0 text-xs text-muted">{IMPORT_COPY.more(result.items.length - PREVIEW_ROWS)}</p>}
+          {result.skipped > 0 && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.skipped(result.skipped)}</p>}
+          {result.truncated && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.truncated(500)}</p>}
+        </section>
+      )}
+
+      {mismatch && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {IMPORT_COPY.wrongKind(KIND_LABEL[kind], KIND_LABEL[result.kind])}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" className="min-h-12 flex-1 text-[15px]" disabled={blocked} onClick={() => onApply(result.kind, result.items, result.title)}>
+          {result.items.length ? IMPORT_COPY.apply(result.items.length) : IMPORT_COPY.apply(0)}
+        </Button>
+        <Button className="min-h-12" onClick={onBack}>
+          {IMPORT_COPY.back}
+        </Button>
+      </div>
+    </div>
+  );
+}

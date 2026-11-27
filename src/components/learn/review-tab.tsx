@@ -13,10 +13,11 @@ type Props = {
   subject: string;
   /** `deck` null = everything due in the chosen subject. */
   onStart: (deck: Deck | null, review: boolean) => void;
+  onEdit: (deck: Deck) => void;
 };
 
 /** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with. */
-export function ReviewTab({ decks, today, byId, subject, onStart }: Props) {
+export function ReviewTab({ decks, today, byId, subject, onStart, onEdit }: Props) {
   const due = buildQueue(decks, today, { subject }).length;
   const recent = decks
     .filter((d) => d.lastAt > 0 && inSubject(d.subjectId, subject))
@@ -46,7 +47,7 @@ export function ReviewTab({ decks, today, byId, subject, onStart }: Props) {
           <h2 className="lr-h">{LEARN_COPY.keepGoing}</h2>
           <div className="lr-list">
             {recent.map((deck) => (
-              <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} />
+              <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} onEdit={onEdit} />
             ))}
           </div>
         </div>

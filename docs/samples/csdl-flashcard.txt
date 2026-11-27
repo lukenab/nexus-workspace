@@ -1,0 +1,33 @@
+CSDL (database) khác hệ quản trị CSDL (DBMS) thế nào?	CSDL là tập dữ liệu có tổ chức; DBMS là phần mềm quản lý, lưu trữ và truy vấn dữ liệu đó (PostgreSQL là một DBMS).
+Ai đề xuất mô hình quan hệ, năm nào, ý tưởng cốt lõi là gì?	Edgar F. Codd (IBM), năm 1970: dữ liệu là các bảng và truy vấn mô tả cần gì chứ không nói cách lấy.
+Trong "CSDL quan hệ", chữ "quan hệ" chỉ cái gì?	Chính cái bảng (tập các dòng cùng cấu trúc), không phải mối liên kết giữa các bảng.
+Khóa chính (primary key) là gì?	Cột hoặc nhóm cột định danh duy nhất mỗi dòng và không NULL. Ví dụ: id (uuid) của mỗi bảng.
+Khóa ngoại (foreign key) là gì?	Cột trỏ tới khóa chính của bảng khác; CSDL chặn giá trị không tồn tại. Ví dụ: subject_id trong plan_tasks trỏ tới subjects.
+UNIQUE khác khóa chính thế nào?	UNIQUE chỉ cấm trùng; một bảng có thể có nhiều ràng buộc UNIQUE và cho phép NULL. Khóa chính định danh dòng và không NULL.
+Ràng buộc (constraint) là gì?	Luật mà CSDL tự kiểm tra. Ví dụ: tên môn duy nhất theo từng người dùng.
+Chỉ mục (index) giúp gì và đổi lại phải trả gì?	Giúp tìm dòng nhanh mà không đọc toàn bảng; đổi lại ghi chậm hơn và tốn dung lượng.
+Giao dịch (transaction) là gì?	Nhóm thao tác được thành công cả nhóm hoặc hủy cả nhóm. Ví dụ: withUser() mở một giao dịch cho mỗi yêu cầu.
+Lược đồ (schema) là gì?	Bản mô tả các bảng, cột và ràng buộc của CSDL. Trong Nexus: src/db/schema.ts.
+Atomicity (nguyên tử) trong ACID nghĩa là gì?	Làm hết cả nhóm thao tác hoặc không làm gì. Ví dụ: trừ tiền A xong mà cộng tiền B lỗi thì hoàn lại trừ A.
+Consistency (nhất quán) trong ACID nghĩa là gì?	Sau giao dịch mọi ràng buộc vẫn đúng. Ví dụ: tổng tiền không đổi, số dư không âm.
+Isolation (cô lập) trong ACID nghĩa là gì?	Các giao dịch chạy cùng lúc không nhìn thấy trạng thái dở dang của nhau.
+Durability (bền vững) trong ACID nghĩa là gì?	Đã COMMIT thì không mất, kể cả khi mất điện.
+Dạng chuẩn 1 (1NF) là gì?	Mỗi ô chỉ chứa một giá trị.
+Dạng chuẩn 2 (2NF) là gì?	Đã đạt 1NF và các cột thường không phụ thuộc vào một phần của khóa ghép.
+Dạng chuẩn 3 (3NF) là gì?	Đã đạt 2NF và không có phụ thuộc bắc cầu giữa các cột thường.
+Năm nhóm lệnh SQL là gì?	DDL (CREATE, ALTER, DROP), DML (INSERT, UPDATE, DELETE), truy vấn (SELECT), DCL (GRANT, REVOKE), TCL (BEGIN, COMMIT, ROLLBACK).
+Khi nào nên chọn CSDL tài liệu (như MongoDB) thay vì quan hệ?	Khi cấu trúc thay đổi liên tục, dữ liệu lồng nhau và thường được đọc ghi cùng nhau, ít cần JOIN hay ràng buộc chéo.
+Redis là loại CSDL gì và Nexus dùng nó làm gì?	Key-value trong bộ nhớ, truy cập rất nhanh. Nexus (qua Upstash) dùng để đếm giới hạn tần suất yêu cầu.
+Cloudflare R2 có phải là CSDL không? Nexus dùng nó làm gì?	Không, là lưu trữ đối tượng (object storage) cho tệp lớn. Nexus lưu tài liệu học tập (PDF, ảnh, slide) ở đó; CSDL chỉ giữ khóa tệp.
+PostgreSQL bắt nguồn từ đâu và vì sao có chữ "SQL" trong tên?	Từ dự án POSTGRES tại ĐH California, Berkeley (1986); Postgres95 thêm SQL; năm 1996 đổi tên thành PostgreSQL để thể hiện nó là POSTGRES có SQL.
+Nêu các lý do Nexus chọn PostgreSQL.	Dữ liệu quan hệ chặt cần ràng buộc và giao dịch; có Row Level Security để CSDL tự tách dữ liệu người dùng; hợp với serverless (Neon, Drizzle); mã nguồn mở.
+Vì sao môi trường serverless cần connection pooler với PostgreSQL?	Mỗi kết nối PostgreSQL là một tiến trình tốn tài nguyên và số lượng có giới hạn; pooler (đường -pooler của Neon) cho nhiều yêu cầu dùng chung ít kết nối thật.
+SQL injection là gì và Nexus phòng thủ thế nào?	Chèn SQL qua đầu vào để đổi ý nghĩa truy vấn. Nexus dùng truy vấn có tham số qua Drizzle và kiểm tra đầu vào bằng Zod.
+WHERE khác HAVING thế nào?	WHERE lọc dòng trước khi nhóm; HAVING lọc nhóm sau khi đã tính hàm tổng hợp.
+Với LEFT JOIN, COUNT(*) khác COUNT(cột) thế nào đối với dòng không khớp?	COUNT(*) đếm cả dòng NULL do LEFT JOIN tạo ra (ra 1); COUNT(cột) bỏ qua NULL (ra 0).
+Seq Scan khác Index Scan thế nào?	Seq Scan đọc toàn bảng; Index Scan dùng chỉ mục để nhảy tới dòng cần. Với bảng nhỏ thì Seq Scan vẫn là lựa chọn đúng.
+Row Level Security (RLS) là gì?	Chính PostgreSQL lọc dòng theo chính sách (policy) cho từng truy vấn, nên code quên điều kiện WHERE user_id vẫn không lộ dữ liệu của người khác.
+Vì sao khi biến app.user_id chưa đặt thì truy vấn trả về 0 dòng?	Chính sách so sánh user_id với biến phiên; chưa đặt thì không dòng nào khớp. Đó là fail-closed: quên đặt thì thấy rỗng chứ không lộ dữ liệu.
+Vì sao ứng dụng không kết nối bằng superuser hoặc vai trò chủ bảng?	Superuser và vai trò có BYPASSRLS bỏ qua RLS; chủ bảng cũng bỏ qua trừ khi bật FORCE ROW LEVEL SECURITY. Vì vậy Nexus kết nối bằng vai trò nexus_app.
+Hàm SECURITY DEFINER dùng khi nào và rủi ro gì?	Hàm chạy với quyền của người tạo, là lối vượt RLS có kiểm soát (ví dụ dọn dữ liệu). Rủi ro: leo thang quyền nếu nhận đầu vào không kiểm tra.
+Ba lớp khóa của Nexus là gì?	Lớp 1: phiên (requireUser() lấy userId từ cookie). Lớp 2: tầng dữ liệu (mọi hàm trong src/db/repos lọc WHERE user_id). Lớp 3: RLS của PostgreSQL.

@@ -86,9 +86,32 @@ describe("what to send to the server", () => {
     expect(ops.lifecycle).toEqual([{ id: "a", steps: ["archive"] }]);
     expect(ops.patch).toEqual([]);
   });
-  it("ignores an item that the server never had (decks are made with their items)", () => {
+  it("sends an item the server never had, with its place in the schedule, to the deck that exists", () => {
     const before = deck("a");
-    expect(isEmptyDeckOps(diffDecks(known(before), [{ ...before, items: [...before.items, item("extra")] }]))).toBe(true);
+    const added = item("extra", { q: "Mới?", a: "Có", ease: 2.1, ivl: 3 });
+    const ops = diffDecks(known(before), [{ ...before, items: [...before.items, added] }]);
+    expect(ops.itemsAdd).toEqual([{ deckId: "a", item: added }]);
+    expect(ops.itemsPatch).toEqual([]);
+    expect(ops.items).toEqual([]);
+  });
+  it("sends only the fields of an item that were edited, and an explanation taken away as an empty one", () => {
+    const before = deck("a", { items: [item("a-1", { ex: "cũ" }), item("a-2")] });
+    const ops = diffDecks(known(before), [{ ...before, items: [item("a-1", { q: "Sửa?" }), item("a-2", { a: "khác", ex: "mới" })] }]);
+    expect(ops.itemsPatch).toEqual([
+      { deckId: "a", itemId: "a-1", fields: { q: "Sửa?", ex: "" } },
+      { deckId: "a", itemId: "a-2", fields: { a: "khác", ex: "mới" } },
+    ]);
+    expect(ops.items).toEqual([]);
+  });
+  it("sends the options and the right answer of a question that was edited", () => {
+    const before = deck("a", { kind: "quiz", items: [item("a-1", { opts: ["x", "y"], ans: 0 })] });
+    const ops = diffDecks(known(before), [{ ...before, items: [item("a-1", { opts: ["x", "y", "z"], ans: 2 })] }]);
+    expect(ops.itemsPatch).toEqual([{ deckId: "a", itemId: "a-1", fields: { opts: ["x", "y", "z"], ans: 2 } }]);
+  });
+  it("sends the removal of an item taken out of a deck, and does not mix it with a new deck", () => {
+    const before = deck("a");
+    expect(diffDecks(known(before), [{ ...before, items: [before.items[0]] }]).itemsRemove).toEqual([{ deckId: "a", itemId: "a-2" }]);
+    expect(diffDecks(known(), [before]).itemsRemove).toEqual([]);
   });
 });
 
@@ -169,5 +192,45 @@ describe("meeting the server again after a while", () => {
     const serverDecks = [deck("a", { title: "Mới ở server", lastAt: 99_000_000 }), deck("b")];
     const out = merge([deck("a"), deck("b")], [deck("a"), deck("b")], serverDecks);
     expect(isEmptyDeckOps(diffDecks(known(...serverDecks), out))).toBe(true);
+  });
+});
+
+describe("meeting the server again after items were edited", () => {
+  const merge = (base: Deck[], local: Deck[], server: Deck[]) => mergeDecks(known(...base), local, server);
+  const two = () => deck("a", { items: [item("a-1"), item("a-2")] });
+
+  it("keeps what the browser wrote on an item and takes the server's for the other fields and the other items", () => {
+    const base = two();
+    const local = { ...base, items: [item("a-1", { q: "Sửa ở đây?" }), item("a-2")] };
+    const server = { ...base, items: [item("a-1", { a: "sửa ở nơi khác" }), item("a-2", { q: "server sửa" })] };
+    const [out] = merge([base], [local], [server]);
+    expect(out.items[0]).toMatchObject({ q: "Sửa ở đây?", a: "sửa ở nơi khác" });
+    expect(out.items[1].q).toBe("server sửa");
+  });
+  it("keeps an item made here since the base, and takes one made elsewhere", () => {
+    const base = two();
+    const made = item("a-new", { q: "Tạo ở đây?" });
+    const elsewhere = item("a-else", { q: "Tạo ở nơi khác?" });
+    const [out] = merge([base], [{ ...base, items: [...base.items, made] }], [{ ...base, items: [...base.items, elsewhere] }]);
+    expect(out.items.map((i) => i.id)).toEqual(["a-1", "a-2", "a-else", "a-new"]);
+  });
+  it("keeps an item taken out here out, and lets one taken out elsewhere go", () => {
+    const base = two();
+    const [out] = merge([base], [{ ...base, items: [base.items[0]] }], [base]);
+    expect(out.items.map((i) => i.id)).toEqual(["a-1"]);
+    const [out2] = merge([base], [base], [{ ...base, items: [base.items[0]] }]);
+    expect(out2.items.map((i) => i.id)).toEqual(["a-1"]);
+  });
+  it("keeps the schedule of an item that was reviewed here while its words were edited elsewhere", () => {
+    const base = two();
+    const local = { ...base, items: [item("a-1", { ease: 2.2, ivl: 5, dueDay: DAY + 5 }), item("a-2")] };
+    const server = { ...base, items: [item("a-1", { q: "đổi ở server" }), item("a-2")] };
+    expect(merge([base], [local], [server])[0].items[0]).toMatchObject({ q: "đổi ở server", ease: 2.2, ivl: 5, dueDay: DAY + 5 });
+  });
+  it("drops an explanation the browser took away, and the options a card never had", () => {
+    const base = deck("a", { items: [item("a-1", { ex: "cũ" })] });
+    const [out] = merge([base], [{ ...base, items: [item("a-1")] }], [base]);
+    expect(out.items[0].ex).toBeUndefined();
+    expect("opts" in out.items[0]).toBe(false);
   });
 });

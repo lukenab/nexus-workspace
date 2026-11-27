@@ -29,6 +29,14 @@ export const createDeckBody = z.object({
   items: z.array(item).max(500).default([]),
 });
 
+/** One more card or question in a deck that exists (the browser made it, so it sends its own id and where it starts in the schedule). */
+export const addItemBody = z.object({ id: z.uuid().optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
+
+/** A change to what is written on an item. `ex: ""` takes the explanation away. Where it is in the schedule is changed by another route (PUT). */
+export const patchItemBody = z
+  .object({ q: itemFields.q.optional(), a: itemFields.a.optional(), opts: itemFields.opts, ans: itemFields.ans, ex: itemFields.ex })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
+
 export const patchDeckBody = z
   .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });

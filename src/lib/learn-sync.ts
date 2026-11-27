@@ -1,4 +1,4 @@
-import type { ItemState, ServerDeck, ServerDoc, ServerItem, ServerTally } from "@/lib/learn-api";
+import type { ItemContent, ItemState, ServerDeck, ServerDoc, ServerItem, ServerTally } from "@/lib/learn-api";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { lifecycleSteps } from "@/lib/tasks-sync";
 import type { Deck, LearnDoc, LearnItem, ReviewLog, Tally } from "@/types/learn";
@@ -67,19 +67,41 @@ const LAST_AT_SLACK_MS = 5 * 60_000;
 
 const stateOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}`;
 
+/** What is written on an item: compared to see what to send when somebody edits a card or a question. */
+const CONTENT_KEYS = ["q", "a", "opts", "ans", "ex"] as const;
+const contentOf = (i: LearnItem) => ({ q: i.q, a: i.a, opts: i.opts ?? null, ans: i.ans ?? null, ex: i.ex ?? "" });
+const contentKey = (i: LearnItem) => JSON.stringify(contentOf(i));
+/** The fields that differ, as the PATCH route takes them (an explanation taken away is ""; options never go away, a deck keeps its kind). */
+function contentPatch(now: LearnItem, was: LearnItem): Partial<ItemContent> {
+  const n = contentOf(now);
+  const w = contentOf(was);
+  const out: Partial<ItemContent> = {};
+  for (const key of CONTENT_KEYS) {
+    if (JSON.stringify(n[key]) === JSON.stringify(w[key])) continue;
+    if (key === "opts" && n.opts) out.opts = n.opts;
+    else if (key === "ans" && n.ans !== null) out.ans = n.ans;
+    else if (key === "q" || key === "a" || key === "ex") out[key] = n[key];
+  }
+  return out;
+}
+
 /* ---------- what to send ---------- */
 
 export type DeckOps = {
   create: Deck[];
   patch: { id: string; fields: Partial<ReturnType<typeof deckFieldsOf>> & { lastAt?: string | null } }[];
   items: { deckId: string; itemId: string; state: ItemState }[];
+  /** Cards or questions made in a deck the server already has, edited there, or taken out of it. */
+  itemsAdd: { deckId: string; item: LearnItem }[];
+  itemsPatch: { deckId: string; itemId: string; fields: Partial<ItemContent> }[];
+  itemsRemove: { deckId: string; itemId: string }[];
   lifecycle: { id: string; steps: LifecycleAction[] }[];
   remove: string[];
 };
 
 /** What has to be sent so that the server holds the decks the browser holds now (see diffTasks: the same idea). */
 export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
-  const ops: DeckOps = { create: [], patch: [], items: [], lifecycle: [], remove: [] };
+  const ops: DeckOps = { create: [], patch: [], items: [], itemsAdd: [], itemsPatch: [], itemsRemove: [], lifecycle: [], remove: [] };
   const seen = new Set<string>();
   for (const deck of current) {
     seen.add(deck.id);
@@ -99,8 +121,15 @@ export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
     const was2 = new Map(before.items.map((i) => [i.id, i]));
     for (const item of deck.items) {
       const b = was2.get(item.id);
-      if (b && stateOf(b) !== stateOf(item)) ops.items.push({ deckId: deck.id, itemId: item.id, state: { ease: item.ease, ivl: item.ivl, dueDate: dayToDate(item.dueDay) } });
+      if (!b) {
+        ops.itemsAdd.push({ deckId: deck.id, item });
+        continue;
+      }
+      if (contentKey(b) !== contentKey(item)) ops.itemsPatch.push({ deckId: deck.id, itemId: item.id, fields: contentPatch(item, b) });
+      if (stateOf(b) !== stateOf(item)) ops.items.push({ deckId: deck.id, itemId: item.id, state: { ease: item.ease, ivl: item.ivl, dueDate: dayToDate(item.dueDay) } });
     }
+    const now2 = new Set(deck.items.map((i) => i.id));
+    for (const b of before.items) if (!now2.has(b.id)) ops.itemsRemove.push({ deckId: deck.id, itemId: b.id });
     const steps = lifecycleSteps(before, deck);
     if (steps.length) ops.lifecycle.push({ id: deck.id, steps });
   }
@@ -108,7 +137,7 @@ export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
   return ops;
 }
 
-export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.length && !o.items.length && !o.lifecycle.length && !o.remove.length;
+export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.length && !o.items.length && !o.itemsAdd.length && !o.itemsPatch.length && !o.itemsRemove.length && !o.lifecycle.length && !o.remove.length;
 
 /** The review numbers (day number → subject → tally) as a list of rows the server keeps, and back. */
 export function tallyRows(log: ReviewLog): ServerTally[] {
@@ -169,11 +198,34 @@ export function mergeDecks(base: Map<string, Deck>, local: Deck[], server: Deck[
     merged.lastAt = Math.max(l.lastAt, s.lastAt);
     const localItems = new Map(l.items.map((i) => [i.id, i]));
     const baseItems = new Map(b.items.map((i) => [i.id, i]));
-    merged.items = merged.items.map((item) => {
-      const li = localItems.get(item.id);
-      const bi = baseItems.get(item.id);
-      return li && bi && stateOf(li) !== stateOf(bi) ? { ...item, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay } : item;
-    });
+    // an item taken out here since the base stays out; one the server has lost since the base is gone (it is not in `merged` to begin with)
+    merged.items = merged.items
+      .filter((item) => !(baseItems.has(item.id) && !localItems.has(item.id)))
+      .map((item) => {
+        const li = localItems.get(item.id);
+        const bi = baseItems.get(item.id);
+        if (!li || !bi) return item;
+        let out = item;
+        // what is written: the browser's wherever it changed it since the base, the server's elsewhere
+        if (contentKey(li) !== contentKey(bi)) {
+          const lc = contentOf(li);
+          const bc = contentOf(bi);
+          const sc = contentOf(item);
+          const pickc = <K extends keyof typeof lc>(k: K) => (JSON.stringify(lc[k]) !== JSON.stringify(bc[k]) ? lc[k] : sc[k]);
+          const opts = pickc("opts");
+          const ans = pickc("ans");
+          const ex = pickc("ex");
+          out = { ...out, q: pickc("q") as string, a: pickc("a") as string, ...(opts ? { opts: opts as string[] } : {}), ...(ans !== null ? { ans: ans as number } : {}), ...(ex ? { ex: ex as string } : {}) };
+          if (!opts) delete out.opts;
+          if (ans === null) delete out.ans;
+          if (!ex) delete out.ex;
+        }
+        if (stateOf(li) !== stateOf(bi)) out = { ...out, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay };
+        return out;
+      });
+    // items made in the browser since the base (the server has not seen them) are kept
+    const onServerItems = new Set(s.items.map((i) => i.id));
+    for (const li of l.items) if (!baseItems.has(li.id) && !onServerItems.has(li.id)) merged.items.push({ ...li });
     if (lifecycleSteps(b, l).length) {
       merged.archivedAt = l.archivedAt ?? null;
       merged.deletedAt = l.deletedAt ?? null;

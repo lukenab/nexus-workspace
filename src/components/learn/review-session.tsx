@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { ICONS } from "@/config/icons";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { AI_COPY, GRADES, LEARN_COPY } from "@/config/learn";
-import { useAiStatus } from "@/hooks/use-ai-status";
-import { ApiClientError } from "@/lib/api/client";
-import { explainRemote, giveAiConsentRemote, type AiStatus } from "@/lib/ai-api";
-import { intervalText, nextInterval, type QueueEntry } from "@/lib/learn";
+import { GRADES, LEARN_COPY } from "@/config/learn";
+import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
-import type { Grade, LearnItem } from "@/types/learn";
+import type { Grade } from "@/types/learn";
 
-export type Session = { id: number; title: string; queue: QueueEntry[] };
+export type Session = {
+  id: number;
+  title: string;
+  queue: QueueEntry[];
+  /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
+  choices?: Record<string, Choice>;
+};
 
 type Props = {
   session: Session | null;
@@ -40,71 +45,25 @@ type Run = {
   right: number;
   /** Items already put back once after "Quên". */
   again: string[];
+  /** The grade given to the item at each place of the queue (a card that was graded is not graded twice when the person goes back to it). */
+  graded: Record<number, Grade>;
 };
 
 const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
 
-type Explained = { name: "idle" } | { name: "consent" } | { name: "loading" } | { name: "done"; text: string; tip?: string } | { name: "error"; message: string };
-
-/** "Giải thích thêm": one card explained by the AI service (only the text of the card is sent). Not shown without a server that has AI on. */
-function Explain({ item, picked, status, onUsed }: { item: LearnItem; picked: number | null; status: AiStatus; onUsed: () => void }) {
-  const [state, setState] = useState<Explained>({ name: "idle" });
-  const left = Math.max(0, status.explain.limit - status.explain.used);
-
-  const ask = async () => {
-    setState({ name: "loading" });
-    try {
-      if (!status.consent) await giveAiConsentRemote();
-      const res = await explainRemote({ q: item.q, a: item.a, ...(item.opts ? { opts: item.opts } : {}), ...(picked !== null ? { picked } : {}), ...(item.ex ? { ex: item.ex } : {}) });
-      setState({ name: "done", text: res.explanation, tip: res.tip });
-    } catch (e) {
-      setState({ name: "error", message: e instanceof ApiClientError ? e.message : AI_COPY.failed });
-    }
-    onUsed();
-  };
-
-  if (state.name === "done") {
-    return (
-      <div role="status" className="rounded-[14px] border border-card-line bg-card px-3.5 py-3 text-sm leading-normal">
-        <p className="m-0">{state.text}</p>
-        {state.tip && <p className="mt-2 mb-0 text-muted">💡 {state.tip}</p>}
-        <p className="mt-2 mb-0 text-xs text-muted">{AI_COPY.explainWarn}</p>
-      </div>
-    );
-  }
-  if (state.name === "consent") {
-    return (
-      <Button className="min-h-11 text-left whitespace-normal" onClick={ask}>
-        {AI_COPY.explainConsent(status.provider)}
-      </Button>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Button className="min-h-11" disabled={state.name === "loading" || left === 0} onClick={() => (status.consent ? void ask() : setState({ name: "consent" }))}>
-        {state.name === "loading" ? AI_COPY.explaining : AI_COPY.explain}
-      </Button>
-      {state.name === "error" && (
-        <p role="alert" className="m-0 text-[13px] text-danger">
-          {state.message}
-        </p>
-      )}
-      <p className="m-0 text-xs text-muted">{left === 0 ? "Hết lượt giải thích hôm nay." : AI_COPY.explainLeft(left)}</p>
-    </div>
-  );
-}
-
 function SessionBody({ session, today, onClose }: { session: Session; today: number; onClose: () => void }) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
-  const { status: ai, refresh: refreshAi } = useAiStatus();
-  const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [] });
+  const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [], graded: {} });
 
   const total = session.queue.length;
   const done = run.pos >= run.queue.length;
   const entry = done ? null : run.queue[run.pos];
   const deck = entry ? decks.find((d) => d.id === entry.deckId) : undefined;
-  const item = deck?.items.find((i) => i.id === entry?.itemId);
+  const rawItem = deck?.items.find((i) => i.id === entry?.itemId);
+  // in a round made from cards, a card is asked as a question with its options
+  const choice = entry ? session.choices?.[keyOf(entry)] : undefined;
+  const item = rawItem && choice ? { ...rawItem, opts: choice.opts, ans: choice.ans } : rawItem;
 
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
@@ -117,9 +76,17 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
       right: current.right + (right ? 1 : 0),
       queue: again ? [...current.queue, entry] : current.queue,
       again: again ? [...current.again, keyOf(entry)] : current.again,
+      graded: { ...current.graded, [current.pos]: g },
     };
   };
   const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null });
+  /** Previous or next card, graded or not (the end of the queue is the result screen). */
+  const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null }));
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+  };
 
   // Handlers (not state updaters) save the grade, so it is stored exactly once.
   const pickGrade = (g: Grade) => setRun(advance(record(g, run)));
@@ -129,12 +96,14 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
   };
 
   const isQuiz = Boolean(item?.opts);
+  // a card is wide like a card on a table; a question and the result stay narrower
+  const wide = !done && item !== undefined && !isQuiz;
   const answered = run.picked !== null;
   const wasRight = item !== undefined && run.picked === item.ans;
   const lastQuestion = run.pos + 1 >= run.queue.length;
 
   return (
-    <DialogContent aria-describedby={undefined} className="w-[min(580px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
+    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className={cn("gap-4 p-[22px_22px_22px]", wide ? "w-[min(780px,calc(100%-32px))]" : "w-[min(580px,calc(100%-32px))]")}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
@@ -166,32 +135,70 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
 
       {!done && item && !isQuiz && (
         <>
-          <div className="flex min-h-[180px] flex-col justify-center gap-3.5 rounded-[18px] border border-card-line bg-card p-[22px]">
-            <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
-            <div className="text-xl leading-snug font-bold">{item.q}</div>
-            {run.flipped && (
-              <div className="border-t border-card-line pt-3.5">
-                <div className="mb-1.5 text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</div>
-                <div className="text-[17px] leading-normal">{item.a}</div>
-                {item.ex && <div className="mt-2 text-[13px] leading-normal text-muted">{item.ex}</div>}
+          {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. */}
+          <div className="[perspective:1400px]">
+            <button
+              key={run.pos}
+              type="button"
+              autoFocus
+              data-flipped={run.flipped}
+              aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
+              onClick={() => setRun({ ...run, flipped: !run.flipped })}
+              className="relative block aspect-[16/9] max-h-[min(390px,50dvh)] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
+            >
+              <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
+                <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
+                <span className="text-[22px] leading-snug font-bold whitespace-pre-line">{item.q}</span>
+              </span>
+              <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
+                <span className="text-[19px] leading-normal whitespace-pre-line">{item.a}</span>
+                {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              aria-label="Thẻ trước"
+              title="Thẻ trước (←)"
+              disabled={run.pos === 0}
+              onClick={() => go(-1)}
+              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-card"
+            >
+              <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
+            </button>
+            <span className="min-w-24 text-center text-sm font-bold tabular-nums">
+              {run.pos + 1} / {run.queue.length}
+            </span>
+            <button
+              type="button"
+              aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
+              title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
+              onClick={() => go(1)}
+              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"
+            >
+              <Icon d={ICONS.chevronRight} size={22} strokeWidth={2.2} />
+            </button>
+          </div>
+
+          <div className="flex min-h-[64px] items-center justify-center">
+            {run.graded[run.pos] !== undefined ? (
+              <p className="m-0 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
+            ) : run.flipped ? (
+              <div role="group" aria-label="Bạn nhớ được mức nào" className="grid w-full grid-cols-4 gap-2">
+                {GRADES.map((g) => (
+                  <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
+                    <span>{g.label}</span>
+                    <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
+                  </button>
+                ))}
               </div>
+            ) : (
+              <p className="m-0 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
             )}
           </div>
-          {run.flipped && ai && <Explain key={`${keyOf(entry!)}#${run.pos}`} item={item} picked={null} status={ai} onUsed={refreshAi} />}
-          {run.flipped ? (
-            <div role="group" aria-label="Bạn nhớ được mức nào" className="grid grid-cols-4 gap-2">
-              {GRADES.map((g) => (
-                <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
-                  <span>{g.label}</span>
-                  <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun({ ...run, flipped: true })}>
-              Hiện đáp án
-            </Button>
-          )}
         </>
       )}
 
@@ -226,7 +233,6 @@ function SessionBody({ session, today, onClose }: { session: Session; today: num
               >
                 <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong> {item.ex}
               </div>
-              {ai && <Explain key={`${keyOf(entry!)}#${run.pos}`} item={item} picked={run.picked} status={ai} onUsed={refreshAi} />}
               <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun(advance(run))}>
                 {lastQuestion ? "Xem kết quả" : "Câu tiếp"}
               </Button>

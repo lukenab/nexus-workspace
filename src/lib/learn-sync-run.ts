@@ -1,7 +1,9 @@
 import { ApiClientError } from "@/lib/api/client";
 import {
+  addItemRemote,
   createDeckRemote,
   deleteDeckRemote,
+  deleteItemRemote,
   fetchAllDecks,
   fetchDocuments,
   fetchTally,
@@ -10,13 +12,14 @@ import {
   importTallyRemote,
   lifecycleDeckRemote,
   patchDeckRemote,
+  patchItemRemote,
   putTallyRemote,
   setItemRemote,
   type ServerDeck,
   type ServerDoc,
   type ServerTally,
 } from "@/lib/learn-api";
-import { dateToDay, deckFromServer, deckToServer, diffDecks, diffLog, docFromServer, logFromRows, mergeDecks, mergeLog, tallyRows } from "@/lib/learn-sync";
+import { dateToDay, deckFromServer, deckToServer, diffDecks, diffLog, docFromServer, itemToServer, logFromRows, mergeDecks, mergeLog, tallyRows } from "@/lib/learn-sync";
 import { chunkBySize, createSyncCore, type Step } from "@/lib/sync-core";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { useLearn } from "@/stores/learn-store";
@@ -73,6 +76,47 @@ function plan(): Step[] {
       },
       run: async () => void (await patchDeckRemote(id, fields)),
       rollback: () => void known.set(id, before),
+    });
+  }
+  for (const { deckId, item } of ops.itemsAdd) {
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(deckId)!;
+        known.set(deckId, { ...before, items: [...before.items, { ...item }] });
+      },
+      run: async () => void (await addItemRemote(deckId, itemToServer(item))),
+      rollback: () => void known.set(deckId, before),
+    });
+  }
+  for (const { deckId, itemId, fields } of ops.itemsPatch) {
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(deckId)!;
+        const { ex, ...rest } = fields;
+        known.set(deckId, { ...before, items: before.items.map((i) => (i.id === itemId ? { ...i, ...rest, ...(ex !== undefined ? (ex ? { ex } : { ex: undefined }) : {}) } : i)) });
+      },
+      run: async () => void (await patchItemRemote(deckId, itemId, fields)),
+      rollback: () => void known.set(deckId, before),
+    });
+  }
+  for (const { deckId, itemId } of ops.itemsRemove) {
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(deckId)!;
+        known.set(deckId, { ...before, items: before.items.filter((i) => i.id !== itemId) });
+      },
+      run: () =>
+        deleteItemRemote(deckId, itemId).then(
+          () => undefined,
+          (e: unknown) => {
+            if (e instanceof ApiClientError && e.status === 404) return; // already gone: that is what was wanted
+            throw e;
+          },
+        ),
+      rollback: () => void known.set(deckId, before),
     });
   }
   for (const { deckId, itemId, state: item } of ops.items) {

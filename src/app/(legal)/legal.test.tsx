@@ -13,7 +13,7 @@ describe("public pages", () => {
     const html = renderToStaticMarkup(<PrivacyPage />);
     expect(html).toContain("Chính sách quyền riêng tư");
     expect(html).toContain(LEGAL_UPDATED);
-    for (const word of ["Google", "localStorage", "Neon", "Vercel", "Sentry", "Upstash", "gmail.readonly", "Limited Use", "myaccount.google.com/permissions", "Gemini API", "Cloudflare R2", "Tạo bộ thẻ bằng AI"]) expect(html).toContain(word);
+    for (const word of ["Google", "localStorage", "Neon", "Vercel", "Sentry", "Upstash", "gmail.readonly", "Limited Use", "myaccount.google.com/permissions", "Cloudflare R2"]) expect(html).toContain(word);
     expect(html).toContain("không bán dữ liệu");
   });
   it("the terms say it is a trial and link to the privacy policy", () => {

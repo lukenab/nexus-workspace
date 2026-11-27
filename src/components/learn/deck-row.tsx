@@ -3,9 +3,9 @@ import { Icon } from "@/components/icon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
-import { KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { SUBJECT_COPY } from "@/config/subjects";
-import { dueIn, masteredIn } from "@/lib/learn";
+import { dueIn, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
@@ -15,16 +15,19 @@ type Props = {
   today: number;
   /** The deck's subject (it may be archived), null for none. */
   subject: Subject | null;
-  /** `review`: the deck has items due (so the button is "Ôn"); otherwise it is studied ahead ("Học"). */
+  /** `review`: the deck has items seen before that are due (so the button is "Ôn"); otherwise it is learnt or studied ahead ("Học"). */
   onStart: (deck: Deck, review: boolean) => void;
+  /** "Sửa bộ thẻ": opens the editor. */
+  onEdit: (deck: Deck) => void;
 };
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
-export function DeckRow({ deck, today, subject, onStart }: Props) {
+export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
-  const review = due > 0;
+  // "Ôn" when something seen before is due; a deck of new cards (or one with nothing due) is learnt: "Học"
+  const review = reviewDueIn(deck, today) > 0;
   const verb = review ? LEARN_COPY.review : LEARN_COPY.study;
   return (
     <div className="lr-row">
@@ -35,7 +38,7 @@ export function DeckRow({ deck, today, subject, onStart }: Props) {
         <span className="lr-sub">
           <span aria-hidden="true" className="lr-dot" style={subject ? ({ "--hc": subject.color } as CSSProperties) : undefined} />
           <span className="truncate">
-            {subject ? subject.name : SUBJECT_COPY.noSubject} · {KIND_LABEL[deck.kind]}
+            {subject ? subject.name : SUBJECT_COPY.noSubject} · {studyModes(deck).map((m) => (m === "quiz" ? KIND_LABEL.quiz : KIND_LABEL.cards)).join(", ")}
           </span>
         </span>
       </div>
@@ -65,6 +68,7 @@ export function DeckRow({ deck, today, subject, onStart }: Props) {
             <Icon d={ICONS.more} size={20} strokeWidth={3} />
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
+            <DropdownMenuItem onClick={() => onEdit(deck)}>{EDIT_COPY.editDeck}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

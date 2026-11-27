@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   deleteDeckRemote: vi.fn(),
   lifecycleDeckRemote: vi.fn(),
   setItemRemote: vi.fn(),
+  addItemRemote: vi.fn(),
+  patchItemRemote: vi.fn(),
+  deleteItemRemote: vi.fn(),
   putTallyRemote: vi.fn(),
   importDecksRemote: vi.fn(),
   importDocumentsRemote: vi.fn(),
@@ -74,7 +77,7 @@ beforeEach(() => {
   setLearnResyncHandler(null);
   useLearn.setState({ decks: [], docs: [], log: {}, syncedFor: null, remote: false, seeded: true });
   useUi.setState({ toast: null });
-  for (const k of ["createDeckRemote", "patchDeckRemote", "deleteDeckRemote", "lifecycleDeckRemote", "setItemRemote", "putTallyRemote"] as const) api[k].mockResolvedValue({ ok: true });
+  for (const k of ["createDeckRemote", "patchDeckRemote", "deleteDeckRemote", "lifecycleDeckRemote", "setItemRemote", "addItemRemote", "patchItemRemote", "deleteItemRemote", "putTallyRemote"] as const) api[k].mockResolvedValue({ ok: true });
   startLearnSync();
 });
 afterEach(() => {
@@ -179,6 +182,28 @@ describe("sending changes", () => {
     expect(api.createDeckRemote).toHaveBeenCalledTimes(1);
     expect(api.createDeckRemote.mock.calls[0][0]).toMatchObject({ id: "11111111-1111-4111-8111-111111111111", title: "11111111-1111-4111-8111-111111111111", kind: "cards", lastAt: null });
     expect(api.createDeckRemote.mock.calls[0][0].items).toHaveLength(2);
+  });
+  it("sends a card added to a deck the server has, an edit of a card, and a card taken out", async () => {
+    await connected([serverDeck("a")]);
+    const added = { id: "a-new", q: "Mới?", a: "Có", ease: 2.5, ivl: 0, dueDay: TODAY };
+    useLearn.setState((s) => ({ decks: s.decks.map((d) => (d.id === "a" ? { ...d, items: [...d.items, added] } : d)) }));
+    await advance(700);
+    expect(api.addItemRemote).toHaveBeenCalledTimes(1);
+    expect(api.addItemRemote).toHaveBeenCalledWith("a", { id: "a-new", q: "Mới?", a: "Có", ease: 2.5, ivl: 0, dueDate: dayToDate(TODAY) });
+    useLearn.setState((s) => ({ decks: s.decks.map((d) => (d.id === "a" ? { ...d, items: d.items.map((i) => (i.id === "a-1" ? { ...i, q: "Đã sửa?" } : i)).filter((i) => i.id !== "a-2") } : d)) }));
+    await advance(700);
+    expect(api.patchItemRemote).toHaveBeenCalledWith("a", "a-1", { q: "Đã sửa?" });
+    expect(api.deleteItemRemote).toHaveBeenCalledWith("a", "a-2");
+    expect(api.addItemRemote).toHaveBeenCalledTimes(1); // nothing is sent twice
+    expect(api.createDeckRemote).not.toHaveBeenCalled();
+  });
+  it("treats a card that is already gone on the server as taken out", async () => {
+    await connected([serverDeck("a")]);
+    api.deleteItemRemote.mockRejectedValueOnce(new ApiClientError(404, "not_found", "Không tìm thấy."));
+    useLearn.setState((s) => ({ decks: s.decks.map((d) => (d.id === "a" ? { ...d, items: d.items.slice(1) } : d)) }));
+    await advance(700);
+    expect(api.deleteItemRemote).toHaveBeenCalledTimes(1);
+    expect(useUi.getState().toast).toBeNull();
   });
   it("sends a grade as the item's new place in the spaced repetition, the numbers of the day, and 'last studied'", async () => {
     await connected([serverDeck("a")]);

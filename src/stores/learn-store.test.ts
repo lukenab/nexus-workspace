@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import { dueIn, learnDay, weekTotals } from "@/lib/learn";
 import { useLearn } from "@/stores/learn-store";
+import type { Deck } from "@/types/learn";
 
 const NOW = new Date(2026, 10, 25, 12);
 const TODAY = learnDay(NOW);
@@ -78,5 +79,18 @@ describe("adding", () => {
     useLearn.getState().addDoc({ id: "nd", name: "Tài liệu mới 1.pdf", subjectId: null, ext: "PDF", addedAt: 1 });
     expect(useLearn.getState().decks[0].id).toBe("n");
     expect(useLearn.getState().docs[0].id).toBe("nd");
+  });
+});
+
+describe("saving a deck from the editor", () => {
+  it("replaces the name, the subject and the items of that deck only, keeping the order of the others", () => {
+    const item = (id: string, q: string) => ({ id, q, a: "a", ease: 2.5, ivl: 0, dueDay: 1 });
+    const mk = (id: string): Deck => ({ id, subjectId: null, title: id, kind: "cards", lastAt: 7, items: [item(`${id}-1`, "q")] });
+    useLearn.setState({ decks: [mk("x"), mk("y")] });
+    useLearn.getState().saveDeck("y", { title: "Mới", subjectId: "s1", items: [item("y-1", "Đã sửa"), item("y-2", "Thêm")] });
+    const [x, y] = useLearn.getState().decks;
+    expect(x.title).toBe("x");
+    expect(y).toMatchObject({ id: "y", title: "Mới", subjectId: "s1", kind: "cards", lastAt: 7 });
+    expect(y.items.map((i) => i.q)).toEqual(["Đã sửa", "Thêm"]);
   });
 });
