@@ -41,8 +41,12 @@ export type PlanTask = {
   title: string;
   /** Id of the subject (see types/subjects.ts); null = Cá nhân. */
   subjectId: string | null;
+  /** What the task counts as. With `statusKey` this is the group of the status the person made. */
   status: PlanStatus;
   prio: PlanPriority;
+  /** The status or priority the person made (see types/plan-options.ts) when the task uses one; null/absent = the built-in. */
+  statusKey?: string | null;
+  prioKey?: string | null;
   date: string;
   time: string;
   note: string;

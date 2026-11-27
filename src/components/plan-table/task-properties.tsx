@@ -20,11 +20,11 @@ function Property({ label, note, children }: { label: string; note?: ReactNode; 
 }
 
 /**
- * Môn, Trạng thái, Ưu tiên and Ngày giờ in one row (label above value, like a Notion properties bar).
+ * Môn, Trạng thái, Ưu tiên and Hạn chót in one row (label above value, like a Notion properties bar).
  * They are the same pickers as the table's, so both places behave alike; the row wraps on narrow windows.
  */
 export function TaskProperties({ task, now }: { task: PlanTask; now: Date | null }) {
-  const { updateTask, setStatus } = usePlan.getState();
+  const { updateTask } = usePlan.getState();
   const late = now ? isLate(task, now) : false;
 
   return (
@@ -33,12 +33,12 @@ export function TaskProperties({ task, now }: { task: PlanTask; now: Date | null
         <CourseSelect showArrow subjectId={task.subjectId} onChange={(subjectId) => updateTask(task.id, { subjectId })} />
       </Property>
       <Property label="Trạng thái">
-        <StatusSelect showArrow status={task.status} onChange={(status) => setStatus(task.id, status)} />
+        <StatusSelect showArrow task={task} />
       </Property>
       <Property label="Ưu tiên">
-        <PrioritySelect showArrow prio={task.prio} onChange={(prio) => updateTask(task.id, { prio })} />
+        <PrioritySelect showArrow task={task} />
       </Property>
-      <Property label="Ngày giờ" note={late && <span className="font-bold text-late">· Quá hạn</span>}>
+      <Property label="Hạn chót" note={late && <span className="font-bold text-late">· Quá hạn</span>}>
         {now && <DateCell task={task} now={now} variant="field" />}
       </Property>
     </div>

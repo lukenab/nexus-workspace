@@ -18,6 +18,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { NoteBlock } from "@/types/nexus";
+import type { PlanOptionsDoc } from "@/types/plan-options";
 
 /**
  * Nexus database (Postgres). Every table that holds a person's own data carries `user_id` (NOT NULL, indexed,
@@ -70,6 +71,8 @@ export const userSettings = pgTable("user_settings", {
   quote: text("quote").notNull().default(""),
   /** IANA time zone: what "today" means for this person (Asia/Ho_Chi_Minh unless they change it). */
   tz: text("tz").notNull().default("Asia/Ho_Chi_Minh"),
+  /** The statuses and priorities the person added to the built-in ones (their names, colors and what a status counts as). */
+  planOptions: jsonb("plan_options").$type<PlanOptionsDoc>().notNull().default({ status: [], prio: [] }),
   updatedAt: at("updated_at"),
 });
 
@@ -107,6 +110,10 @@ export const planTasks = pgTable(
     subjectId: uuid("subject_id"),
     status: text("status").notNull().default("todo"),
     prio: text("prio").notNull().default("mid"),
+    /** The id of the status the person made (its group is in `status`); null = the built-in one of that group. */
+    statusKey: text("status_key"),
+    /** The id of the priority the person made (`prio` then stays "mid"); null = the built-in one. */
+    prioKey: text("prio_key"),
     /** null = no date */
     dueDate: date("due_date", { mode: "string" }),
     /** 'HH:MM' or '' */

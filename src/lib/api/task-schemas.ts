@@ -10,6 +10,9 @@ export const taskFields = {
   subjectId: z.uuid().nullable(),
   status: z.enum(["todo", "doing", "done"]),
   prio: z.enum(["high", "mid", "low"]),
+  /** The id of a status or priority the person made (see types/plan-options.ts), or null for the built-in one. */
+  statusKey: z.uuid().nullable(),
+  prioKey: z.uuid().nullable(),
   date,
   time,
   note: z.string().max(20_000),
@@ -26,6 +29,8 @@ export const createTaskBody = z.object({
   subjectId: taskFields.subjectId.default(null),
   status: taskFields.status.default("todo"),
   prio: taskFields.prio.default("mid"),
+  statusKey: taskFields.statusKey.default(null),
+  prioKey: taskFields.prioKey.default(null),
   date: taskFields.date.default(""),
   time: taskFields.time.default(""),
   note: taskFields.note.default(""),
@@ -44,6 +49,6 @@ export const patchTaskBody = z
 const iso = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), { message: "Thời gian không hợp lệ." });
 export const importTasksBody = z.object({
   tasks: z
-    .array(z.object({ localId: z.string().max(80), ...taskFields, links: taskFields.links.default([]), archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
+    .array(z.object({ localId: z.string().max(80), ...taskFields, links: taskFields.links.default([]), statusKey: taskFields.statusKey.default(null), prioKey: taskFields.prioKey.default(null), archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
     .max(500),
 });

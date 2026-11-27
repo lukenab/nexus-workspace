@@ -31,6 +31,8 @@ async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<TaskRec
     subjectId: r.subjectId,
     status: r.status as PlanStatus,
     prio: r.prio as PlanPriority,
+    statusKey: r.statusKey,
+    prioKey: r.prioKey,
     date: r.dueDate ?? "",
     time: r.dueTime,
     note: r.note,
@@ -142,6 +144,8 @@ async function createTaskIn(db: Db, userId: string, input: TaskInput, opts: { id
         subjectId: input.subjectId,
         status: input.status,
         prio: input.prio,
+        statusKey: input.statusKey ?? null,
+        prioKey: input.prioKey ?? null,
         dueDate: input.date || null,
         dueTime: input.time,
         note: input.note,
@@ -174,6 +178,8 @@ export async function updateTask(db: Db, userId: string, id: string, patch: Part
     if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
     if (patch.status !== undefined) set.status = patch.status;
     if (patch.prio !== undefined) set.prio = patch.prio;
+    if (patch.statusKey !== undefined) set.statusKey = patch.statusKey;
+    if (patch.prioKey !== undefined) set.prioKey = patch.prioKey;
     if (patch.date !== undefined) set.dueDate = patch.date || null;
     if (patch.time !== undefined) set.dueTime = patch.time;
     if (patch.note !== undefined) set.note = patch.note;
@@ -219,6 +225,8 @@ export async function importTasks(db: Db, userId: string, items: ImportTask[]): 
           subjectId: item.subjectId && own.has(item.subjectId) ? item.subjectId : null,
           status: item.status,
           prio: item.prio,
+          statusKey: item.statusKey ?? null,
+          prioKey: item.prioKey ?? null,
           dueDate: item.date || null,
           dueTime: item.time,
           note: item.note,

@@ -44,7 +44,7 @@ export function DateCell({ task, now, variant = "cell", onEditingChange }: Props
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger
         aria-haspopup="dialog"
-        aria-label={`Ngày giờ: ${when || "chưa đặt"}${late ? ", quá hạn" : ""}. Bấm để sửa`}
+        aria-label={`Hạn chót: ${when || "chưa đặt"}${late ? ", quá hạn" : ""}. Bấm để sửa`}
         className={cn(
           "group/date relative inline-flex max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap tabular-nums",
           variant === "cell"

@@ -5,6 +5,7 @@ import { PERSISTED_STORES, usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useArchivePurge } from "@/hooks/use-archive-purge";
 import { useResolvedTheme } from "@/hooks/use-resolved-theme";
 import { useLearnSync } from "@/hooks/use-learn-sync";
+import { usePlanOptionsSync } from "@/hooks/use-plan-options-sync";
 import { useNotesSync } from "@/hooks/use-notes-sync";
 import { useHabitsSync } from "@/hooks/use-habits-sync";
 import { useStreakSync } from "@/hooks/use-streak-sync";
@@ -25,6 +26,7 @@ export function AppStateSync() {
   useNotesSync();
   useTasksSync();
   useHabitsSync();
+  usePlanOptionsSync();
   useLearnSync();
   useStreakSync();
   useArchivePurge();

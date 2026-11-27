@@ -4,6 +4,7 @@ import { userSettings } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 import { DEFAULT_TZ, isValidTimeZone } from "@/lib/tz";
+import type { PlanOptionsDoc } from "@/types/plan-options";
 
 export type SettingsRecord = { settings: Record<string, unknown>; quote: string; /** IANA time zone: what "today" means. */ tz: string };
 
@@ -32,5 +33,25 @@ export async function saveSettings(db: Db, userId: string, patch: Partial<Settin
       })
       .returning();
     return { settings: row.settings, quote: row.quote, tz: row.tz };
+  });
+}
+
+/** The statuses and priorities the person added to the built-in ones (nothing added: both lists empty). */
+export async function getPlanOptions(db: Db, userId: string): Promise<PlanOptionsDoc> {
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx.select({ doc: userSettings.planOptions }).from(userSettings).where(eq(userSettings.userId, userId));
+    return row?.doc ? { status: row.doc.status ?? [], prio: row.doc.prio ?? [] } : { status: [], prio: [] };
+  });
+}
+
+/** Saves them as a whole (the other settings are kept). */
+export async function savePlanOptions(db: Db, userId: string, doc: PlanOptionsDoc): Promise<PlanOptionsDoc> {
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx
+      .insert(userSettings)
+      .values({ userId, planOptions: doc })
+      .onConflictDoUpdate({ target: userSettings.userId, set: { planOptions: doc, updatedAt: new Date() } })
+      .returning({ doc: userSettings.planOptions });
+    return row.doc;
   });
 }

@@ -2,7 +2,7 @@ import type { LifecycleAction, Fields } from "@/lib/tasks-api";
 import type { PlanTask } from "@/types/nexus";
 
 /** The parts of a task that are saved on the server. */
-export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "date", "time", "note", "star", "subs", "links"] as const;
+export const FIELD_KEYS = ["title", "subjectId", "status", "prio", "statusKey", "prioKey", "date", "time", "note", "star", "subs", "links"] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -11,6 +11,8 @@ export const fieldsOf = (t: PlanTask): Fields => ({
   subjectId: t.subjectId,
   status: t.status,
   prio: t.prio,
+  statusKey: t.statusKey ?? null,
+  prioKey: t.prioKey ?? null,
   date: t.date,
   time: t.time,
   note: t.note,

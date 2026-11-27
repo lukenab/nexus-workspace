@@ -99,6 +99,13 @@
       "when": 1795750285474,
       "tag": "0013_inbox_is_no_category",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795751448285,
+      "tag": "0014_plan_options",
+      "breakpoints": true
     }
   ]
 }

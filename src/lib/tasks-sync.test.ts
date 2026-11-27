@@ -122,3 +122,20 @@ describe("meeting the server again after a while (three-way merge)", () => {
     expect(isEmptyOps(diffTasks(known(...server), out))).toBe(true);
   });
 });
+
+describe("the status and priority a task uses (statusKey, prioKey)", () => {
+  const KEY = "00000000-0000-4000-8000-0000000000a1";
+  it("sends them as null when the task uses a built-in one, whether the key is missing or null", () => {
+    expect(fieldsOf(task("a")).statusKey).toBeNull();
+    expect(fieldsOf(task("a", { statusKey: null, prioKey: null })).prioKey).toBeNull();
+    expect(isEmptyOps(diffTasks(known(task("a", { statusKey: null })), [task("a")]))).toBe(true); // null and missing are the same
+  });
+  it("patches them when the task takes one the person made, and clears them with null", () => {
+    expect(diffTasks(known(task("a")), [task("a", { status: "doing", statusKey: KEY })]).patch).toEqual([{ id: "a", fields: { status: "doing", statusKey: KEY } }]);
+    expect(diffTasks(known(task("a", { prioKey: KEY })), [task("a")]).patch).toEqual([{ id: "a", fields: { prioKey: null } }]);
+  });
+  it("keeps the one the person chose here when the server changed something else (three-way merge)", () => {
+    const out = mergeTasks(known(task("a")), [task("a", { statusKey: KEY, status: "doing" })], [task("a", { title: "Sửa ở máy khác" })]);
+    expect(out[0]).toMatchObject({ title: "Sửa ở máy khác", status: "doing", statusKey: KEY });
+  });
+});
