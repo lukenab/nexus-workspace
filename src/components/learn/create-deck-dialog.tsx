@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GEN_COUNTS, GEN_DELAY_MS, GEN_SAMPLE_ITEMS, KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { AiDeckFlow } from "@/components/learn/ai-deck-flow";
 import { SUBJECT_COPY } from "@/config/subjects";
+import { useAiStatus } from "@/hooks/use-ai-status";
 import { useSubjectList } from "@/hooks/use-subjects";
 import { baseName, sampleItems } from "@/lib/learn";
 import { cn } from "@/lib/utils";
@@ -28,9 +30,26 @@ const CHOICE =
 export function CreateDeckDialog({ request, today, onClose, onCreated }: Props) {
   return (
     <Dialog open={request !== null} onOpenChange={(open) => !open && onClose()}>
-      {request && <Body key={request.id} docId={request.docId} today={today} onCreated={onCreated} />}
+      {request && <Choose key={request.id} docId={request.docId} today={today} onCreated={onCreated} />}
     </Dialog>
   );
+}
+
+/** With a server that has AI switched on the cards are made by AI from the document; anywhere else the preview makes a few sample items. */
+function Choose({ docId, today, onCreated }: { docId: string | null; today: number; onCreated: (deck: Deck) => void }) {
+  const { status, loaded, refresh } = useAiStatus();
+  if (!loaded) {
+    return (
+      <DialogContent aria-describedby={undefined} className="w-[min(480px,calc(100%-32px))] gap-4 p-[22px_22px_24px]">
+        <DialogTitle className="m-0 text-xl font-extrabold">Tạo bộ thẻ từ tài liệu</DialogTitle>
+        <p role="status" className="m-0 py-6 text-center text-sm text-muted">
+          {LEARN_COPY.loading}
+        </p>
+      </DialogContent>
+    );
+  }
+  if (status) return <AiDeckFlow docId={docId} today={today} status={status} onStatus={refresh} onCreated={onCreated} />;
+  return <Body docId={docId} today={today} onCreated={onCreated} />;
 }
 
 function Body({ docId, today, onCreated }: { docId: string | null; today: number; onCreated: (deck: Deck) => void }) {
