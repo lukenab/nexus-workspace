@@ -1,18 +1,18 @@
-import { NEXA_AFTERNOON_UNTIL, NEXA_BANDS, NEXA_MORNING_UNTIL, NEXA_WEIGHTS } from "@/config/nexa";
+import { DAY_AFTERNOON_UNTIL, DAY_BANDS, DAY_MORNING_UNTIL, DAY_WEIGHTS } from "@/config/day-summary";
 import { groupTodayTasks } from "@/lib/today";
 import type { PlanTask } from "@/types/nexus";
 
 /**
- * Nexa sums up the day from the numbers the app already has. Everything here is arithmetic and fixed wording: no model is asked (the
+ * The sum-up of the day is worked out from the numbers the app already has. Everything here is arithmetic and fixed wording: no model is asked (the
  * score has to be explainable and the same numbers must always give the same words). A part with nothing to measure today (no habit
  * is scheduled, no cards are due, the timer was not used) is left out and the other parts share its weight.
  */
 
-export type NexaMode = "morning" | "afternoon" | "evening";
-export type NexaBand = "great" | "good" | "ok" | "start";
-export type NexaPartId = "tasks" | "habits" | "learn" | "focus";
+export type DayMode = "morning" | "afternoon" | "evening";
+export type DayBand = "great" | "good" | "ok" | "start";
+export type DayPartId = "tasks" | "habits" | "learn" | "focus";
 
-export type NexaInput = {
+export type DayInput = {
   now: Date;
   /** The tasks in use (not put away, not deleted). */
   tasks: PlanTask[];
@@ -28,20 +28,20 @@ export type NexaInput = {
   streak: number;
 };
 
-export type NexaPart = {
-  id: NexaPartId;
+export type DayPart = {
+  id: DayPartId;
   /** 0 to 1; null = nothing to measure today. */
   value: number | null;
   /** What the number is made of, in words ("3/4 việc"). */
   detail: string;
 };
 
-export type NexaSummary = {
-  mode: NexaMode;
+export type DaySummary = {
+  mode: DayMode;
   /** 0 to 100; null when there is nothing to score yet (an empty day, or a morning with no progress). */
   score: number | null;
-  band: NexaBand | null;
-  parts: NexaPart[];
+  band: DayBand | null;
+  parts: DayPart[];
   headline: string;
   /** One line each for the tasks, habits, cards, focus and streak that have something to say, then one for what to do next. */
   lines: string[];
@@ -54,7 +54,7 @@ export type NexaSummary = {
   empty: boolean;
 };
 
-export const nexaMode = (now: Date): NexaMode => (now.getHours() < NEXA_MORNING_UNTIL ? "morning" : now.getHours() < NEXA_AFTERNOON_UNTIL ? "afternoon" : "evening");
+export const dayMode = (now: Date): DayMode => (now.getHours() < DAY_MORNING_UNTIL ? "morning" : now.getHours() < DAY_AFTERNOON_UNTIL ? "afternoon" : "evening");
 
 /** "45 phút", "1 giờ", "1 giờ 25 phút". */
 export function durationText(minutes: number): string {
@@ -64,12 +64,12 @@ export function durationText(minutes: number): string {
   return rest ? `${Math.floor(m / 60)} giờ ${rest} phút` : `${Math.floor(m / 60)} giờ`;
 }
 
-const bandOf = (score: number): NexaBand => NEXA_BANDS.find((b) => score >= b.min)!.id;
+const bandOf = (score: number): DayBand => DAY_BANDS.find((b) => score >= b.min)!.id;
 
 /** A few ways to say the same thing, so the words do not repeat every day: one is picked from the date, so the same day always reads the same. */
 const pick = <T,>(options: readonly T[], now: Date): T => options[(now.getDate() + now.getMonth()) % options.length];
 
-const HEADLINES: Record<NexaMode, Record<NexaBand | "none", readonly string[]>> = {
+const HEADLINES: Record<DayMode, Record<DayBand | "none", readonly string[]>> = {
   morning: {
     none: ["Chào buổi sáng! Hôm nay bắt đầu từ đâu nhỉ?", "Một ngày mới, từng việc một nhé.", "Sáng nay bạn muốn làm gì trước?"],
     start: ["Bạn đã bắt đầu rồi, cứ giữ nhịp này.", "Khởi động ổn đấy, tiếp tục nào."],
@@ -93,9 +93,9 @@ const HEADLINES: Record<NexaMode, Record<NexaBand | "none", readonly string[]>> 
   },
 };
 
-export function buildNexaSummary(input: NexaInput): NexaSummary {
+export function buildDaySummary(input: DayInput): DaySummary {
   const { now, tasks } = input;
-  const mode = nexaMode(now);
+  const mode = dayMode(now);
 
   /* ---- tasks ---- */
   const finishedToday = new Set(input.doneTodayIds.filter((id) => !id.startsWith("habit:")));
@@ -118,7 +118,7 @@ export function buildNexaSummary(input: NexaInput): NexaSummary {
   /* ---- focus ---- */
   const focusValue = input.focusUsed || input.focusMinutes > 0 ? Math.min(1, input.focusMinutes / input.focusGoal) : null;
 
-  const parts: NexaPart[] = [
+  const parts: DayPart[] = [
     { id: "tasks", value: tasksValue, detail: workload > 0 ? `${done.length}/${workload} việc` : "Chưa có việc đến hạn" },
     { id: "habits", value: habitsValue, detail: input.habits.total > 0 ? `${input.habits.done}/${input.habits.total} thói quen` : "Hôm nay không có thói quen" },
     {
@@ -130,8 +130,8 @@ export function buildNexaSummary(input: NexaInput): NexaSummary {
   ];
 
   const measured = parts.filter((p) => p.value !== null);
-  const weight = measured.reduce((sum, p) => sum + NEXA_WEIGHTS[p.id], 0);
-  const raw = weight > 0 ? Math.round((measured.reduce((sum, p) => sum + NEXA_WEIGHTS[p.id] * (p.value as number), 0) / weight) * 100) : null;
+  const weight = measured.reduce((sum, p) => sum + DAY_WEIGHTS[p.id], 0);
+  const raw = weight > 0 ? Math.round((measured.reduce((sum, p) => sum + DAY_WEIGHTS[p.id] * (p.value as number), 0) / weight) * 100) : null;
   const progress = measured.some((p) => (p.value as number) > 0);
   // In the morning with nothing done yet a score would only say "0": show the plan instead.
   const score = raw === null || (mode === "morning" && !progress) ? null : raw;

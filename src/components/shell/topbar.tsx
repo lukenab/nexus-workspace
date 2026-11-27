@@ -2,7 +2,7 @@
 
 import { LiveDate } from "@/components/live-date";
 import { AvatarMenu } from "@/components/shell/avatar-menu";
-import { NexaButton } from "@/components/shell/nexa-button";
+import { NotificationsButton } from "@/components/shell/notifications-button";
 import { PomodoroChip } from "@/components/shell/pomodoro-chip";
 import { StreakButton } from "@/components/shell/streak-button";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -27,6 +27,7 @@ export function Topbar() {
   // Lưu trữ has no add button either; its line says how many items are put away.
   const isArchive = page === "archive";
   const archived = useArchivedCount();
+  const isReview = page === "review";
 
   return (
     <header className="glass relative z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[22px] py-4">
@@ -34,7 +35,9 @@ export function Topbar() {
         <h1 className="m-0 text-[30px] leading-tight font-extrabold tracking-[-0.02em]">{NAV_BY_ID[page].label}</h1>
         <p className="mt-0.5 text-sm text-muted">
           <LiveDate format="longDate" /> ·{" "}
-          {isArchive ? (
+          {isReview ? (
+            "Việc, thói quen, ôn tập và tập trung của bạn"
+          ) : isArchive ? (
             <span className="tabular-nums">{archived === null ? "…" : ARCHIVE_COPY.count(archived)}</span>
           ) : isHabit ? (
             <>
@@ -60,8 +63,8 @@ export function Topbar() {
           </Button>
         )}
         <PomodoroChip />
-        <NexaButton />
         <StreakButton />
+        <NotificationsButton />
         <ThemeToggle />
         <AvatarMenu />
       </div>

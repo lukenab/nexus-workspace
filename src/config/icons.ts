@@ -18,5 +18,7 @@ export const ICONS = {
   chevronRight: "M9 18l6-6-6-6",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  /** lucide "bell-ring" (the icon library of shadcn/ui). */
+  bellRing: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0M4 2C2.8 3.7 2 5.7 2 8M22 8c0-2.3-.8-4.3-2-6",
   star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
 } as const;
