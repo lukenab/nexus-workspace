@@ -9,6 +9,7 @@ import {
   type PomodoroTimer,
 } from "@/lib/pomodoro";
 import { STORAGE_KEYS } from "@/lib/storage";
+import { useFocusLog } from "@/stores/focus-store";
 import { useUi } from "@/stores/ui-store";
 import type { PomodoroConfig, PomodoroPhase, PomodoroPreset } from "@/types/nexus";
 
@@ -59,8 +60,18 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
   persist(
     (set, get) => {
       const advance = () => {
-        const { next, message } = advancePomodoro(get(), Date.now());
-        set({ ...next, lastEvent: { id: Date.now(), message } });
+        const before = get();
+        const now = Date.now();
+        const { next, message } = advancePomodoro(before, now);
+        // a focus phase that ran out ends at its own end (not when the tab came back); the next phase, if it is a focus one, starts now
+        if (before.phase === "focus") useFocusLog.getState().stop(now, before.endAt);
+        if (next.phase === "focus") useFocusLog.getState().start(now);
+        set({ ...next, lastEvent: { id: now, message } });
+      };
+      /** Stops counting focus time (the timer is leaving a running focus phase). */
+      const stopFocus = () => {
+        const s = get();
+        if (s.running && s.phase === "focus") useFocusLog.getState().stop(Date.now());
       };
 
       return {
@@ -77,6 +88,7 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
           const cur = pomodoroConfig(s);
           const custom =
             preset === "custom" && s.preset !== "custom" ? { focus: String(cur.focus), short: String(cur.short) } : s.custom;
+          stopFocus();
           useUi.getState().leaveFocus();
           set({ preset, custom, ...fresh });
         },
@@ -85,14 +97,18 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
         toggle: () => {
           const s = get();
           const now = Date.now();
-          if (s.running) set({ running: false, remain: pomodoroRemaining(s, now) });
-          else {
+          if (s.running) {
+            stopFocus();
+            set({ running: false, remain: pomodoroRemaining(s, now) });
+          } else {
+            if (s.phase === "focus") useFocusLog.getState().start(now);
             set({ running: true, started: true, endAt: now + pomodoroRemaining(s, now), remain: null });
             // Starting or resuming restarts the 10 s countdown to the big clock (and lifts a snooze).
             useUi.getState().markFocusStart();
           }
         },
         reset: () => {
+          stopFocus();
           useUi.getState().leaveFocus();
           set({ ...fresh });
         },

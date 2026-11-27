@@ -11,6 +11,7 @@ export const STORAGE_KEYS = {
   learn: "nexus-learn",
   subjects: "nexus-subjects",
   planOptions: "nexus-plan-options",
+  focus: "nexus-focus",
 } as const;
 
 /** sessionStorage: set on /login before going to Google, consumed once by the app shell (see lib/motion.ts). */
