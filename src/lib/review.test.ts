@@ -102,10 +102,6 @@ describe("totals and what they are compared with", () => {
     expect(r.tasks.rows.map((x) => `${x.id}:${x.state}`)).toEqual(["c:open", "b:done", "a:done"]);
     expect(r.tasks.segments.map((s) => s.value)).toEqual([2, 1]);
   });
-  it("says since when finished tasks have a day", () => {
-    expect(buildReview(i, periodOf("week", TODAY, TODAY), []).tasksRecordedSince).toBe("2026-11-17");
-    expect(buildReview(input({ tasks: [task("x", { status: "done" })] }), periodOf("week", TODAY, TODAY), []).tasksRecordedSince).toBeNull();
-  });
   it("ranks the habits by how often they were done, hiding the ones with no due day", () => {
     const r = buildReview(
       input({ habits: [habit("a", { log: { "2026-11-23": 1, "2026-11-24": 1, "2026-11-25": 1 } }), habit("b", { log: { "2026-11-23": 1 } }), habit("z", { days: [6] })] }),

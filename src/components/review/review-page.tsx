@@ -189,9 +189,6 @@ function Results({ metric, r, goal }: { metric: ReviewMetric; r: Review; goal: n
 
 function Notes({ metric, r, today }: { metric: ReviewMetric; r: Review; today: string }) {
   const notes: string[] = [];
-  if (metric === "tasks" && r.unrecordedDone > 0 && (r.tasksRecordedSince === null || r.period.from < r.tasksRecordedSince)) {
-    notes.push(`${r.unrecordedDone} việc đã xong từ trước chưa ghi ngày hoàn thành nên không được tính vào các ngày cũ${r.tasksRecordedSince ? `. Việc xong từ ${dayLabel(r.tasksRecordedSince)} trở đi có ngày.` : "."}`);
-  }
   if ((metric === "learn" || metric === "focus") && r.period.from < addDays(today, -(KEEP_DAYS - 1))) notes.push("Ôn tập và tập trung chỉ được giữ 60 ngày gần nhất.");
   if (metric === "habits") notes.push("Một thói quen được tính từ ngày đầu tiên bạn ghi nhận nó.");
   if (!notes.length) return null;

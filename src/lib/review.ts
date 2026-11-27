@@ -193,10 +193,6 @@ export type Review = {
   habits: { rows: HabitRow[]; segments: Segment[] };
   learn: { rows: LearnRow[]; segments: Segment[] };
   focus: { rows: FocusRow[]; segments: Segment[]; goalDays: number };
-  /** Done tasks before this day have no time recorded, so the period cannot count them. null = nothing was ever recorded. */
-  tasksRecordedSince: string | null;
-  /** Tasks that are Xong but were finished before the time was recorded: no period can count them. */
-  unrecordedDone: number;
 };
 
 export type SubjectInfo = { id: string; name: string; color: string };
@@ -222,7 +218,6 @@ export function buildReview(input: ReviewInput, period: Period, subjects: Subjec
     ...openDue.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((t): TaskRow => ({ id: t.id, title: t.title, state: "open", day: t.date })),
     ...done.sort((a, b) => (a.doneAt as string).localeCompare(b.doneAt as string)).reverse().map((t): TaskRow => ({ id: t.id, title: t.title, state: "done", day: doneDayOf(t) as string })),
   ];
-  const recorded = input.tasks.map(doneDayOf).filter((d): d is string => d !== null).sort();
 
   /* ---- habits ---- */
   const habitRows: HabitRow[] = input.habits
@@ -290,8 +285,6 @@ export function buildReview(input: ReviewInput, period: Period, subjects: Subjec
       ],
       goalDays,
     },
-    tasksRecordedSince: recorded[0] ?? null,
-    unrecordedDone: input.tasks.filter((t) => t.status === "done" && !t.doneAt).length,
   };
 }
 
