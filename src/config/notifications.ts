@@ -21,7 +21,7 @@ export const NOTICE_COPY = {
   today: "Hôm nay",
   actionHeading: "Cần xử lý",
   infoHeading: "Thông tin",
-  empty: "Không có thông báo nào. Mọi thứ đang ổn.",
+  empty: "Không có thông báo nào.",
   markAll: "Đánh dấu đã đọc",
   settings: "Cài đặt thông báo",
   review: "Xem nhìn lại",

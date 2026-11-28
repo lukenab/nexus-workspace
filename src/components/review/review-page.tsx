@@ -47,18 +47,23 @@ type Tile = { id: ReviewMetric; label: string; value: string; sub: string; delta
 function tilesOf(r: Review, against: string): Tile[] {
   const t = r.totals;
   const p = r.previous;
-  const vs = (d: string) => (d ? `${d} so với ${against}` : `Như ${against}`);
+  // Nothing now and nothing before: there is nothing to compare, so say nothing (a new account would read "Như tuần trước" under every zero).
+  const vs = (now: number, before: number, unit = "") => {
+    if (now === 0 && before === 0) return "";
+    const d = deltaText(now, before, unit);
+    return d ? `${d} so với ${against}` : `Như ${against}`;
+  };
   return [
-    { id: "tasks", label: "Việc đã hoàn thành", value: String(t.tasksDone), sub: t.tasksDone === 1 ? "việc đã hoàn thành" : "việc đã hoàn thành", delta: vs(deltaText(t.tasksDone, p.tasksDone)) },
+    { id: "tasks", label: "Việc đã hoàn thành", value: String(t.tasksDone), sub: t.tasksDone === 1 ? "việc đã hoàn thành" : "việc đã hoàn thành", delta: vs(t.tasksDone, p.tasksDone) },
     {
       id: "habits",
       label: "Thói quen",
       value: percent(t.habitRate),
       sub: t.habitsDue > 0 ? `${t.habitsDone}/${t.habitsDue} lượt đã làm` : "chưa có thói quen đến hạn",
-      delta: t.habitRate !== null && p.habitRate !== null ? vs(deltaText(t.habitRate * 100, p.habitRate * 100, "%")) : "",
+      delta: t.habitRate !== null && p.habitRate !== null ? vs(t.habitRate * 100, p.habitRate * 100, "%") : "",
     },
-    { id: "learn", label: "Ôn tập", value: `${t.cards}`, sub: t.cards > 0 ? `thẻ · nhớ đúng ${percent(t.accuracy)}` : "thẻ đã ôn", delta: vs(deltaText(t.cards, p.cards)) },
-    { id: "focus", label: "Tập trung", value: t.focus > 0 ? durationText(t.focus) : "0 phút", sub: r.focus.goalDays > 0 ? `${r.focus.goalDays} ngày đạt mục tiêu` : "chưa ngày nào đạt mục tiêu", delta: vs(deltaText(t.focus, p.focus, " phút")) },
+    { id: "learn", label: "Ôn tập", value: `${t.cards}`, sub: t.cards > 0 ? `thẻ · nhớ đúng ${percent(t.accuracy)}` : "thẻ đã ôn", delta: vs(t.cards, p.cards) },
+    { id: "focus", label: "Tập trung", value: t.focus > 0 ? durationText(t.focus) : "0 phút", sub: r.focus.goalDays > 0 ? `${r.focus.goalDays} ngày đạt mục tiêu` : "chưa ngày nào đạt mục tiêu", delta: vs(t.focus, p.focus, " phút") },
   ];
 }
 
