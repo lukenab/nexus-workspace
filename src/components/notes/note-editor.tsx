@@ -1,31 +1,33 @@
 "use client";
 
-import { ARCHIVE_COPY } from "@/config/archive";
-import { archiveWithUndo } from "@/stores/archive-actions";
 import { useMemo } from "react";
-import { live } from "@/lib/archive";
 import Link from "next/link";
-import { CheckItem } from "@/components/check-item";
 import { Icon } from "@/components/icon";
+import { BlockEditor } from "@/components/notes/block-editor";
 import { catStyle } from "@/components/notes/category-nav";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
+import { ARCHIVE_COPY } from "@/config/archive";
+import { EDITOR_COPY, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
+import { live } from "@/lib/archive";
 import { categoryOf } from "@/lib/notes";
 import { cn } from "@/lib/utils";
+import { archiveWithUndo, deleteWithUndo } from "@/stores/archive-actions";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
-import type { Note, NoteBlock } from "@/types/nexus";
+import type { Note } from "@/types/nexus";
+
+const LABEL = "text-[13px] font-bold tracking-[.04em] text-muted";
 
 /**
- * Block view of a note. This stage only renders blocks, ticks checklists,
- * edits the title and keeps the "Viết tiếp" draft (a block editor comes later).
+ * A note: the text on the left, written block by block right where it stands (components/notes/block-editor.tsx), and on the right
+ * what goes with it: its category (changeable), when it was last changed and the tasks that link to it. Archive, pin and delete are
+ * in the bar on top.
  */
 export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const categories = useNotes((s) => s.categories);
   const updateNote = useNotes((s) => s.updateNote);
-  const toggleCheck = useNotes((s) => s.toggleCheck);
   const allTasks = usePlan((s) => s.tasks);
   const tasks = useMemo(() => live(allTasks), [allTasks]);
   const cat = categoryOf(categories, note.cat);
@@ -38,7 +40,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           <Icon d={NOTE_ICONS.back} size={16} />
           {cat.name}
         </Button>
-        <span className="text-[13px] text-muted">
+        <span className="min-w-0 truncate text-[13px] text-muted">
           Ghi chú / {cat.name} / {note.title || NOTE_MESSAGES.untitled}
         </span>
         <div className="flex-auto" />
@@ -52,98 +54,80 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           <Icon d={NOTE_ICONS.archive} size={15} />
           {ARCHIVE_COPY.action}
         </Button>
-        <Button
-          variant="segment"
-          size="sm"
-          aria-pressed={note.pinned}
-          onClick={() => updateNote(note.id, { pinned: !note.pinned })}
-          className="gap-1.5"
-        >
+        <Button variant="segment" size="sm" aria-pressed={note.pinned} onClick={() => updateNote(note.id, { pinned: !note.pinned })} className="gap-1.5">
           <Icon d={NOTE_ICONS.pin} size={15} />
           Ghim
         </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          onClick={() => {
+            if (deleteWithUndo("note", note.id)) onBack();
+          }}
+          className="gap-1.5"
+        >
+          <Icon d={NOTE_ICONS.trash} size={15} />
+          {EDITOR_COPY.deleteNote}
+        </Button>
       </div>
 
-      <article className="mx-auto max-w-[760px] px-7 pt-[26px] pb-10">
-        <label htmlFor="nx-ed-title" className="sr-only">
-          Tiêu đề ghi chú
-        </label>
-        <input
-          id="nx-ed-title"
-          value={note.title}
-          onChange={(e) => updateNote(note.id, { title: e.target.value })}
-          className="w-full border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
-        />
-        <div className="mt-2.5 mb-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
-          <span style={catStyle(cat.color)} className="cat-pill rounded-lg px-2.5 py-0.5 text-[12.5px] font-bold whitespace-nowrap text-ink">
-            {cat.name}
-          </span>
-          <span>Sửa lần cuối {note.edited}</span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-b border-card-line pt-2.5 pb-[18px]">
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-muted">
-            <Icon d={PLAN_ICONS.link} size={15} />
-            Việc liên kết
-          </span>
-          {linkedTasks.map((t) => (
-            <Link
-              key={t.id}
-              href={hrefWithParam("/plan", "task", t.id)}
-              className={cn(buttonVariants({ variant: "secondary" }), "min-h-8 px-3.5 text-[13px] no-underline")}
-            >
-              {t.title || "Chưa đặt tên"}
-            </Link>
-          ))}
-          {linkedTasks.length === 0 && <span className="text-[13px] text-muted">{NOTE_MESSAGES.noLinkedTasks}</span>}
-        </div>
-
-        <div className="flex flex-col gap-3 pt-[18px] text-[15.5px] leading-[1.65]">
-          {note.blocks.map((b, i) => (
-            <Block key={i} block={b} onToggle={(ii) => toggleCheck(note.id, i, ii)} />
-          ))}
-          <label htmlFor="nx-ed-draft" className="sr-only">
-            Viết tiếp
+      <div className="grid gap-x-8 gap-y-6 px-6 pt-6 pb-10 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <article className="min-w-0">
+          <label htmlFor="nx-ed-title" className="sr-only">
+            Tiêu đề ghi chú
           </label>
-          <textarea
-            id="nx-ed-draft"
-            rows={4}
-            value={note.draft}
-            onChange={(e) => updateNote(note.id, { draft: e.target.value })}
-            placeholder="Viết tiếp… Gõ / để chèn tiêu đề, checklist, đoạn code hoặc liên kết"
-            className="w-full resize-y border-0 border-t border-dashed border-card-line bg-transparent py-2.5 text-[15.5px] leading-[1.65] text-ink"
+          <input
+            id="nx-ed-title"
+            value={note.title}
+            maxLength={300}
+            placeholder={NOTE_MESSAGES.untitled}
+            onChange={(e) => updateNote(note.id, { title: e.target.value })}
+            className="mb-3 w-full border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
           />
-        </div>
-      </article>
+          <BlockEditor note={note} />
+        </article>
+
+        <aside aria-label="Thông tin ghi chú" className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-card-line lg:pl-6">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="nx-ed-cat" className={LABEL}>
+              {EDITOR_COPY.category}
+            </label>
+            <div className="flex items-center gap-2" style={catStyle(cat.color)}>
+              <span aria-hidden="true" className="cat-swatch size-2.5 shrink-0 rounded-[3px]" />
+              <select
+                id="nx-ed-cat"
+                value={categories.some((c) => c.id === note.cat) ? note.cat : INBOX_ID}
+                onChange={(e) => updateNote(note.id, { cat: e.target.value })}
+                className="min-h-10 min-w-0 flex-auto rounded-xl border border-card-line bg-card px-3 text-sm font-semibold text-ink"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className={LABEL}>{EDITOR_COPY.edited}</span>
+            <span className="text-sm">{note.edited}</span>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className={cn(LABEL, "inline-flex items-center gap-1.5")}>
+              <Icon d={PLAN_ICONS.link} size={14} />
+              {EDITOR_COPY.linked}
+            </span>
+            {linkedTasks.map((t) => (
+              <Link key={t.id} href={hrefWithParam("/plan", "task", t.id)} className={cn(buttonVariants({ variant: "secondary" }), "min-h-9 justify-start px-3.5 text-[13px] whitespace-normal no-underline")}>
+                {t.title || "Chưa đặt tên"}
+              </Link>
+            ))}
+            {linkedTasks.length === 0 && <span className="text-[13px] leading-snug text-muted">{NOTE_MESSAGES.noLinkedTasks}</span>}
+          </div>
+        </aside>
+      </div>
     </>
   );
-}
-
-function Block({ block, onToggle }: { block: NoteBlock; onToggle: (itemIndex: number) => void }) {
-  switch (block.k) {
-    case "h":
-      return <h3 className="m-0 mt-2.5 text-[21px] font-extrabold">{block.text}</h3>;
-    case "p":
-      return block.text ? <p className="m-0">{block.text}</p> : null;
-    case "quote":
-      return <blockquote className="m-0 border-l-[3px] border-accent py-1 pl-4 text-muted">{block.text}</blockquote>;
-    case "code":
-      return (
-        <pre className="m-0 overflow-x-auto rounded-xl bg-code-bg px-4 py-3.5 font-mono text-[13.5px] leading-[1.55]">
-          <code>{block.text}</code>
-        </pre>
-      );
-    case "check":
-      return (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {block.items.map((it, ii) => (
-            <li key={ii}>
-              <CheckItem checked={it.done} onToggle={() => onToggle(ii)} className="text-[15.5px]">
-                {it.t}
-              </CheckItem>
-            </li>
-          ))}
-        </ul>
-      );
-  }
 }

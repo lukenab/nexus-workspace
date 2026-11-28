@@ -44,3 +44,7 @@ export const importNotesBody = z.object({
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: "Màu không hợp lệ." });
 export const createCategoryBody = z.object({ id: z.uuid().optional(), name: z.string().max(200), color: color.optional() });
 export const importCategoriesBody = z.object({ categories: z.array(z.object({ localId: z.string().max(80), name: z.string().max(200), color: color.optional() })).max(100) });
+/** Renames and/or recolors a category. */
+export const patchCategoryBody = z
+  .object({ name: z.string().max(200).optional(), color: color.optional() })
+  .refine((b) => b.name !== undefined || b.color !== undefined, { message: "Không có gì để đổi." });

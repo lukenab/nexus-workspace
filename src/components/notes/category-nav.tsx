@@ -2,14 +2,20 @@
 
 import { live } from "@/lib/archive";
 import { useState, type CSSProperties, useMemo } from "react";
-import { ALL_NOTES } from "@/config/notes";
+import { Icon } from "@/components/icon";
+import { ALL_NOTES, CATEGORY_COPY, INBOX_ID, NOTE_ICONS } from "@/config/notes";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
+import { useUi } from "@/stores/ui-store";
 
 /** Category color is user data, passed to CSS as --cat. */
 export const catStyle = (color: string) => ({ "--cat": color }) as CSSProperties;
 
-/** "MỤC" column: all notes + categories with counts, and "+ Mục mới". */
+const ROW = "flex min-h-10 min-w-0 flex-auto items-center gap-2.5 rounded-xl border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-hover aria-[current=true]:bg-selected aria-[current=true]:text-selected-ink";
+const TOOL = "grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-selected-ink hover:bg-hover";
+
+/** "MỤC" column: all notes + categories with counts, "+ Mục mới", and for the chosen category: rename and delete (Hộp thư is neither). */
 export function CategoryNav({ onSelect }: { onSelect: () => void }) {
   const hydrated = usePersistedHydrated();
   const categories = useNotes((s) => s.categories);
@@ -18,7 +24,36 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
   const selected = useNotes((s) => s.selectedCat);
   const selectCategory = useNotes((s) => s.selectCategory);
   const addCategory = useNotes((s) => s.addCategory);
+  const renameCategory = useNotes((s) => s.renameCategory);
+  const removeCategory = useNotes((s) => s.removeCategory);
+  const restoreCategory = useNotes((s) => s.restoreCategory);
+  const notify = useUi((s) => s.notify);
   const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [problem, setProblem] = useState("");
+
+  const startRename = (id: string, current: string) => {
+    setEditing(id);
+    setName(current);
+    setProblem("");
+  };
+  const saveRename = (id: string) => {
+    const error = renameCategory(id, name);
+    if (error) return setProblem(error);
+    setEditing(null);
+  };
+  const remove = (id: string, label: string) => {
+    const removed = removeCategory(id);
+    if (!removed) return;
+    notify(CATEGORY_COPY.removed(label, removed.noteIds.length), 8000, {
+      label: CATEGORY_COPY.undo,
+      run: () => {
+        restoreCategory(removed);
+        notify(CATEGORY_COPY.restored(label));
+      },
+    });
+  };
 
   const items = [ALL_NOTES, ...categories].map((c) => ({
     ...c,
@@ -32,23 +67,62 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
     >
       <h2 className="m-0 mb-1.5 px-2 text-[13px] font-bold tracking-[.06em] text-muted">MỤC</h2>
       {hydrated &&
-        items.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-current={selected === c.id ? "true" : undefined}
-            onClick={() => {
-              selectCategory(c.id);
-              onSelect();
-            }}
-            style={catStyle(c.color)}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-hover aria-[current=true]:bg-selected aria-[current=true]:text-selected-ink"
-          >
-            <span aria-hidden="true" className="cat-swatch size-2.5 shrink-0 rounded-[3px]" />
-            <span className="min-w-0 flex-auto truncate">{c.name}</span>
-            <span className="text-xs tabular-nums opacity-70">{c.count}</span>
-          </button>
-        ))}
+        items.map((c) => {
+          const editable = c.id !== ALL_NOTES.id && c.id !== INBOX_ID;
+          if (editing === c.id) {
+            return (
+              <div key={c.id} className="flex flex-col gap-1">
+                <input
+                  autoFocus
+                  value={name}
+                  maxLength={60}
+                  aria-label={CATEGORY_COPY.renameField}
+                  aria-invalid={problem !== ""}
+                  onChange={(e) => (setName(e.target.value), setProblem(""))}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;
+                    if (e.key === "Enter") saveRename(c.id);
+                    if (e.key === "Escape") setEditing(null);
+                  }}
+                  onBlur={() => !problem && setEditing(null)}
+                  className="min-h-10 rounded-xl border border-card-line bg-card px-3 text-sm text-ink"
+                />
+                {problem && (
+                  <p role="alert" className="m-0 px-1 text-xs text-danger">
+                    {problem}
+                  </p>
+                )}
+              </div>
+            );
+          }
+          return (
+            <div key={c.id} style={catStyle(c.color)} data-active={selected === c.id} className="flex items-center gap-0.5 rounded-xl data-[active=true]:bg-selected">
+              <button
+                type="button"
+                aria-current={selected === c.id ? "true" : undefined}
+                onClick={() => {
+                  selectCategory(c.id);
+                  onSelect();
+                }}
+                className={cn(ROW, "aria-[current=true]:bg-transparent")}
+              >
+                <span aria-hidden="true" className="cat-swatch size-2.5 shrink-0 rounded-[3px]" />
+                <span className="min-w-0 flex-auto truncate">{c.name}</span>
+                <span className="text-xs tabular-nums opacity-70">{c.count}</span>
+              </button>
+              {editable && selected === c.id && (
+                <>
+                  <button type="button" onClick={() => startRename(c.id, c.name)} aria-label={CATEGORY_COPY.rename(c.name)} title={CATEGORY_COPY.rename(c.name)} className={TOOL}>
+                    <Icon d={NOTE_ICONS.edit} size={15} />
+                  </button>
+                  <button type="button" onClick={() => remove(c.id, c.name)} aria-label={CATEGORY_COPY.remove(c.name)} title={CATEGORY_COPY.remove(c.name)} className={cn(TOOL, "mr-1")}>
+                    <Icon d={NOTE_ICONS.trash} size={15} />
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        })}
       <input
         placeholder="+ Mục mới, nhấn Enter"
         aria-label="Tên mục mới"

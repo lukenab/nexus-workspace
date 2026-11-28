@@ -3,17 +3,19 @@ import { ApiClientError } from "@/lib/api/client";
 import {
   createCategoryRemote,
   createNoteRemote,
+  deleteCategoryRemote,
   deleteNoteRemote,
   fetchAllNotes,
   fetchCategories,
   importCategoriesRemote,
   importNotesRemote,
   lifecycleNoteRemote,
+  patchCategoryRemote,
   patchNoteRemote,
   type ServerCategory,
   type ServerNote,
 } from "@/lib/notes-api";
-import { diffNotes, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, toCategoryId } from "@/lib/notes-sync";
+import { changedCategories, diffNotes, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, removedCategories, toCategoryId, type CategoryInfo } from "@/lib/notes-sync";
 import { chunkBySize, createSyncCore, type Step } from "@/lib/sync-core";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { useNotes } from "@/stores/notes-store";
@@ -28,7 +30,7 @@ import type { Note, NoteCategory } from "@/types/nexus";
 
 const known = new Map<string, Note>();
 const versions = new Map<string, string>();
-let knownCats = new Set<string>();
+let knownCats = new Map<string, CategoryInfo>();
 let adopted = false;
 let applying: Promise<void> | null = null;
 
@@ -38,9 +40,20 @@ function plan(): Step[] {
 
   for (const c of newCategories(knownCats, store.categories)) {
     steps.push({
-      apply: () => void knownCats.add(c.id),
+      apply: () => void knownCats.set(c.id, { name: c.name, color: c.color }),
       run: async () => void (await createCategoryRemote({ id: c.id, name: c.name, color: c.color })),
       rollback: () => void knownCats.delete(c.id),
+    });
+  }
+  for (const { id, patch } of changedCategories(knownCats, store.categories)) {
+    let before: CategoryInfo | undefined;
+    steps.push({
+      apply: () => {
+        before = knownCats.get(id);
+        knownCats.set(id, { ...before, ...patch });
+      },
+      run: async () => void (await patchCategoryRemote(id, patch)),
+      rollback: () => void (before ? knownCats.set(id, before) : knownCats.delete(id)),
     });
   }
 
@@ -97,6 +110,25 @@ function plan(): Step[] {
       rollback: () => void known.set(id, before),
     });
   }
+  // a deleted category goes last: its notes were moved to Hộp thư by the patches above, so nothing is left in it
+  for (const id of removedCategories(knownCats, store.categories)) {
+    let before: CategoryInfo | undefined;
+    steps.push({
+      apply: () => {
+        before = knownCats.get(id);
+        knownCats.delete(id);
+      },
+      run: () =>
+        deleteCategoryRemote(id).then(
+          () => undefined,
+          (e: unknown) => {
+            if (e instanceof ApiClientError && e.status === 404) return; // already gone: that is what was wanted
+            throw e;
+          },
+        ),
+      rollback: () => void (before ? knownCats.set(id, before) : knownCats.delete(id)),
+    });
+  }
   return steps;
 }
 
@@ -124,7 +156,7 @@ export function resetNoteSync() {
   core.reset();
   known.clear();
   versions.clear();
-  knownCats = new Set();
+  knownCats = new Map();
   adopted = false;
   applying = null;
 }
@@ -159,15 +191,17 @@ function saveBase() {
   const store = useNotes.getState();
   if (!store.syncedFor || !store.remote) return;
   try {
-    window.localStorage.setItem(BASE_KEY, JSON.stringify({ userId: store.syncedFor, notes: [...known.values()], versions: Object.fromEntries(versions), categories: [...knownCats] }));
+    window.localStorage.setItem(BASE_KEY, JSON.stringify({ userId: store.syncedFor, notes: [...known.values()], versions: Object.fromEntries(versions), categories: [...knownCats].map(([id, info]) => ({ id, ...info })) }));
   } catch {
     /* storage full or blocked: the next load simply trusts the server more */
   }
 }
 
-function loadBase(userId: string): { notes: Note[]; versions: Record<string, string>; categories: string[] } | null {
+type BaseCategory = string | ({ id: string } & CategoryInfo);
+
+function loadBase(userId: string): { notes: Note[]; versions: Record<string, string>; categories: BaseCategory[] } | null {
   try {
-    const raw = JSON.parse(window.localStorage.getItem(BASE_KEY) ?? "null") as { userId?: string; notes?: Note[]; versions?: Record<string, string>; categories?: string[] } | null;
+    const raw = JSON.parse(window.localStorage.getItem(BASE_KEY) ?? "null") as { userId?: string; notes?: Note[]; versions?: Record<string, string>; categories?: BaseCategory[] } | null;
     return raw && raw.userId === userId && Array.isArray(raw.notes) ? { notes: raw.notes, versions: raw.versions ?? {}, categories: raw.categories ?? [] } : null;
   } catch {
     return null;
@@ -193,7 +227,7 @@ function adopt(serverNotes: ServerNote[], serverCats: ServerCategory[], local: {
   // to the real Hộp thư: its notes are in Hộp thư here, and the next sync clears the category of each on the server.
   const ghost = new Set(serverCats.filter((c) => c.name.trim().toLocaleLowerCase("vi") === NOTE_CATEGORY_RESERVED_NAME.toLocaleLowerCase("vi")).map((c) => c.id));
   const fromServer = serverNotes.map((s) => noteFromServer(s.categoryId && ghost.has(s.categoryId) ? { ...s, categoryId: null } : s, edited?.get(s.id)));
-  const categories = [INBOX_CATEGORY, ...mergeCategories(serverCats.filter((c) => !ghost.has(c.id)).map(toCategory), local.categories, knownCats)];
+  const categories = [INBOX_CATEGORY, ...mergeCategories(serverCats.filter((c) => !ghost.has(c.id)).map(toCategory), local.categories, new Set(knownCats.keys()))];
   const have = new Set(categories.map((c) => c.id));
   // a note whose category is gone (refused, or made in a browser that lost it) is in Hộp thư
   const notes = mergeNotes(base, local.notes, fromServer).map((n) => (n.cat === INBOX_ID || have.has(n.cat) ? n : { ...n, cat: INBOX_ID }));
@@ -203,7 +237,7 @@ function adopt(serverNotes: ServerNote[], serverCats: ServerCategory[], local: {
     versions.set(s.id, s.updatedAt);
     known.set(s.id, noteFromServer(s));
   }
-  knownCats = new Set(serverCats.map((c) => c.id));
+  knownCats = new Map(serverCats.map((c) => [c.id, { name: c.name, color: c.color }]));
   adopted = true;
   useNotes.getState().replaceFromServer(notes, categories, userId);
   saveBase();
@@ -264,7 +298,7 @@ export function applyServerNotes(data: { userId: string; owner: boolean; notes: 
       const onServer = new Set(serverNotes.map((n) => n.id));
       const hasOwn = local.notes.some((n) => !onServer.has(n.id)) || local.categories.some((c) => c.id !== INBOX_ID);
       known.clear();
-      knownCats = new Set();
+      knownCats = new Map();
       // only into an empty account: when the server already has notes another browser did the import, and a second one would make every note twice
       if (!foreign && data.owner && hasOwn && serverNotes.length === 0) {
         const sent = await importOwn(local, serverNotes, serverCats);
@@ -286,7 +320,7 @@ export function applyServerNotes(data: { userId: string; owner: boolean; notes: 
       if (base) {
         for (const n of base.notes) known.set(n.id, n);
         for (const [id, v] of Object.entries(base.versions)) versions.set(id, v);
-        knownCats = new Set(base.categories);
+        knownCats = new Map(base.categories.map((c) => (typeof c === "string" ? [c, {}] : [c.id, { name: c.name, color: c.color }])));
       }
     }
     adopt(serverNotes, serverCats, local, data.userId, edited);

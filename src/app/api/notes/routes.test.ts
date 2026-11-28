@@ -7,6 +7,7 @@ vi.mock("@/db/client", () => ({ getDb: () => dbRef.db, databaseConfigured: () =>
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
 import { POST as archiveRoute } from "@/app/api/archive/[type]/[id]/[action]/route";
+import { DELETE as categoryDelete, PATCH as categoryPatch } from "@/app/api/note-categories/[id]/route";
 import { GET as categoriesGet, POST as categoriesPost } from "@/app/api/note-categories/route";
 import { POST as importCategoriesRoute } from "@/app/api/note-categories/import/route";
 import { DELETE, PATCH } from "@/app/api/notes/[id]/route";
@@ -118,6 +119,45 @@ describe("categories", () => {
     await category(A, { id, name: "Một mục" });
     expect((await category(A, { id, name: "Mục khác" })).status).toBe(409);
     expect((await category(B, { id, name: "Mục của B" })).status).toBe(409);
+  });
+});
+
+describe("rename and delete a category", () => {
+  const patchCat = (who: string, id: string, body: unknown) => (as(who), categoryPatch(req("PATCH", body, `https://nexus.test/api/note-categories/${id}`), ctx(id)));
+  const deleteCat = (who: string, id: string) => (as(who), categoryDelete(req("DELETE", undefined, `https://nexus.test/api/note-categories/${id}`), ctx(id)));
+
+  it("renames and recolors, refusing the names a new category would be refused", async () => {
+    const c = (await json(await category(A, { name: "Cũ" }))).category;
+    const other = (await json(await category(A, { name: "Khác" }))).category;
+    const ok = await patchCat(A, c.id, { name: "  Mới  ", color: "#112233" });
+    expect(ok.status).toBe(200);
+    expect((await json(ok)).category).toMatchObject({ id: c.id, name: "Mới", color: "#112233" });
+    expect((await patchCat(A, c.id, { name: "" })).status).toBe(422);
+    expect((await patchCat(A, c.id, { name: "Hộp thư" })).status).toBe(422);
+    expect((await patchCat(A, c.id, { name: "khác" })).status).toBe(422); // another category has it (ignoring case)
+    expect((await patchCat(A, c.id, { name: "MỚI" })).status).toBe(200); // its own name, other case: fine
+    expect((await patchCat(A, c.id, { color: "red" })).status).toBe(422);
+    expect((await patchCat(A, c.id, {})).status).toBe(422);
+    await deleteCat(A, c.id);
+    await deleteCat(A, other.id);
+  });
+
+  it("is the person's own only: 404 for somebody else's, and for a made-up id", async () => {
+    const c = (await json(await category(A, { name: "Của A" }))).category;
+    expect((await patchCat(B, c.id, { name: "Của B" })).status).toBe(404);
+    expect((await deleteCat(B, c.id)).status).toBe(404);
+    expect((await patchCat(A, uuid(), { name: "x" })).status).toBe(404);
+    expect((await patchCat(A, "not-a-uuid", { name: "x" })).status).toBe(404);
+    await deleteCat(A, c.id);
+  });
+
+  it("deletes the category and keeps its notes, which move to Hộp thư", async () => {
+    const c = (await json(await category(A, { name: "Sắp xóa" }))).category;
+    const n = await make(A, { title: "Còn lại", categoryId: c.id });
+    expect((await deleteCat(A, c.id)).status).toBe(200);
+    expect((await listAll(A)).find((x) => x.id === n.id)?.categoryId).toBeNull();
+    expect((await json(await categoriesGet(req("GET", undefined, "https://nexus.test/api/note-categories")))).categories.some((x: { id: string }) => x.id === c.id)).toBe(false);
+    expect((await deleteCat(A, c.id)).status).toBe(404);
   });
 });
 

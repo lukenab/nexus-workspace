@@ -137,6 +137,39 @@ export async function importCategories(db: Db, userId: string, items: ImportCate
   });
 }
 
+/** Renames and/or recolors a category (the same name rules as a new one; a name another category has, ignoring case, is refused with 422). null when it is not this person's. */
+export async function updateCategory(db: Db, userId: string, id: string, patch: { name?: string; color?: string }): Promise<CategoryRecord | null> {
+  if (!isUuid(id)) return null;
+  const set: { name?: string; color?: string } = {};
+  if (patch.name !== undefined) {
+    const problem = checkCategoryName(patch.name);
+    if (problem) throw new InvalidError("name", problem);
+    set.name = patch.name.trim();
+  }
+  if (patch.color !== undefined) set.color = patch.color;
+  if (Object.keys(set).length === 0) throw new InvalidError("name", "Không có gì để đổi.");
+  try {
+    return await withUser(db, userId, async (tx) => {
+      if (set.name !== undefined) {
+        const same = await tx
+          .select({ id: noteCategories.id })
+          .from(noteCategories)
+          .where(and(eq(noteCategories.userId, userId), sql`lower(${noteCategories.name}) = lower(${set.name})`, sql`${noteCategories.id} <> ${id}`));
+        if (same.length) throw new InvalidError("name", "Đã có mục tên này.");
+      }
+      const [row] = await tx
+        .update(noteCategories)
+        .set(set)
+        .where(and(eq(noteCategories.id, id), eq(noteCategories.userId, userId)))
+        .returning({ id: noteCategories.id, name: noteCategories.name, color: noteCategories.color, position: noteCategories.position });
+      return row ?? null;
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new ConflictError();
+    throw e;
+  }
+}
+
 /** Notes of a deleted category lose it (they show in "Hộp thư"); false when it is not this person's. */
 export async function deleteCategory(db: Db, userId: string, id: string): Promise<boolean> {
   if (!isUuid(id)) return false;

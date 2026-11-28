@@ -8,6 +8,8 @@ const api = vi.hoisted(() => ({
   deleteNoteRemote: vi.fn(),
   lifecycleNoteRemote: vi.fn(),
   createCategoryRemote: vi.fn(),
+  patchCategoryRemote: vi.fn(),
+  deleteCategoryRemote: vi.fn(),
   importCategoriesRemote: vi.fn(),
   importNotesRemote: vi.fn(),
 }));
@@ -68,6 +70,8 @@ beforeEach(() => {
   api.deleteNoteRemote.mockResolvedValue({ ok: true });
   api.lifecycleNoteRemote.mockResolvedValue({ ok: true });
   api.createCategoryRemote.mockImplementation(async (c: { id: string }) => ({ category: { ...c, position: 1 } }));
+  api.patchCategoryRemote.mockImplementation(async (id: string) => ({ category: { id, name: "x", color: "#123456", position: 1 } }));
+  api.deleteCategoryRemote.mockResolvedValue({ ok: true });
   startNoteSync();
 });
 afterEach(() => {
@@ -206,6 +210,43 @@ describe("sending changes", () => {
     expect(api.createCategoryRemote.mock.invocationCallOrder[0]).toBeLessThan(api.createNoteRemote.mock.invocationCallOrder[0]);
     expect(id).toMatch(/^[0-9a-f]{8}-/);
     expect(catId).toMatch(/^[0-9a-f]{8}-/);
+  });
+  it("sends a new name for a category the server knows, and nothing when the name is only typed the same", async () => {
+    useNotes.setState({ syncedFor: "me" });
+    await apply({ categories: [cat("swd", "SWD392")] });
+    expect(useNotes.getState().renameCategory("swd", "SWD392")).toBeNull();
+    await advance(700);
+    expect(api.patchCategoryRemote).not.toHaveBeenCalled();
+    expect(useNotes.getState().renameCategory("swd", "  Phần mềm  ")).toBeNull();
+    await advance(700);
+    expect(api.patchCategoryRemote).toHaveBeenCalledTimes(1);
+    expect(api.patchCategoryRemote).toHaveBeenCalledWith("swd", { name: "Phần mềm" });
+    await advance(2000);
+    expect(api.patchCategoryRemote).toHaveBeenCalledTimes(1); // once it is known, it is not sent again
+  });
+  it("deletes a category on the server after its notes were moved to Hộp thư", async () => {
+    useNotes.setState({ syncedFor: "me" });
+    await apply({ categories: [cat("swd", "SWD392")], notes: [server("a", { categoryId: "swd" })] });
+    api.patchNoteRemote.mockClear();
+    const removed = useNotes.getState().removeCategory("swd");
+    expect(removed).toMatchObject({ noteIds: ["a"] });
+    expect(store().notes.find((n) => n.id === "a")?.cat).toBe("inbox");
+    await advance(700);
+    expect(api.patchNoteRemote).toHaveBeenCalledWith("a", { categoryId: null }, expect.any(String));
+    expect(api.deleteCategoryRemote).toHaveBeenCalledWith("swd");
+    expect(api.patchNoteRemote.mock.invocationCallOrder[0]).toBeLessThan(api.deleteCategoryRemote.mock.invocationCallOrder[0]);
+  });
+  it("a delete that is undone at once sends nothing", async () => {
+    useNotes.setState({ syncedFor: "me" });
+    await apply({ categories: [cat("swd", "SWD392")], notes: [server("a", { categoryId: "swd" })] });
+    api.patchNoteRemote.mockClear();
+    const removed = useNotes.getState().removeCategory("swd")!;
+    useNotes.getState().restoreCategory(removed);
+    await advance(700);
+    expect(api.deleteCategoryRemote).not.toHaveBeenCalled();
+    expect(api.patchNoteRemote).not.toHaveBeenCalled();
+    expect(store().notes.find((n) => n.id === "a")?.cat).toBe("swd");
+    expect(store().categories.map((c) => c.id)).toEqual(["inbox", "swd"]);
   });
   it("sends an email saved from the mailbox with its source", async () => {
     await connected();
