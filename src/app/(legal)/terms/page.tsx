@@ -8,12 +8,10 @@ export default function TermsPage() {
   const email = contactEmail();
   return (
     <LegalPage title="Điều khoản sử dụng">
-      <P>Chào mừng bạn đến với Nexus.</P>
       <P>
         Các Điều khoản sử dụng này quy định những điều kiện và nguyên tắc áp dụng khi bạn truy cập và sử dụng nền tảng Nexus. Bằng việc đăng nhập hoặc tiếp tục sử dụng dịch vụ,
         bạn xác nhận đã đọc, hiểu và đồng ý tuân thủ các điều khoản dưới đây.
       </P>
-      <P>Nếu không đồng ý với bất kỳ nội dung nào trong các điều khoản này, vui lòng ngừng truy cập và sử dụng Nexus.</P>
 
       <Section title="1. Tình trạng cung cấp dịch vụ">
         <P>Nexus hiện đang trong giai đoạn thử nghiệm (Beta).</P>

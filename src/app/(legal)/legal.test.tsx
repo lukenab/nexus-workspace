@@ -9,11 +9,11 @@ afterEach(() => {
 });
 
 describe("public pages", () => {
-  it("the privacy policy says what is collected, where it goes and how to ask for deletion", () => {
+  it("the privacy policy says what is collected, who may process it, and how to export or delete", () => {
     const html = renderToStaticMarkup(<PrivacyPage />);
     expect(html).toContain("Chính sách quyền riêng tư");
     expect(html).toContain(LEGAL_UPDATED);
-    for (const word of ["Google", "localStorage", "Neon", "Vercel", "Sentry", "Upstash", "gmail.readonly", "Limited Use", "myaccount.google.com/permissions", "Cloudflare R2"]) expect(html).toContain(word);
+    for (const word of ["Google", "lượt xem trang ở dạng ẩn danh", "ngoài lãnh thổ Việt Nam", "Xuất dữ liệu", "xóa tài khoản", "Mục 6"]) expect(html).toContain(word);
     expect(html).toContain("không bán dữ liệu");
   });
   it("the terms say it is a trial and link to the privacy policy", () => {
