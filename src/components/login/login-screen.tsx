@@ -5,16 +5,16 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { LoginCard } from "@/components/login/login-card";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
-import { useParallax } from "@/hooks/use-parallax";
+import { useCardGlow } from "@/hooks/use-card-glow";
 import { greetingPart } from "@/lib/greeting";
 import { parseLastUser, readLastUserRaw } from "@/lib/last-user";
 import { LOGIN_ERROR_GENERIC, loginErrorMessage } from "@/lib/login-error";
 import { ARRIVE_FLAG } from "@/lib/motion";
 
 /** The city lights come on this long after the scene appears (0 with reduced motion). */
-const LIGHTS_ON_MS = 380;
+const LIGHTS_ON_MS = 250;
 /** The card has landed by now, so an error shakes it (not before it is visible). */
-const SHAKE_AFTER_MS = 1900;
+const SHAKE_AFTER_MS = 1300;
 
 const noSubscribe = () => () => {};
 const partNow = () => greetingPart(new Date().getHours());
@@ -44,8 +44,6 @@ type Props = {
 export function LoginScreen({ scene, error: errorCode }: Props) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const cardWrapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   // First screen of the visit: city lights off, switched on shortly (only matters at night).
@@ -59,7 +57,7 @@ export function LoginScreen({ scene, error: errorCode }: Props) {
   const lastRaw = useSyncExternalStore(noSubscribe, readLastUserRaw, noUser);
   const user = useMemo(() => parseLastUser(lastRaw), [lastRaw]);
 
-  useParallax({ root: rootRef, scene: sceneRef, card: cardWrapRef, glow: cardRef });
+  useCardGlow({ root: rootRef, glow: cardRef });
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -112,9 +110,7 @@ export function LoginScreen({ scene, error: errorCode }: Props) {
     <div ref={rootRef} className={`lg-root${unlit ? " lg-unlit" : ""}`}>
       <div className="lg-sc" aria-hidden="true">
         <div className="lg-zw">
-          <div ref={sceneRef} className="lg-par">
-            {scene}
-          </div>
+          <div className="lg-par">{scene}</div>
         </div>
       </div>
 
@@ -124,7 +120,7 @@ export function LoginScreen({ scene, error: errorCode }: Props) {
 
       <main className="lg-wrap" aria-labelledby="lg-title">
         <div className="lg-cardin">
-          <div ref={cardWrapRef}>
+          <div>
             <LoginCard
               part={part}
               user={user}

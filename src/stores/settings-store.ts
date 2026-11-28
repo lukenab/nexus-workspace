@@ -26,7 +26,7 @@ type SettingsActions = {
 
 export const DEFAULT_SETTINGS: SettingsState = {
   themeMode: "light",
-  level: 4,
+  level: 3,
   calmAtWork: true,
   mobileMotion: false,
   veil: 0.1,
