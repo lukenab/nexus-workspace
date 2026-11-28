@@ -23,8 +23,6 @@ export type NavItem = {
 
 export type TaskGroup = "over" | "today" | "soon";
 
-export type SoundId = "rain" | "river" | "street" | "lofi";
-export type SoundState = { on: boolean; vol: number };
 
 export type SettingsTab = "ui" | "remind" | "notify" | "account";
 /** auto = dark from 18:00 to 06:00 */
@@ -100,4 +98,4 @@ export type PomodoroPhase = "focus" | "short";
 /** Minutes per phase: focus and (short) break. */
 export type PomodoroConfig = { focus: number; short: number };
 export type PomodoroPreset = "50" | "25" | "custom";
-export type MusicTab = "spotify" | "ambient";
+export type MusicTab = "spotify" | "focus";

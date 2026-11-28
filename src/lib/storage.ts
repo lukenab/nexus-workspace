@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   notes: "nexus-notes",
   pomodoro: "nexus-pomodoro",
   music: "nexus-music",
+  focusMusic: "nexus-focus-music",
   streak: "nexus-streak",
   habits: "nexus-habits",
   learn: "nexus-learn",

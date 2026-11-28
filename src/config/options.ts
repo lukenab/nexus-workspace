@@ -1,4 +1,4 @@
-import type { SettingsTab, SoundId, TaskGroup, ThemeMode } from "@/types/nexus";
+import type { SettingsTab, TaskGroup, ThemeMode } from "@/types/nexus";
 
 /** Dot colors come from --dot-* tokens via [data-dot] (globals.css). */
 export const TASK_GROUPS: { k: TaskGroup; t: string }[] = [
@@ -7,12 +7,6 @@ export const TASK_GROUPS: { k: TaskGroup; t: string }[] = [
   { k: "soon", t: "Sắp tới" },
 ];
 
-export const SOUNDS: { id: SoundId; label: string; icon: string }[] = [
-  { id: "rain", label: "Mưa", icon: "M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M8 19v2M8 13v2M16 19v2M16 13v2M12 21v2M12 15v2" },
-  { id: "river", label: "Sóng sông", icon: "M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" },
-  { id: "street", label: "Phố đêm", icon: "M3 21h18M5 21V8l5-3v16M14 21V10h5v11" },
-  { id: "lofi", label: "Lo-fi", icon: "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v6H3zM18 14h3v6h-3z" },
-];
 
 
 export const REMIND_TIMES = ["06:30", "07:00", "08:00", "09:00"];

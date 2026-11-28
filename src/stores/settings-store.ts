@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { MotionLevel, SoundId, SoundState, ThemeMode } from "@/types/nexus";
+import type { MotionLevel, ThemeMode } from "@/types/nexus";
 
 export type SettingsState = {
   themeMode: ThemeMode;
@@ -18,12 +18,10 @@ export type SettingsState = {
   remindAt: string;
   remindBefore: number;
   chime: boolean;
-  sounds: Record<SoundId, SoundState>;
 };
 
 type SettingsActions = {
   set: <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => void;
-  setSound: (id: SoundId, patch: Partial<SoundState>) => void;
 };
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -36,12 +34,6 @@ export const DEFAULT_SETTINGS: SettingsState = {
   remindAt: "07:00",
   remindBefore: 15,
   chime: true,
-  sounds: {
-    rain: { on: false, vol: 60 },
-    river: { on: false, vol: 50 },
-    street: { on: false, vol: 40 },
-    lofi: { on: false, vol: 50 },
-  },
 };
 
 export const useSettings = create<SettingsState & SettingsActions>()(
@@ -49,7 +41,6 @@ export const useSettings = create<SettingsState & SettingsActions>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       set: (key, value) => set({ [key]: value } as Pick<SettingsState, typeof key>),
-      setSound: (id, patch) => set((s) => ({ sounds: { ...s.sounds, [id]: { ...s.sounds[id], ...patch } } })),
     }),
     {
       name: STORAGE_KEYS.settings,
@@ -67,11 +58,12 @@ export const useSettings = create<SettingsState & SettingsActions>()(
         remindAt: s.remindAt,
         remindBefore: s.remindBefore,
         chime: s.chime,
-        sounds: s.sounds,
       }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<SettingsState>;
-        return { ...current, ...p, sounds: { ...current.sounds, ...p.sounds } };
+        // `sounds` (the four ambient sliders of the preview) was dropped: an old saved copy is ignored
+        const { sounds: _sounds, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown };
+        void _sounds;
+        return { ...current, ...p };
       },
     },
   ),

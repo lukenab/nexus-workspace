@@ -9,6 +9,7 @@ import { useSecond } from "@/hooks/use-second";
 import { playChime } from "@/lib/chime";
 import { formatCountdown } from "@/lib/format-date";
 import { pomodoroRemaining } from "@/lib/pomodoro";
+import { useFocusMusic } from "@/stores/focus-music-store";
 import { useMusic } from "@/stores/music-store";
 import { usePomodoro } from "@/stores/pomodoro-store";
 import { useSettings } from "@/stores/settings-store";
@@ -16,7 +17,7 @@ import { useUi } from "@/stores/ui-store";
 
 /**
  * Runs the Pomodoro app-wide (mounted once in AppShell): on the shared 1 s ticker it
- * advances finished phases (focus ↔ nghỉ, always running on), then reacts to phase changes (toast, chime, music) and
+ * advances finished phases (focus ↔ nghỉ, always running on), then reacts to phase changes (toast, chime, music, the focus music) and
  * keeps the browser tab title as "mm:ss · Tập trung · Nexus" while running.
  */
 export function PomodoroDriver() {
@@ -41,17 +42,26 @@ export function PomodoroDriver() {
         if (prev.started && !s.started) useMusic.setState({ pausedByPomo: false });
 
         const ev = s.lastEvent;
+        // Start, pause and reset by hand: the focus music follows "a focus phase is running" (a phase that ran out is handled below).
+        const active = s.running && s.phase === "focus";
+        if (active !== (prev.running && prev.phase === "focus") && (!ev || ev === prev.lastEvent)) useFocusMusic.getState().onPomodoro(active);
         if (!ev || ev === prev.lastEvent) return;
         useUi.getState().notify(ev.message, POMODORO_TOAST_MS);
 
         const isFocus = s.phase === "focus";
-        if (!isFocus) useMusic.getState().onPomodoroPhase(false, s.running);
+        if (!isFocus) {
+          useMusic.getState().onPomodoroPhase(false, s.running);
+          useFocusMusic.getState().onPomodoro(false);
+        }
         const chimed = useSettings.getState().chime ? playChime() : Promise.resolve();
         if (isFocus) {
           void chimed.then(() => {
             // Resume only if the user did not pause or reset the Pomodoro during the chime.
             const now = usePomodoro.getState();
-            if (now.phase === "focus" && now.running) useMusic.getState().onPomodoroPhase(true, true);
+            if (now.phase === "focus" && now.running) {
+              useMusic.getState().onPomodoroPhase(true, true);
+              useFocusMusic.getState().onPomodoro(true);
+            }
           });
         }
       }),

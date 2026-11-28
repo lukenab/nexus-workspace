@@ -1,8 +1,8 @@
 "use client";
 
+import { FocusMusicPanel } from "@/components/relax/focus-music-panel";
 import { PillTabs } from "@/components/relax/pill-tabs";
 import { RelaxPanel } from "@/components/relax/relax-panel";
-import { SoundsList } from "@/components/relax/sounds-panel";
 import { SpotifyPanel } from "@/components/relax/spotify-panel";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useUi } from "@/stores/ui-store";
@@ -10,7 +10,7 @@ import type { MusicTab } from "@/types/nexus";
 
 const TABS: { id: MusicTab; label: string }[] = [
   { id: "spotify", label: "Spotify" },
-  { id: "ambient", label: "Âm thanh nền" },
+  { id: "focus", label: "Nhạc tập trung" },
 ];
 
 export function MusicPanel() {
@@ -29,8 +29,8 @@ export function MusicPanel() {
         <TabsContent value="spotify" className="flex flex-col gap-3">
           <SpotifyPanel />
         </TabsContent>
-        <TabsContent value="ambient" className="flex flex-col gap-2">
-          <SoundsList />
+        <TabsContent value="focus" className="flex flex-col gap-3">
+          <FocusMusicPanel />
         </TabsContent>
       </Tabs>
     </RelaxPanel>
