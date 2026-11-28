@@ -3,8 +3,8 @@ import { InvalidError } from "@/db/errors";
 import type { Db } from "@/db/types";
 
 /**
- * The guest list (see drizzle/0010): who may sign in while SIGNUP_MODE is "invite", who may use the Gmail trial and who may use Spotify. The app
- * role has no access to the table itself, only to these four database functions, so nothing else can read or change it. The
+ * The guest list (see drizzle/0010): who may use the Gmail trial and who may use Spotify (it has nothing to do with who may sign in: anybody with a verified Google account may). The app
+ * role has no access to the table itself, only to these database functions, so nothing else can read or change it. The
  * functions that change the list must be called only after `requireOwner()` (the admin routes).
  */
 export type AllowedRole = "owner" | "member";
@@ -40,14 +40,6 @@ export async function allowEmail(db: Db, input: { email: string; role?: AllowedR
   if (role !== "owner" && role !== "member") throw new InvalidError("role", "Vai trò không hợp lệ.");
   const note = (input.note ?? "").trim().slice(0, 200);
   await db.execute(sql`select nexus_allow_email(${email}, ${role}, ${input.gmailBeta ?? false}, ${note}, ${input.spotify ?? false})`);
-}
-
-/** true when the address was on the list. Whoever already signed in keeps their data; only a new sign-in is refused. */
-export async function removeAllowedEmail(db: Db, email: string): Promise<boolean> {
-  const address = normalizeEmail(email);
-  if (!looksLikeEmail(address)) return false;
-  const res = await db.execute(sql`select nexus_disallow_email(${address}) as removed`);
-  return (res.rows[0] as { removed: boolean }).removed === true;
 }
 
 export async function listAllowedEmails(db: Db): Promise<AllowedEmail[]> {

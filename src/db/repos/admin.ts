@@ -8,7 +8,7 @@ import type { Db } from "@/db/types";
 export type AdminStats = { total: number; joined7d: number; joined30d: number; active1d: number; active7d: number; active30d: number };
 export type AdminPerson = {
   email: string;
-  /** On the guest list (can sign in while SIGNUP_MODE is "invite"). */
+  /** Has a row on the list that keeps the Gmail trial and Spotify choices. */
   listed: boolean;
   role: "owner" | "member" | null;
   gmailBeta: boolean;

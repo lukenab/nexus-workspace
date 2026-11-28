@@ -36,7 +36,6 @@ describe("the guest list", () => {
     await repo.allowEmail(t.db, { email: "music@example.com", gmailBeta: true, spotify: true });
     expect(await repo.lookupAllowedEmail(t.db, "music@example.com")).toEqual({ role: "member", gmailBeta: true, spotify: true });
     expect((await repo.listAllowedEmails(t.db)).find((g) => g.email === "music@example.com")).toMatchObject({ gmailBeta: true, spotify: true });
-    await repo.removeAllowedEmail(t.db, "music@example.com");
   });
   it("refuses what is not an address or a role", async () => {
     for (const bad of ["", "no-at-sign", "a@b", "two words@example.com", "x".repeat(260) + "@example.com"]) {
@@ -48,11 +47,6 @@ describe("the guest list", () => {
   it("treats SQL in an address as plain text", async () => {
     await expect(repo.allowEmail(t.db, { email: "x'); drop table allowed_emails; --@example.com" })).rejects.toBeInstanceOf(InvalidError);
     expect((await repo.listAllowedEmails(t.db)).length).toBeGreaterThan(0);
-  });
-  it("removes an address, once", async () => {
-    expect(await repo.removeAllowedEmail(t.db, "FRIEND@example.com")).toBe(true);
-    expect(await repo.removeAllowedEmail(t.db, "friend@example.com")).toBe(false);
-    expect(await repo.lookupAllowedEmail(t.db, "friend@example.com")).toBeNull();
   });
   it("cannot be read or changed by the app role directly, only through the functions", async () => {
     await expect(t.db.execute(sql`select * from allowed_emails`)).rejects.toThrow();

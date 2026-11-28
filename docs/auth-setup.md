@@ -22,16 +22,14 @@ Local: copy the names from `.env.example` into `.env.local` or `.env` (both are 
 | `AUTH_SECRET` | random string: `npx auth secret` or `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
 | `AUTH_GOOGLE_ID` | Client ID from step 1 |
 | `AUTH_GOOGLE_SECRET` | Client secret from step 1 |
-| `OWNER_EMAIL` | your own Google address: always allowed in, and the only one who may use the admin routes |
-| `SIGNUP_MODE` | `invite` (default) or `open`, see below |
-| `ALLOWED_EMAILS` | the old way, comma separated; still honoured. Prefer the guest list below |
+| `OWNER_EMAIL` | your own Google address: the only one who may use the admin page and routes |
 
 Vercel: add the same four variables under **Project → Settings → Environment Variables** for Production (and Preview if you use it), **before merging this feature**, then redeploy.
 
 ## 3. How it behaves
 
 - `src/proxy.ts` guards every page and API route except `/api/auth/*`, Next internals and files with an extension. A visitor without a session goes to `/login` (API routes answer `401`); a signed-in visitor opening `/login` goes to `/`.
-- A Google account that is not on the list, or whose email is not verified, comes back to `/login?error=AccessDenied` and sees the "no access" message.
+- A Google account whose email is not verified comes back to `/login?error=AccessDenied` and sees the "no access" message.
 - Without the three `AUTH_*` variables: `npm run dev` stays open (the app works as before, `/login` is only a preview and its button reports an error), but a production build sends everybody to `/login`, so nobody gets in until the variables are set.
 - **`npm run start` on your own machine** (a production server) refuses `localhost` as a host unless you say it may: Auth.js answers `UntrustedHost` and `/login` shows "Không đăng nhập được". Put `AUTH_TRUST_HOST=true` in `.env.local` (not needed for `npm run dev`, and Vercel sets it up itself). Google must also list `http://localhost:3100/api/auth/callback/google` as an authorised redirect URI.
 - The sign-in endpoints live under `/api/auth` (Auth.js). Spotify has its own cookie session and is unaffected.
@@ -39,31 +37,13 @@ Vercel: add the same four variables under **Project → Settings → Environment
 
 ## Who may sign in
 
-A person gets in when Google says their address is **verified** and one of these is true, checked in this order:
+Anybody whose Google address is **verified**. There is no invitation and no list to be on: a new person signs up by signing in (`src/lib/auth/sign-in-policy.ts`). Earlier versions had `SIGNUP_MODE` (invite or open) and `ALLOWED_EMAILS`; both are gone, so if they are still set on Vercel they are ignored and can be deleted.
 
-1. it is `OWNER_EMAIL` (always, whatever the case);
-2. `SIGNUP_MODE=open`: anybody with a verified Google account may sign in (use this for a public launch);
-3. it is in the old `ALLOWED_EMAILS` variable (kept so a deployment that already uses it is not locked out);
-4. `SIGNUP_MODE=invite` (the default) and the address is on the **guest list**, the `allowed_emails` table.
-
-If the guest list cannot be read (the database is down) nobody is let in on its account; the owner still can be. Without a database only 1 to 3 apply.
-
-**The guest list.** Adding someone does not need a deploy. Until the admin page exists, run with `DATABASE_URL` set (the app role):
-
-```
-npm run db:allow -- add friend@example.com --note "bạn cùng lớp"
-npm run db:allow -- add friend@example.com --gmail      # may also use the Gmail trial
-npm run db:allow -- remove friend@example.com
-npm run db:allow -- list
-```
-
-Removing an address only refuses a **new** sign-in; the person's data stays. The table cannot be read or changed by the app role directly: it goes through four database functions (`drizzle/0010`), and the routes that change the list must be owner only (`requireOwner()`).
-
-To open Nexus to everybody later, set `SIGNUP_MODE=open` on Vercel and redeploy: no list to fill in. Keep `invite` while it is a trial (it limits cost, abuse and who sees Gmail).
+What the owner still decides per person is on the admin page (**Quản trị**): open the **⋯** button of a person to switch the **Gmail** trial and **Spotify** on or off. Those switches are rows of the `allowed_emails` table (`drizzle/0010`, `0028`), which the app role reaches only through database functions, and the route that changes them is owner only (`requireOwner()`).
 
 ## Opening sign-in to everybody (publish the Google app)
 
-With `SIGNUP_MODE=open` anybody with a Google account can sign in, but only if the OAuth consent screen is **In production**; in **Testing** Google lets in only the (at most 100) test users you added by hand.
+Anybody with a Google account can sign in, but only if the OAuth consent screen is **In production**; in **Testing** Google lets in only the (at most 100) test users you added by hand.
 
 1. Google Cloud Console → Google Auth Platform → **Branding**: app name and support email, **Application home page** `https://www.<your domain>/login`, **Privacy policy** `https://www.<your domain>/privacy`, **Terms of service** `https://www.<your domain>/terms` (the two pages are public, see `src/app/(legal)`; set `CONTACT_EMAIL` so they show a real address), and the domain under **Authorized domains**. Do **not** upload a logo: with one, publishing requires Google's verification.
 2. **Data Access**: only `openid`, `email` and `profile` (no verification needed). Remove `gmail.readonly` before publishing; Gmail goes in a separate Google project later.

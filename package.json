@@ -10,7 +10,6 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:allow": "tsx --tsconfig tsconfig.json scripts/allow-email.ts",
     "db:seed": "tsx --tsconfig tsconfig.json scripts/seed-dev.ts"
   },
   "dependencies": {
