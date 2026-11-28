@@ -27,6 +27,7 @@ import { POST as skipAll } from "@/app/api/gmail/items/skip-all/route";
 import { POST as saveOne } from "@/app/api/gmail/items/[id]/save/route";
 import { POST as skipOne } from "@/app/api/gmail/items/[id]/skip/route";
 import { POST as sync } from "@/app/api/gmail/sync/route";
+import { allowEmail } from "@/db/repos/allowed-emails";
 import { upsertUser } from "@/db/repos/users";
 import { countItems } from "@/db/repos/gmail";
 import { createTestDb, type TestDb } from "@/db/test-db";
@@ -46,6 +47,7 @@ const ENV = {
 let t: TestDb;
 let A: string;
 let B: string;
+let C: string;
 let google = fakeGoogle();
 
 const req = (path: string, init: { method?: string; cookie?: string; headers?: Record<string, string> } = {}) =>
@@ -59,6 +61,10 @@ beforeAll(async () => {
   dbRef.db = t.db;
   A = await upsertUser(t.db, { email: "a@example.com" });
   B = await upsertUser(t.db, { email: "b@example.com" });
+  C = await upsertUser(t.db, { email: "c@example.com" });
+  // the owner switched Gmail on for A and B (admin page); C has an account and nothing else
+  await allowEmail(t.db, { email: "a@example.com", gmailBeta: true });
+  await allowEmail(t.db, { email: "b@example.com", gmailBeta: true });
 }, 60_000);
 afterAll(() => t.close());
 
@@ -83,19 +89,19 @@ async function connectAs(userId: string) {
   return callback(req(`/api/gmail/callback?code=good-code&state=${encodeURIComponent(state)}`, { cookie: `nx-gmail-state=${nonce}` }));
 }
 
-describe("every route", () => {
-  const calls: [string, () => Promise<Response>][] = [
-    ["GET /api/gmail", () => getState(req("/api/gmail"))],
-    ["POST sync", () => sync(post("/api/gmail/sync"))],
-    ["POST disconnect", () => disconnect(post("/api/gmail/disconnect"))],
-    ["POST save one", () => saveOne(post("/api/gmail/items/x/save"), params("x"))],
-    ["POST skip one", () => skipOne(post("/api/gmail/items/x/skip"), params("x"))],
-    ["POST save all", () => saveAll(post("/api/gmail/items/save-all"))],
-    ["POST skip all", () => skipAll(post("/api/gmail/items/skip-all"))],
-    ["GET connect", () => connect(req("/api/gmail/connect"))],
-    ["GET callback", () => callback(req("/api/gmail/callback?code=x&state=y"))],
-  ];
+const calls: [string, () => Promise<Response>][] = [
+  ["GET /api/gmail", () => getState(req("/api/gmail"))],
+  ["POST sync", () => sync(post("/api/gmail/sync"))],
+  ["POST disconnect", () => disconnect(post("/api/gmail/disconnect"))],
+  ["POST save one", () => saveOne(post("/api/gmail/items/x/save"), params("x"))],
+  ["POST skip one", () => skipOne(post("/api/gmail/items/x/skip"), params("x"))],
+  ["POST save all", () => saveAll(post("/api/gmail/items/save-all"))],
+  ["POST skip all", () => skipAll(post("/api/gmail/items/skip-all"))],
+  ["GET connect", () => connect(req("/api/gmail/connect"))],
+  ["GET callback", () => callback(req("/api/gmail/callback?code=x&state=y"))],
+];
 
+describe("every route", () => {
   it("answers 401 without a session, and never reaches Google", async () => {
     session.userId = null;
     for (const [name, call] of calls) expect((await call()).status, name).toBe(401);
@@ -120,6 +126,32 @@ describe("every route", () => {
 
   it("is never cached", async () => {
     expect((await getState(req("/api/gmail"))).headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("who may use Gmail (the owner chooses on the admin page)", () => {
+  it("a person who is not allowed gets 403 from every route and nothing reaches Google, except disconnect, which stays open", async () => {
+    session.userId = C;
+    for (const [name, call] of calls) {
+      if (name === "POST disconnect") continue;
+      const res = await call();
+      expect(res.status, name).toBe(403);
+      expect(await body(res)).toEqual({ error: "forbidden" });
+    }
+    expect(google.state.calls).toEqual([]);
+    expect((await disconnect(post("/api/gmail/disconnect"))).status).toBe(200);
+  });
+
+  it("the owner of the project may, without being on the list, and so may anybody the owner switched it on for", async () => {
+    session.userId = C;
+    vi.stubEnv("OWNER_EMAIL", "c@example.com");
+    expect((await getState(req("/api/gmail"))).status).toBe(200);
+    vi.stubEnv("OWNER_EMAIL", "");
+    expect((await getState(req("/api/gmail"))).status).toBe(403);
+    await allowEmail(t.db, { email: "c@example.com", gmailBeta: true });
+    expect((await getState(req("/api/gmail"))).status).toBe(200);
+    await allowEmail(t.db, { email: "c@example.com", gmailBeta: false });
+    expect((await getState(req("/api/gmail"))).status).toBe(403);
   });
 });
 

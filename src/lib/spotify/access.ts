@@ -1,8 +1,7 @@
 import { auth } from "@/auth";
 import { databaseConfigured, getDb } from "@/db/client";
-import { lookupAllowedEmail } from "@/db/repos/allowed-emails";
 import { isUuid } from "@/db/with-user";
-import { isOwnerEmail } from "@/lib/auth/sign-in-policy";
+import { featureAccessOf } from "@/lib/auth/feature-access";
 
 /**
  * May the person who is asking use Spotify in Nexus? The owner of the project always may; anybody else only when the owner
@@ -17,11 +16,5 @@ export async function spotifyAccess(): Promise<"ok" | "unauthorized" | "forbidde
   if (!databaseConfigured()) return "ok";
   const session = await auth();
   if (!isUuid(session?.user?.id)) return "unauthorized";
-  const email = session?.user?.email ?? "";
-  if (isOwnerEmail(email, process.env)) return "ok";
-  try {
-    return (await lookupAllowedEmail(getDb(), email))?.spotify ? "ok" : "forbidden";
-  } catch {
-    return "forbidden";
-  }
+  return (await featureAccessOf(getDb(), session?.user?.email)).spotify ? "ok" : "forbidden";
 }

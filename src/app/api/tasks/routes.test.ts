@@ -72,9 +72,9 @@ describe("every task route", () => {
     expect((await POST(req("POST", { title: "x" }, undefined, { origin: "https://evil.example" }))).status).toBe(403);
   });
   it("says who is asking and whether they own the project", async () => {
-    expect(await json(await meRoute(req("GET")))).toEqual({ userId: A, owner: true });
+    expect(await json(await meRoute(req("GET")))).toEqual({ userId: A, owner: true, access: { gmail: true, spotify: true } });
     as(B);
-    expect(await json(await meRoute(req("GET")))).toEqual({ userId: B, owner: false });
+    expect(await json(await meRoute(req("GET")))).toEqual({ userId: B, owner: false, access: { gmail: false, spotify: false } });
   });
 });
 

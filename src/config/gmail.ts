@@ -15,6 +15,7 @@ export const GMAIL_COPY = {
   connectTitle: "Kết nối Gmail với Hộp thư",
   connectBody: "Tự động đưa email mới vào Hộp thư để bạn xem và lưu thành ghi chú. Nexus chỉ có quyền đọc, không gửi hay xóa email.",
   connectButton: "Kết nối Gmail",
+  locked: "Liên hệ chủ Nexus để sử dụng tính năng Gmail.",
   connected: "Gmail đã kết nối",
   fetching: "Đang lấy email…",
   checking: "Đang kiểm tra…",
@@ -58,4 +59,5 @@ export const GMAIL_ICONS = {
   bookmark: "M6 4h12v17l-6-4-6 4z",
   close: "M18 6L6 18M6 6l12 12",
   external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
 } as const;
