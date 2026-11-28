@@ -20,38 +20,24 @@ export const analyticsEnabled = (env: Record<string, string | undefined> = proce
  */
 export const COUNT_ROUTE_CHANGES = true;
 
-/** In this browser, localStorage[ANALYTICS_OFF_KEY] is "1" (do not count what it does) or "0". Not set yet: the person has not chosen. */
+/** In a browser the owner uses, localStorage[ANALYTICS_OFF_KEY] is "1": what it does is not counted. */
 export const ANALYTICS_OFF_KEY = "nx-analytics-off";
-const OFF_EVENT = "nx-analytics-off-change";
 
-export type AnalyticsChoice = "off" | "on" | "unset";
-
-export function readAnalyticsChoice(): AnalyticsChoice {
+export function analyticsExcluded(): boolean {
   try {
-    const v = window.localStorage.getItem(ANALYTICS_OFF_KEY);
-    return v === "1" ? "off" : v === "0" ? "on" : "unset";
+    return window.localStorage.getItem(ANALYTICS_OFF_KEY) === "1";
   } catch {
-    return "unset"; // storage blocked: nothing was chosen, so it is counted like any visit
+    return false; // storage blocked: counted like any visit
   }
 }
 
-export function writeAnalyticsChoice(off: boolean) {
+/** Marks this browser as the owner's, for good: there is no switch, clearing the site data of the browser is what undoes it. */
+export function excludeThisBrowser() {
   try {
-    window.localStorage.setItem(ANALYTICS_OFF_KEY, off ? "1" : "0");
+    window.localStorage.setItem(ANALYTICS_OFF_KEY, "1");
   } catch {
-    /* storage blocked: the choice cannot be kept */
+    /* storage blocked: it cannot be kept */
   }
-  window.dispatchEvent(new Event(OFF_EVENT));
-}
-
-/** For useSyncExternalStore: tells when the choice changed (in this tab or in another one). */
-export function subscribeAnalyticsChoice(onChange: () => void) {
-  window.addEventListener(OFF_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(OFF_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
 }
 
 /**

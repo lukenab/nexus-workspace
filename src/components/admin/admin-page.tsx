@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { FeedbackSection } from "@/components/admin/feedback-section";
 import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_COPY } from "@/config/admin";
 import { NOTE_ICONS } from "@/config/notes";
 import { dateTimeText, fetchAdminFeedback, fetchAdminOverview, setGuestAccess } from "@/lib/admin-api";
-import { readAnalyticsChoice, subscribeAnalyticsChoice, writeAnalyticsChoice } from "@/lib/analytics";
 import { ApiClientError } from "@/lib/api/client";
 import { useUi } from "@/stores/ui-store";
 
@@ -27,22 +26,6 @@ function Tile({ label, value, sub }: { label: string; value: number; sub: string
       <span className="text-[26px] leading-tight font-extrabold tabular-nums">{value}</span>
       <span className="text-[12.5px] leading-snug text-muted">{sub}</span>
     </div>
-  );
-}
-
-/**
- * "Do not count this browser": the owner's own visits are not visitors. The first time the owner opens this page in a browser it is
- * switched on (only the owner gets here), and this switch undoes it or does it again.
- */
-function ExcludeThisBrowser() {
-  const choice = useSyncExternalStore(subscribeAnalyticsChoice, readAnalyticsChoice, () => "unset" as const);
-  useEffect(() => {
-    if (choice === "unset") writeAnalyticsChoice(true);
-  }, [choice]);
-  return (
-    <Switch checked={choice !== "on"} onCheckedChange={(v) => writeAnalyticsChoice(v)} className="w-full justify-between gap-3">
-      <span className="min-w-0 flex-auto text-sm font-semibold">{ADMIN_COPY.excludeBrowser}</span>
-    </Switch>
   );
 }
 
@@ -95,10 +78,6 @@ export function AdminPage() {
           <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
           <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
           <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} sub={ADMIN_COPY.tiles.active7dSub(stats.active30d)} />
-        </section>
-
-        <section aria-label={ADMIN_COPY.excludeBrowser} className="px-[22px] py-1">
-          <ExcludeThisBrowser />
         </section>
 
         <section aria-labelledby="nx-ad-people" className="flex flex-col gap-2 px-[22px] py-5">

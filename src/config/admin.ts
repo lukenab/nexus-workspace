@@ -25,6 +25,5 @@ export const ADMIN_COPY = {
   spotifyToggle: (email: string) => `Cho ${email} dùng Spotify`,
   more: (email: string) => `Thao tác với ${email}`,
   saved: (email: string) => `Đã cập nhật quyền của ${email}.`,
-  excludeBrowser: "Không tính lượt xem của trình duyệt này",
   badges: { gmail: "Gmail", spotify: "Spotify" },
 } as const;
