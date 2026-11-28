@@ -24,7 +24,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Dữ liệu kỹ thuật:</strong> cookie phiên đăng nhập, thông tin lỗi khi ứng dụng gặp sự cố (xem mục 4), và thời điểm bạn mở Nexus gần
-            nhất (chỉ ghi một mốc thời gian, tối đa mỗi giờ một lần, không ghi trang bạn xem hay việc bạn làm).
+            nhất (chỉ ghi một mốc thời gian, tối đa mỗi giờ một lần, không ghi trang bạn xem hay việc bạn làm), và số lượt xem trang ở dạng ẩn danh
+            (đường dẫn trang, không kèm tham số, không dùng cookie, không gắn với tài khoản của bạn; xem mục 4).
           </li>
         </Ul>
       </Section>
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
             <strong>Google:</strong> đăng nhập.
           </li>
           <li>
-            <strong>Vercel:</strong> chạy ứng dụng.
+            <strong>Vercel:</strong> chạy ứng dụng và đếm lượt xem trang ẩn danh (Vercel Web Analytics: không cookie, không gắn với tài khoản, không ghi nội dung bạn nhập).
           </li>
           <li>
             <strong>Neon (máy chủ tại Singapore):</strong> cơ sở dữ liệu lưu tài khoản của bạn (tên, email, ảnh) và dữ liệu thiết lập tài khoản.
