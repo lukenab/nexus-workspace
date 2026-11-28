@@ -15,7 +15,7 @@ export const ARRIVE = {
   /** Scene pulls out from `scale` to 1 while the veil fades (no blur: a filter on the whole scene is what made it stutter). */
   zoomMs: 900,
   easing: "cubic-bezier(.65,.02,.25,1)",
-  scale: 2.7,
+  scale: 1.6,
   originY: "60%",
   /** Sidebar slides in from the left. */
   sidebarMs: 700,
@@ -27,6 +27,8 @@ export const ARRIVE = {
   totalMs: 1200,
   /** Reduced motion: only a short crossfade of the veil. */
   reducedMs: 300,
+  /** A weak device (see WEAK_DEVICE): no zoom, the veil fades. */
+  liteMs: 500,
 } as const;
 
 /** sessionStorage flag set on /login before leaving for Google; the app shell plays the arrival once. */
@@ -47,5 +49,20 @@ export function motionCssVars(): Record<string, string> {
     "--arrive-d2": ms(ARRIVE.itemDelaysMs[1]),
     "--arrive-d3": ms(ARRIVE.itemDelaysMs[2]),
     "--arrive-reduced": ms(ARRIVE.reducedMs),
+    "--arrive-lite": ms(ARRIVE.liteMs),
   };
+}
+
+/**
+ * A device that should not be asked to zoom the whole scene: 4 cores or fewer, 4 GB of memory or less, or the browser asked to save
+ * data. The same test is in the boot script (it has to run before the first paint), written out there because that is a string.
+ */
+export const WEAK_DEVICE = { maxCores: 4, maxMemoryGb: 4 } as const;
+
+export function isWeakDevice(nav: { hardwareConcurrency?: number; deviceMemory?: number; connection?: { saveData?: boolean } } = navigator): boolean {
+  return (
+    (!!nav.hardwareConcurrency && nav.hardwareConcurrency <= WEAK_DEVICE.maxCores) ||
+    (!!nav.deviceMemory && nav.deviceMemory <= WEAK_DEVICE.maxMemoryGb) ||
+    nav.connection?.saveData === true
+  );
 }

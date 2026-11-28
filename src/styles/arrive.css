@@ -1,5 +1,5 @@
 /* The "arrival" after signing in: the camera pulls out of the city, the veil lifts, then the sidebar and the
-   page slide in. Timings are the variables from lib/motion.ts (set on <html>).
+   page slide in. Timings are the variables from lib/motion.ts (set on <html>). A weak device skips the zoom (data-arrive-lite).
    <html data-arrive="1"> is the starting state (set by the boot script before the first paint, so the app is
    never seen unveiled); data-arrive="play" runs the transitions; ArriveEffect removes it afterwards. */
 
@@ -20,6 +20,12 @@ html[data-arrive] .nx-arrive-veil { opacity: 1; }
 html[data-arrive] [data-shell] > .nx-scene {
   transform: scale(var(--arrive-scale));
   transform-origin: 50% var(--arrive-origin-y);
+  /* painted once and then scaled by the GPU, instead of drawing the whole vector scene again at each size */
+  will-change: transform;
+}
+/* the clouds, boats and the rest stand still while the camera moves, and go on when the arrival is over */
+html[data-arrive] [data-shell] > .nx-scene * {
+  animation-play-state: paused !important;
 }
 html[data-arrive] [data-shell] aside {
   opacity: 0;
@@ -53,6 +59,21 @@ html[data-arrive="play"] [data-shell] main > * {
 }
 html[data-arrive="play"] [data-shell] main > :nth-child(1) { transition-delay: var(--arrive-d1); }
 html[data-arrive="play"] [data-shell] main > :nth-child(2) { transition-delay: var(--arrive-d2); }
+
+/* A weak device (4 cores or fewer, 4 GB or less, or "save data"): the same as reduced motion, with a slightly longer fade. */
+html[data-arrive-lite] [data-shell] > .nx-scene {
+  transform: none;
+  will-change: auto;
+}
+html[data-arrive-lite] [data-shell] aside,
+html[data-arrive-lite] [data-shell] main > * {
+  opacity: 1;
+  translate: none;
+}
+html[data-arrive-lite][data-arrive="play"] .nx-arrive-veil { transition: opacity var(--arrive-lite) ease; }
+html[data-arrive-lite][data-arrive="play"] [data-shell] > .nx-scene,
+html[data-arrive-lite][data-arrive="play"] [data-shell] aside,
+html[data-arrive-lite][data-arrive="play"] [data-shell] main > * { transition: none; }
 
 /* Reduced motion: nothing moves; the veil just crossfades. */
 @media (prefers-reduced-motion: reduce) {
