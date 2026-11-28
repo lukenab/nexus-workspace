@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { ADMIN_COPY } from "@/config/admin";
 import { ARCHIVE_COPY } from "@/config/archive";
+import { FEEDBACK_COPY } from "@/config/feedback";
 import { NAV_BY_ID } from "@/config/navigation";
 import { useArchivedCount } from "@/hooks/use-archive-view";
 import { useCurrentPage } from "@/hooks/use-current-page";
@@ -29,6 +30,7 @@ export function Topbar() {
   const archived = useArchivedCount();
   const isReview = page === "review";
   const isAdmin = page === "admin";
+  const isFeedback = page === "feedback";
 
   return (
     <header className="glass relative z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-[22px] py-4">
@@ -40,6 +42,8 @@ export function Topbar() {
             "Việc, thói quen, ôn tập và tập trung của bạn"
           ) : isAdmin ? (
             ADMIN_COPY.subtitle
+          ) : isFeedback ? (
+            FEEDBACK_COPY.pageSubtitle
           ) : isArchive ? (
             <span className="tabular-nums">{archived === null ? "…" : ARCHIVE_COPY.count(archived)}</span>
           ) : isHabit ? (

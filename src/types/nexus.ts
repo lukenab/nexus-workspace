@@ -8,7 +8,8 @@ export type PageId =
   | "relax"
   | "archive"
   | "settings"
-  | "admin";
+  | "admin"
+  | "feedback";
 
 export type NavItem = {
   id: PageId;
@@ -17,7 +18,7 @@ export type NavItem = {
   icon: string;
   /** Starts a second group in the sidebar ("Lưu trữ"). */
   groupStart?: boolean;
-  /** Shown only to the owner of the project (Quản trị). */
+  /** Shown only to the owner of the project (Người dùng, Góp ý). */
   ownerOnly?: boolean;
 };
 

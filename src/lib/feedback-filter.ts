@@ -31,3 +31,11 @@ export function filterFeedback<T extends FeedbackItem>(items: T[], f: FeedbackFi
       (q === "" || plain(`${i.message} ${i.name ?? ""} ${i.email}`).includes(q)),
   );
 }
+
+/** How many messages are in each status among the ones that match the rest of the filter (so the numbers on the tabs follow the other choices). */
+export function statusCounts(items: FeedbackItem[], f: FeedbackFilter): Record<FeedbackStatus | "all", number> {
+  const rest = filterFeedback(items, { ...f, status: "all" });
+  const counts: Record<FeedbackStatus | "all", number> = { all: rest.length, new: 0, doing: 0, done: 0 };
+  for (const i of rest) counts[i.status]++;
+  return counts;
+}

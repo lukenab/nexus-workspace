@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedbackItem } from "@/db/repos/feedback";
-import { NO_FILTER, filterFeedback, isFiltering, pagesOf } from "@/lib/feedback-filter";
+import { NO_FILTER, filterFeedback, isFiltering, pagesOf, statusCounts } from "@/lib/feedback-filter";
 
 const item = (over: Partial<FeedbackItem>): FeedbackItem => ({ id: "1", email: "a@example.com", name: null, message: "x", page: "", category: "", status: "new", createdAt: "2026-11-28T10:00:00.000Z", ...over });
 const items = [
@@ -33,6 +33,15 @@ describe("filterFeedback", () => {
     expect(ids(filterFeedback(items, { ...NO_FILTER, query: "b@example" }))).toEqual(["3"]);
     expect(ids(filterFeedback(items, { ...NO_FILTER, query: "  " }))).toHaveLength(4);
     expect(isFiltering({ ...NO_FILTER, query: "x" })).toBe(true);
+  });
+});
+
+describe("statusCounts", () => {
+  it("counts each status, and the numbers follow the other parts of the filter", () => {
+    expect(statusCounts(items, NO_FILTER)).toEqual({ all: 4, new: 2, doing: 1, done: 1 });
+    expect(statusCounts(items, { ...NO_FILTER, page: "/plan" })).toEqual({ all: 2, new: 0, doing: 1, done: 1 });
+    // the status in the filter itself does not change the counts of the tabs
+    expect(statusCounts(items, { ...NO_FILTER, status: "done" })).toEqual({ all: 4, new: 2, doing: 1, done: 1 });
   });
 });
 

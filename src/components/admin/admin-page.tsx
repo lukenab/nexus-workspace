@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { FeedbackSection } from "@/components/admin/feedback-section";
 import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -140,7 +139,6 @@ export function AdminPage() {
           )}
         </section>
 
-        <FeedbackSection />
       </div>
     </div>
   );

@@ -21,7 +21,8 @@ export const FEEDBACK_COPY = {
   sending: "Đang gửi…",
   thanks: "Cảm ơn bạn đã góp ý cho Nexus!",
   failed: "Chưa gửi được. Hãy thử lại sau.",
-  // the admin page
+  // the owner's page
+  pageSubtitle: "Ý kiến người dùng gửi cho Nexus",
   adminTitle: "Góp ý từ người dùng",
   adminEmpty: "Chưa có góp ý nào.",
   adminRemove: "Xóa",
@@ -29,6 +30,10 @@ export const FEEDBACK_COPY = {
   adminRemoved: "Đã xóa góp ý.",
   adminOn: (page: string) => `Ở trang ${page}`,
   allFilter: "Tất cả",
+  allCategories: "Tất cả phân loại",
+  allPages: "Tất cả trang",
+  more: (email: string) => `Thao tác với góp ý của ${email}`,
+  sortTitle: "Phân loại góp ý",
   uncategorized: "Chưa phân loại",
   categoryLabel: "Phân loại",
   statusLabel: "Trạng thái",
