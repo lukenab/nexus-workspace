@@ -9,7 +9,7 @@ import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
 import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { CourseSelect, PrioritySelect, StatusSelect } from "@/components/plan-table/field-select";
 import { ICONS } from "@/config/icons";
-import { PLAN_COLUMNS, PLAN_MESSAGES } from "@/config/plan";
+import { PLAN_COLUMNS, PLAN_MESSAGES, SELECTION_COPY } from "@/config/plan";
 import { gridTemplate, resolveWidths, tableMinWidth } from "@/lib/plan-columns";
 import { isLate } from "@/lib/plan-date";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,37 @@ const HEAD = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-mute
 /** First column: expand chevron slot + tick box. */
 const LEAD = "flex items-center px-1.5 py-1.5";
 
-type Props = { tasks: PlanTask[]; now: Date | null; onOpen: (id: string) => void };
+type Props = {
+  tasks: PlanTask[];
+  now: Date | null;
+  onOpen: (id: string) => void;
+  /** The rows chosen for the bar under the table (components/plan-table/selection-bar.tsx). */
+  selected: ReadonlySet<string>;
+  onToggleSelected: (id: string) => void;
+  onSelectAll: (on: boolean) => void;
+};
+
+/** A small box to choose a row. It shows when the pointer is over the row or a box has focus, always once any row is chosen, and always on a touch screen. */
+function Pick({ checked, label, visible, onClick }: { checked: boolean; label: string; visible: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      data-checked={checked}
+      onClick={onClick}
+      className={cn(
+        "group/pick grid size-7 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 motion-reduce:transition-none",
+        visible || checked ? "opacity-100" : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+      )}
+    >
+      <span className="grid size-[18px] place-items-center rounded-[5px] border-2 border-soft group-data-[checked=true]/pick:border-accent group-data-[checked=true]/pick:bg-accent">
+        <Icon d={ICONS.check} size={11} strokeWidth={3.5} className="text-white opacity-0 group-data-[checked=true]/pick:opacity-100" />
+      </span>
+    </button>
+  );
+}
 
 /** Keeps the rows where they are while a cell editor is open (see usePlan `frozen`). */
 const useRowFreeze = (ids: string[]) => (editing: boolean) => {
@@ -33,7 +63,7 @@ const useRowFreeze = (ids: string[]) => (editing: boolean) => {
   else releaseOrder();
 };
 
-export function PlanTable({ tasks, now, onOpen }: Props) {
+export function PlanTable({ tasks, now, onOpen, selected, onToggleSelected, onSelectAll }: Props) {
   const onEditingChange = useRowFreeze(tasks.map((t) => t.id));
   const saved = useUi((s) => s.planCols);
   const widths = useMemo(() => resolveWidths(saved), [saved]);
@@ -59,7 +89,8 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
       >
         <div role="rowgroup" className="sticky top-0 z-[1]">
           <div role="row" className={`${GRID} border-b border-card-line bg-thead`}>
-            <div role="columnheader" className="px-1.5 py-2.5">
+            <div role="columnheader" className="group flex items-center px-1.5 py-2.5">
+              <Pick checked={tasks.length > 0 && selected.size === tasks.length} label={tasks.length > 0 && selected.size === tasks.length ? SELECTION_COPY.none : SELECTION_COPY.all} visible={selected.size > 0} onClick={() => onSelectAll(selected.size < tasks.length)} />
               <span className="sr-only">Xong</span>
             </div>
             {PLAN_COLUMNS.map((c) => (
@@ -80,6 +111,9 @@ export function PlanTable({ tasks, now, onOpen }: Props) {
                 late={isLate(t, now)}
                 expanded={expanded.has(t.id)}
                 onToggleExpanded={() => toggleExpanded(t.id)}
+                selected={selected.has(t.id)}
+                anySelected={selected.size > 0}
+                onToggleSelected={() => onToggleSelected(t.id)}
                 onOpen={onOpen}
                 onEditingChange={onEditingChange}
               />
@@ -99,6 +133,9 @@ type RowProps = {
   late: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
+  selected: boolean;
+  anySelected: boolean;
+  onToggleSelected: () => void;
   onOpen: (id: string) => void;
   onEditingChange: (editing: boolean) => void;
 };
@@ -106,7 +143,7 @@ type RowProps = {
 /** Cells that edit in place: clicks inside them (and inside their menus, which bubble through portals) never open the dialog. */
 const stop = (e: MouseEvent) => e.stopPropagation();
 
-function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditingChange }: RowProps) {
+function PlanRow({ task, now, late, expanded, onToggleExpanded, selected, anySelected, onToggleSelected, onOpen, onEditingChange }: RowProps) {
   const toggleDone = usePlan((s) => s.toggleDone);
   const { updateTask } = usePlan.getState();
   const done = task.status === "done";
@@ -119,11 +156,13 @@ function PlanRow({ task, now, late, expanded, onToggleExpanded, onOpen, onEditin
         role="row"
         data-late={late}
         data-done={done}
+        data-selected={selected}
         // Only the title and the empty space of the row open the dialog; the editable cells stop the click.
         onClick={() => onOpen(task.id)}
-        className={`group ${GRID} border-b border-card-line hover:bg-hover data-[late=true]:shadow-[inset_3px_0_0_var(--late)]`}
+        className={`group ${GRID} border-b border-card-line hover:bg-hover data-[selected=true]:bg-hover data-[late=true]:shadow-[inset_3px_0_0_var(--late)]`}
       >
         <div role="cell" onClick={stop} className={LEAD}>
+          <Pick checked={selected} label={selected ? SELECTION_COPY.deselect(title) : SELECTION_COPY.select(title)} visible={anySelected} onClick={onToggleSelected} />
           {hasSubs ? (
             <button
               type="button"
