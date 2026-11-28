@@ -29,7 +29,7 @@ describe("memory rate limiter", () => {
     expect((await limiter.check("crud", "a", 1, 60)).ok).toBe(true);
     expect((await limiter.check("crud", "a", 1, 60)).ok).toBe(false);
     expect((await limiter.check("crud", "b", 1, 60)).ok).toBe(true);
-    expect((await limiter.check("ai", "a", 1, 60)).ok).toBe(true);
+    expect((await limiter.check("account", "a", 1, 60)).ok).toBe(true);
   });
   it("keeps counting after thousands of different keys (it forgets the quiet ones)", async () => {
     let now = 0;
@@ -44,8 +44,8 @@ describe("checkLimit", () => {
   it("uses the numbers of config/api.ts", async () => {
     const seen: unknown[] = [];
     const backend: LimitBackend = { check: async (...args) => (seen.push(args), { ok: true, limit: 1, remaining: 0, retryAfterSec: 0 }) };
-    await checkLimit("ai", "user-1", backend);
-    expect(seen[0]).toEqual(["ai", "user-1", RATE_LIMITS.ai.max, RATE_LIMITS.ai.windowSec]);
+    await checkLimit("account", "user-1", backend);
+    expect(seen[0]).toEqual(["account", "user-1", RATE_LIMITS.account.max, RATE_LIMITS.account.windowSec]);
   });
   it("lets the request through when the counter itself fails (a broken Redis must not take the app down)", async () => {
     const broken: LimitBackend = { check: async () => { throw new Error("redis down"); } };

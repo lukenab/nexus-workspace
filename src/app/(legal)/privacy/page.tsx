@@ -39,7 +39,7 @@ export default function PrivacyPage() {
 
       <Section title="3. Gmail (tính năng thử nghiệm, chỉ cho người được mời)">
         <P>
-          Nếu bạn được mời thử và tự chọn &quot;Kết nối Gmail&quot;, Nexus xin quyền <strong>chỉ đọc</strong> (gmail.readonly). Nexus lấy tối đa 10 email gần nhất
+          Tính năng này có thể đang tắt. Nếu bạn được mời thử và tự chọn &quot;Kết nối Gmail&quot;, Nexus xin quyền <strong>chỉ đọc</strong> (gmail.readonly). Nexus lấy tối đa 10 email gần nhất
           và chỉ lưu người gửi, tiêu đề, đoạn trích ngắn, thời gian nhận và mã email. Nexus không lưu nội dung đầy đủ của email, không gửi, không xóa
           và không sửa email nào của bạn. Mã truy cập được mã hóa trước khi lưu. Bạn có thể ngắt kết nối bất cứ lúc nào trong Cài đặt, hoặc thu hồi
           quyền tại{" "}
@@ -86,7 +86,11 @@ export default function PrivacyPage() {
 
       <Section title="5. Quyền của bạn">
         <Ul>
-          <li>Yêu cầu xem hoặc xóa dữ liệu tài khoản của bạn bằng cách liên hệ ở mục 7. Nexus sẽ xử lý trong thời gian hợp lý.</li>
+          <li>Tải toàn bộ dữ liệu của bạn về dạng file JSON bất cứ lúc nào: Cài đặt → Tài khoản → Xuất dữ liệu.</li>
+          <li>
+            Xóa vĩnh viễn tài khoản và mọi dữ liệu của bạn trên máy chủ, kể cả tệp đã tải lên: Cài đặt → Tài khoản → Xóa tài khoản. Việc xóa có hiệu lực ngay và không
+            thể khôi phục. Nếu cần hỗ trợ, bạn có thể liên hệ ở mục 7.
+          </li>
           <li>Xóa dữ liệu lưu trong trình duyệt bất cứ lúc nào bằng cách xóa dữ liệu trang web của Nexus trong cài đặt trình duyệt.</li>
           <li>Thu hồi quyền truy cập của Nexus vào tài khoản Google tại trang quản lý quyền của Google (đường dẫn ở mục 3).</li>
         </Ul>

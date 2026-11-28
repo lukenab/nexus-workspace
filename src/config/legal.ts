@@ -1,5 +1,5 @@
 /** When the privacy policy and the terms were last changed (change it whenever their text changes). */
-export const LEGAL_UPDATED = "27/11/2026";
+export const LEGAL_UPDATED = "28/11/2026";
 
 /**
  * Where people can write to about their data. Set CONTACT_EMAIL (on Vercel and in .env.local) to the address you want shown on
