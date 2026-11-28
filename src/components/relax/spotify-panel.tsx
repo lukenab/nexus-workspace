@@ -45,13 +45,8 @@ export function SpotifyPanel() {
   if (!hydrated) return null;
 
   if (state.status === "disconnected" || state.status === "connecting") {
-    if (!preview && access.data?.allowed === false) {
-      return (
-        <p role="status" className="m-0 text-sm leading-normal text-muted">
-          {MUSIC_MESSAGES.notAllowedHint}
-        </p>
-      );
-    }
+    // Not opened for this person by the owner: the same screen, with the button locked and the reason under it.
+    const locked = !preview && access.data?.allowed === false;
     return (
       <>
         <p className="m-0 text-sm leading-normal text-muted">
@@ -59,12 +54,18 @@ export function SpotifyPanel() {
         </p>
         <Button
           onClick={() => void connect()}
-          disabled={state.status === "connecting"}
+          disabled={locked || state.status === "connecting"}
+          aria-describedby={locked ? "nx-sp-locked" : undefined}
           className="self-start border-0 bg-spotify px-5 font-extrabold text-spotify-ink hover:bg-spotify hover:brightness-105"
         >
-          <Icon d={MUSIC_ICONS.note} size={18} strokeWidth={2} />
+          <Icon d={locked ? MUSIC_ICONS.lock : MUSIC_ICONS.note} size={18} strokeWidth={2} />
           {state.status === "connecting" ? "Đang kết nối…" : "Kết nối Spotify"}
         </Button>
+        {locked && (
+          <p id="nx-sp-locked" role="status" className="m-0 text-[13px] leading-normal text-muted">
+            {MUSIC_MESSAGES.notAllowedHint}
+          </p>
+        )}
         {preview && <p className="m-0 text-xs text-muted">Bản xem trước chỉ mô phỏng, chưa phát nhạc thật.</p>}
       </>
     );
