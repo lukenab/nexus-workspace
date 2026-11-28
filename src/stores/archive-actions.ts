@@ -92,7 +92,7 @@ export function deleteWithUndo(type: ArchiveType, id: string): boolean {
     if (wasLive) restoreItem(type, id);
     return false;
   }
-  useUi.getState().notify(ARCHIVE_COPY.deleted(title), ARCHIVE_UNDO_MS, {
+  useUi.getState().notify(ARCHIVE_COPY.removed(title), ARCHIVE_UNDO_MS, {
     label: ARCHIVE_COPY.undo,
     run: () => {
       undoDelete(type, id);

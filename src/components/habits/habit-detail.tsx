@@ -39,9 +39,11 @@ export function HabitDetail({ todayKey }: { todayKey: string }) {
             {name}
           </h2>
         </div>
-        <Button variant="segment" aria-pressed={editing} onClick={() => setEditing(!editing)} className="px-[18px]">
-          {editing ? "Xong" : "Sửa"}
-        </Button>
+        {!editing && (
+          <Button variant="segment" onClick={() => setEditing(true)} className="px-[18px]">
+            Sửa
+          </Button>
+        )}
       </div>
       {/* A flex-wrap body: the numbers take a full row, then the calendar and (while editing) the form sit side by side
           when there is room, and stack when there is not. */}

@@ -19,8 +19,7 @@ import { useHabits } from "@/stores/habits-store";
 export function Topbar() {
   const page = useCurrentPage();
   const { now, left } = useTodayView();
-  const addHabit = useHabits((s) => s.addHabit);
-  const setHabitEditing = useHabits((s) => s.setEditing);
+  const startNewHabit = useHabits((s) => s.startNewHabit);
   const habitsToday = useHabitsToday();
   // Tasks are only created in Kế hoạch ("+ Việc mới"). On Ghi chú the top bar has no add button: "+ Ghi chú mới" sits in the
   // note list itself. On Thói quen the one action is "+ Thói quen mới" (a new habit, with its edit panel open).
@@ -49,7 +48,7 @@ export function Topbar() {
             </>
           ) : (
             <>
-              <span className="tabular-nums">{now ? left : "…"}</span> việc hôm nay còn lại
+              <span className="tabular-nums">{now ? left : "…"}</span> việc còn lại hôm nay
             </>
           )}
         </p>
@@ -58,10 +57,7 @@ export function Topbar() {
         {isHabit && (
           <Button
             variant="primary"
-            onClick={() => {
-              addHabit();
-              setHabitEditing(true);
-            }}
+            onClick={startNewHabit}
           >
             + Thói quen mới
           </Button>
