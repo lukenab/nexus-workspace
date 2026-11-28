@@ -21,7 +21,7 @@ import type { PlanTask } from "@/types/nexus";
 const GRID = "grid grid-cols-(--plan-cols) items-stretch";
 const CELL = "flex items-center px-3 py-1.5";
 const HEAD = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-muted";
-/** First column: expand chevron slot + tick box. */
+/** First column: select box + expand chevron slot. Done is the status of the row (Trạng thái, or "Hoàn thành" in the bar under the table). */
 const LEAD = "flex items-center px-1.5 py-1.5";
 
 type Props = {
@@ -91,7 +91,6 @@ export function PlanTable({ tasks, now, onOpen, selected, onToggleSelected, onSe
           <div role="row" className={`${GRID} border-b border-card-line bg-thead`}>
             <div role="columnheader" className="group flex items-center px-1.5 py-2.5">
               <Pick checked={tasks.length > 0 && selected.size === tasks.length} label={tasks.length > 0 && selected.size === tasks.length ? SELECTION_COPY.none : SELECTION_COPY.all} visible={selected.size > 0} onClick={() => onSelectAll(selected.size < tasks.length)} />
-              <span className="sr-only">Xong</span>
             </div>
             {PLAN_COLUMNS.map((c) => (
               <div key={c.id} role="columnheader" className={HEAD}>
@@ -144,7 +143,6 @@ type RowProps = {
 const stop = (e: MouseEvent) => e.stopPropagation();
 
 function PlanRow({ task, now, late, expanded, onToggleExpanded, selected, anySelected, onToggleSelected, onOpen, onEditingChange }: RowProps) {
-  const toggleDone = usePlan((s) => s.toggleDone);
   const { updateTask } = usePlan.getState();
   const done = task.status === "done";
   const title = task.title || PLAN_MESSAGES.untitled;
@@ -182,17 +180,6 @@ function PlanRow({ task, now, late, expanded, onToggleExpanded, selected, anySel
           ) : (
             <span aria-hidden="true" className="w-7 shrink-0" />
           )}
-          <button
-            type="button"
-            onClick={() => toggleDone(task.id)}
-            aria-pressed={done}
-            aria-label={`${done ? "Bỏ hoàn thành" : "Hoàn thành"}: ${task.title || "việc"}`}
-            className="grid size-11 shrink-0 place-items-center border-0 bg-transparent p-0"
-          >
-            <span className="grid size-5 place-items-center rounded-md border-2 border-soft group-data-[done=true]:border-accent group-data-[done=true]:bg-accent">
-              <Icon d={ICONS.check} size={12} strokeWidth={3.5} className="text-white opacity-0 group-data-[done=true]:opacity-100" />
-            </span>
-          </button>
         </div>
         {/* The title and the empty space of this cell open the task: the whole cell reacts to hover. */}
         <div role="cell" className={`group/open cursor-pointer ${CELL} min-w-0 gap-2`}>

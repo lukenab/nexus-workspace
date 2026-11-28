@@ -20,8 +20,8 @@ export const PLAN_COLUMNS: { id: PlanColumnId; label: string; min: number; max: 
   { id: "when", label: "Hạn chót", min: 112, max: 300, def: 150 },
   { id: "note", label: "Mô tả", min: 140, max: 900, def: 300 },
 ];
-/** Width of the first column (select box + expand chevron + tick box). */
-export const PLAN_LEAD_COL = 112;
+/** Width of the first column (select box + expand chevron). */
+export const PLAN_LEAD_COL = 72;
 /** Arrow-key resize steps (px), plain and with Shift. */
 export const COLUMN_STEP = 10;
 export const COLUMN_STEP_BIG = 40;
