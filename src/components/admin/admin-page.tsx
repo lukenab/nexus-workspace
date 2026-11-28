@@ -65,14 +65,14 @@ export function AdminPage() {
   const { stats, people, ownerEmail } = overview.data;
 
   return (
-    <div className="nx-scroll flex min-h-0 flex-col gap-3 overflow-y-auto">
-      <section aria-label="Số liệu" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
-        <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
-        <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} sub={ADMIN_COPY.tiles.active7dSub(stats.active30d)} />
-      </section>
-
+    <div className="nx-scroll flex min-h-0 flex-col overflow-y-auto">
       <div className="glass flex flex-col divide-y divide-card-line">
+        <section aria-label="Số liệu" className="grid grid-cols-1 gap-3 px-[22px] py-5 sm:grid-cols-3">
+          <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
+          <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
+          <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} sub={ADMIN_COPY.tiles.active7dSub(stats.active30d)} />
+        </section>
+
         <section aria-labelledby="nx-ad-people" className="flex flex-col gap-2 px-[22px] py-5">
           <h2 id="nx-ad-people" className="m-0 text-lg font-extrabold">
             {ADMIN_COPY.peopleTitle} <span className="text-sm font-semibold text-muted tabular-nums">({people.length})</span>

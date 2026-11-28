@@ -1,7 +1,7 @@
 /** Words of "Feedback Nexus" (the box at the bottom of the sidebar, and the list the owner reads on the admin page). */
 export const FEEDBACK_COPY = {
   label: "FEEDBACK NEXUS",
-  placeholder: "Bạn thấy Nexus thế nào? Góp ý hoặc báo lỗi ở đây…",
+  placeholder: "Chia sẻ cảm nhận, đề xuất tính năng hoặc báo cáo sự cố ở đây 🫶",
   send: "Gửi góp ý",
   sending: "Đang gửi…",
   thanks: "Cảm ơn bạn đã góp ý cho Nexus!",

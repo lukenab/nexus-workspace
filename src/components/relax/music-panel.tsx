@@ -10,7 +10,7 @@ import type { MusicTab } from "@/types/nexus";
 
 const TABS: { id: MusicTab; label: string }[] = [
   { id: "spotify", label: "Spotify" },
-  { id: "focus", label: "Nhạc tập trung" },
+  { id: "focus", label: "Nhạc nền" },
 ];
 
 export function MusicPanel() {
