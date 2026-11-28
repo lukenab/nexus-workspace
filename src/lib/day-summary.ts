@@ -79,7 +79,7 @@ const HEADLINES: Record<DayMode, Record<DayBand | "none", readonly string[]>> = 
   },
   afternoon: {
     none: ["Giữa ngày rồi, bắt đầu một việc nhỏ nhé.", "Còn cả buổi chiều, chưa muộn đâu."],
-    start: ["Chiều nay còn nhiều thời gian để bù lại.", "Mới bắt đầu thôi, chọn một việc dễ để lấy đà."],
+    start: ["Vẫn kịp, bắt đầu một việc nhỏ nhé."],
     ok: ["Nửa ngày khá ổn, cố thêm chút nữa.", "Bạn đang giữ được nhịp."],
     good: ["Giữa ngày mà đã tốt thế này!", "Nhịp làm việc rất đều."],
     great: ["Xuất sắc! Giữa ngày mà gần xong hết rồi.", "Bạn đang bứt tốc."],
