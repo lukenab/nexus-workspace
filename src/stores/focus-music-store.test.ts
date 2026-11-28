@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const audio = vi.hoisted(() => ({ play: vi.fn(async () => true), pause: vi.fn(), setVolume: vi.fn(), isPlaying: vi.fn(() => false), subscribe: vi.fn(() => () => {}) }));
+const audio = vi.hoisted(() => ({ play: vi.fn(async () => true), pause: vi.fn(), setVolume: vi.fn(), isPlaying: vi.fn(() => false) }));
 const music = vi.hoisted(() => ({
   state: { player: { status: "disconnected", playing: false }, togglePlay: vi.fn(async () => {}), onPomodoroPhase: vi.fn() } as Record<string, unknown> & { player: { status: string; playing: boolean } },
 }));
@@ -21,7 +21,7 @@ beforeEach(() => {
   audio.isPlaying.mockReturnValue(false);
   audio.play.mockResolvedValue(true);
   music.state.player = { status: "disconnected", playing: false };
-  useFocusMusic.setState({ source: null, autoPlay: true, volume: 60, playing: false });
+  useFocusMusic.setState({ source: null, autoPlay: true, volume: 60 });
 });
 
 describe("the focus music follows the Pomodoro", () => {
@@ -67,7 +67,7 @@ describe("the focus music follows the Pomodoro", () => {
   });
 });
 
-describe("choosing and trying it", () => {
+describe("choosing it", () => {
   it("changing the track while one plays carries on with the new one; changing to Spotify stops the file", () => {
     useFocusMusic.setState({ source: "mua" });
     audio.isPlaying.mockReturnValue(true);
@@ -80,26 +80,6 @@ describe("choosing and trying it", () => {
   it("changing the track while nothing plays does not start it", () => {
     useFocusMusic.getState().setSource("piano");
     expect(audio.play).not.toHaveBeenCalled();
-  });
-
-  it("Nghe thử plays, then stops, and says when the browser refused", async () => {
-    useFocusMusic.setState({ source: "mua" });
-    expect(await useFocusMusic.getState().toggle()).toBe(true);
-    expect(audio.play).toHaveBeenCalledTimes(1);
-    audio.isPlaying.mockReturnValue(true);
-    expect(await useFocusMusic.getState().toggle()).toBe(true);
-    expect(audio.pause).toHaveBeenCalledTimes(1);
-    audio.isPlaying.mockReturnValue(false);
-    audio.play.mockResolvedValue(false);
-    expect(await useFocusMusic.getState().toggle()).toBe(false);
-  });
-
-  it("Nghe thử with Spotify goes through the Spotify player, and says no when it is not connected", async () => {
-    useFocusMusic.setState({ source: "spotify" });
-    expect(await useFocusMusic.getState().toggle()).toBe(false);
-    music.state.player = { status: "ready", playing: false };
-    expect(await useFocusMusic.getState().toggle()).toBe(true);
-    expect(music.state.togglePlay).toHaveBeenCalledTimes(1);
   });
 
   it("the volume goes to the player and is kept", () => {

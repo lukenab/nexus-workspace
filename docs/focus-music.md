@@ -5,7 +5,7 @@ Relax → **Âm nhạc** → **Nhạc tập trung** lets a person pick one track
 ## How it behaves
 
 - The track starts when the person starts the Pomodoro (the click that starts it is what lets the browser play), pauses at a break and when the Pomodoro is paused or reset, and plays again in the next focus phase (after the chime).
-- **Tự phát khi bắt đầu Pomodoro** switches that off; then the track is only played with **Nghe thử**.
+- **Tự phát khi bắt đầu Pomodoro** switches that off: the music then never starts by itself (there is no separate play button; the Pomodoro is what starts it).
 - Nothing plays until a track is chosen. The choice, the switch and the volume are kept in the browser (`nexus-focus-music`).
 - The source can also be **Spotify** (listed only while the person is connected to it, and allowed to use it): the Pomodoro then starts and stops the Spotify player, using whatever is chosen on the Spotify tab.
 

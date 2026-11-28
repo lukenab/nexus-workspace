@@ -17,9 +17,6 @@ export const FOCUS_MUSIC_COPY = {
   spotifyHint: "Phát nhạc đang chọn ở tab Spotify",
   auto: "Tự phát khi bắt đầu Pomodoro",
   volume: "Âm lượng nhạc tập trung",
-  preview: "Nghe thử",
-  stop: "Dừng",
   none: "Chưa có bản nhạc nào.",
   noneHint: "Kết nối Spotify ở tab bên cạnh để phát nhạc của bạn.",
-  blocked: "Trình duyệt chặn tự phát. Bấm Nghe thử để phát.",
 } as const;
