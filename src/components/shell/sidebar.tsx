@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 import { ICONS, LOGO_PATH } from "@/config/icons";
 import { NAV } from "@/config/navigation";
 import { useCurrentPage } from "@/hooks/use-current-page";
+import { useIsOwner } from "@/hooks/use-is-owner";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
@@ -14,6 +15,7 @@ import { useUi } from "@/stores/ui-store";
  */
 export function Sidebar() {
   const page = useCurrentPage();
+  const isOwner = useIsOwner();
   const scenic = useUi((s) => s.scenic || s.focusView) && page === "relax";
   const collapsed = useUi((s) => s.collapsed) && !scenic;
   const toggleCollapsed = useUi((s) => s.toggleCollapsed);
@@ -52,7 +54,7 @@ export function Sidebar() {
       </div>
 
       <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
-        {NAV.map((item) => {
+        {NAV.filter((item) => !item.ownerOnly || isOwner).map((item) => {
           const active = item.id === page;
           return (
             <Link

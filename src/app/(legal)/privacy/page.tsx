@@ -23,7 +23,8 @@ export default function PrivacyPage() {
             trong trình duyệt của bạn (localStorage) để ứng dụng chạy nhanh và dùng được khi mất mạng.
           </li>
           <li>
-            <strong>Dữ liệu kỹ thuật:</strong> cookie phiên đăng nhập, và thông tin lỗi khi ứng dụng gặp sự cố (xem mục 4).
+            <strong>Dữ liệu kỹ thuật:</strong> cookie phiên đăng nhập, thông tin lỗi khi ứng dụng gặp sự cố (xem mục 4), và thời điểm bạn mở Nexus gần
+            nhất (chỉ ghi một mốc thời gian, tối đa mỗi giờ một lần, không ghi trang bạn xem hay việc bạn làm).
           </li>
         </Ul>
       </Section>
@@ -33,6 +34,10 @@ export default function PrivacyPage() {
           <li>Xác nhận bạn là ai và cho phép bạn vào đúng tài khoản của mình.</li>
           <li>Hiển thị tên và ảnh của bạn trong ứng dụng.</li>
           <li>Giữ ứng dụng chạy ổn định, giới hạn lạm dụng và sửa lỗi.</li>
+          <li>
+            Cho người vận hành xem số lượng người dùng, số người đã mở Nexus gần đây, và địa chỉ email trong danh sách mời để quản lý ai được vào.
+            Người vận hành không xem được nội dung bạn nhập qua trang này.
+          </li>
         </Ul>
         <P>Nexus không bán dữ liệu của bạn, không dùng dữ liệu của bạn để quảng cáo và không chia sẻ cho bên thứ ba ngoài những dịch vụ kỹ thuật ở mục 4.</P>
       </Section>
