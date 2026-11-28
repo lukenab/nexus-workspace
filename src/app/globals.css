@@ -24,6 +24,8 @@
 
 /* Below 760px the app scrolls as a normal page. */
 @custom-variant compact (@media (max-width: 760px));
+/* A phone or a small touch screen (the same query as the one in styles/city-scene.css). */
+@custom-variant phone (@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 1023px));
 
 /* ---------- theme: expose tokens to Tailwind ---------- */
 @theme inline {

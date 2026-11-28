@@ -9,6 +9,8 @@ export type SettingsState = {
   level: MotionLevel;
   /** Work pages cap motion at "Nhẹ" (2). */
   calmAtWork: boolean;
+  /** Let the scene move on a phone (off by default: it stutters and drains the battery). Desktops ignore it. */
+  mobileMotion: boolean;
   /** Scene overlay opacity 0–0.7. */
   veil: number;
   /** Scene blur in px 0–12. */
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   themeMode: "light",
   level: 4,
   calmAtWork: true,
+  mobileMotion: false,
   veil: 0.1,
   blur: 0,
   remindAt: "07:00",
@@ -58,6 +61,7 @@ export const useSettings = create<SettingsState & SettingsActions>()(
         themeMode: s.themeMode,
         level: s.level,
         calmAtWork: s.calmAtWork,
+        mobileMotion: s.mobileMotion,
         veil: s.veil,
         blur: s.blur,
         remindAt: s.remindAt,
