@@ -44,9 +44,9 @@ function TodayCard({ summary, onLeave }: { summary: DaySummary; onLeave: () => v
         </div>
       </div>
       {parts.length > 0 && (
-        <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[13px] text-muted">
+        <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-[13px] leading-snug text-muted">
           {parts.map((p) => (
-            <li key={p.id} className="tabular-nums">
+            <li key={p.id} className="min-w-0 tabular-nums">
               {p.detail}
             </li>
           ))}
