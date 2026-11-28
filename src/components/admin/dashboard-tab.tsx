@@ -57,7 +57,6 @@ export function DashboardTab({ stats, people, feedback, onOpenFeedback }: { stat
     selected: false,
   }));
   const d30 = bars.reduce((sum, b) => sum + b.value, 0);
-  const d7 = bars.slice(-7).reduce((sum, b) => sum + b.value, 0);
   const peak = Math.max(0, ...bars.map((b) => b.value));
 
   const usage = [...(dash.data?.usage ?? [])].sort((a, b) => b.people - a.people || b.total - a.total);
@@ -88,16 +87,14 @@ export function DashboardTab({ stats, people, feedback, onOpenFeedback }: { stat
                 <h2 id="nx-db-signups" className="m-0 text-lg font-extrabold">
                   {DASHBOARD_COPY.signupsTitle} <span className="text-sm font-semibold text-muted">{DASHBOARD_COPY.signupsRange}</span>
                 </h2>
-                <span className="text-[13px] text-muted tabular-nums">{DASHBOARD_COPY.signupsSum(d7, d30)}</span>
               </div>
               <BarChart bars={bars} max={peak} summary={DASHBOARD_COPY.signupsSummary(d30, peak)} />
             </section>
 
             <section aria-labelledby="nx-db-usage" className="flex min-w-0 flex-col gap-1 px-[22px] py-5 [--lr-accent:var(--accent)] dark:[--lr-accent:var(--focus)]">
-              <h2 id="nx-db-usage" className="m-0 text-lg font-extrabold">
+              <h2 id="nx-db-usage" className="m-0 mb-1 text-lg font-extrabold">
                 {DASHBOARD_COPY.usageTitle}
               </h2>
-              <p className="m-0 mb-1 text-xs leading-snug text-muted">{DASHBOARD_COPY.usageHint}</p>
               <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
                 {usage.map((u) => {
                   const f = DASHBOARD_COPY.features[u.feature];

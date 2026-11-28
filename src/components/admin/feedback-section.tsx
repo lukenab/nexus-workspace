@@ -4,9 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { ADMIN_COPY } from "@/config/admin";
 import { FEEDBACK_CATEGORIES, FEEDBACK_COPY, FEEDBACK_STATUSES, type FeedbackCategory, type FeedbackStatus } from "@/config/feedback";
+import { ICONS } from "@/config/icons";
+import { MUSIC_ICONS } from "@/config/music";
 import { NOTE_ICONS } from "@/config/notes";
 import type { FeedbackItem } from "@/db/repos/feedback";
 import { dateTimeText, fetchAdminFeedback, removeFeedback, updateFeedback } from "@/lib/admin-api";
@@ -16,22 +19,24 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
 const KEY = ["admin-feedback"];
-const SELECT = "min-h-10 min-w-0 rounded-xl border border-card-line bg-card px-3 text-[13px] font-semibold text-ink";
-const TAG = "rounded-pill px-2 py-0.5 text-[11px] font-bold whitespace-nowrap";
+const FIELD = "min-h-10 min-w-0 rounded-xl border border-card-line bg-card px-3 text-[13px] text-ink";
+const TAG = "inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5 text-[11.5px] font-bold whitespace-nowrap";
+/** Each status looks different at a glance: new is solid, in progress is amber, done is green and its text is dimmed. */
 const STATUS_TAG: Record<FeedbackStatus, string> = {
-  new: "bg-accent text-accent-ink",
-  doing: "bg-track text-ink",
-  done: "border border-card-line text-muted",
+  new: "border border-transparent bg-accent text-accent-ink",
+  doing: "border border-star-line/60 bg-star/25 text-ink",
+  done: "border border-live/50 text-live",
 };
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
 const categoryLabel = (id: FeedbackCategory) => FEEDBACK_CATEGORIES.find((c) => c.id === id)?.label ?? "";
 const statusLabel = (id: FeedbackStatus) => FEEDBACK_STATUSES.find((s) => s.id === id)?.label ?? id;
+const CATEGORY_CHOICES: { id: FeedbackCategory; label: string }[] = [{ id: "", label: FEEDBACK_COPY.uncategorized }, ...FEEDBACK_CATEGORIES];
 
 /**
  * What people wrote with "Feedback Nexus". One line of tabs for the status (with how many are in each), one line to narrow it down (words,
- * category, page); each message shows its category and status as small tags, and its "⋯" holds the choices (sort it, delete it).
- * A change shows at once and is sent; if it fails it goes back.
+ * category, page); on each message the status is a tag you press to change it (new, in progress, done look different), its category is
+ * another tag, and its "⋯" holds the rest (category, delete). A change shows at once and is sent; if it fails it goes back.
  */
 export function FeedbackSection() {
   const notify = useUi((s) => s.notify);
@@ -90,24 +95,15 @@ export function FeedbackSection() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="search" aria-label={FEEDBACK_COPY.searchLabel} placeholder={FEEDBACK_COPY.searchPlaceholder} value={filter.query} maxLength={100} onChange={(e) => set({ query: e.target.value })} className={cn(SELECT, "flex-[2_1_220px] font-normal")} />
-          <select aria-label={FEEDBACK_COPY.categoryLabel} value={filter.category} onChange={(e) => set({ category: e.target.value as FeedbackFilter["category"] })} className={cn(SELECT, "flex-[1_1_150px]")}>
-            <option value="all">{FEEDBACK_COPY.allCategories}</option>
-            {FEEDBACK_CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-            <option value="">{FEEDBACK_COPY.uncategorized}</option>
-          </select>
-          <select aria-label={FEEDBACK_COPY.pageLabel} value={filter.page} onChange={(e) => set({ page: e.target.value })} className={cn(SELECT, "flex-[1_1_150px]")}>
-            <option value="all">{FEEDBACK_COPY.allPages}</option>
-            {pages.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+          <input type="search" aria-label={FEEDBACK_COPY.searchLabel} placeholder={FEEDBACK_COPY.searchPlaceholder} value={filter.query} maxLength={100} onChange={(e) => set({ query: e.target.value })} className={cn(FIELD, "flex-[2_1_220px]")} />
+          <MenuSelect<FeedbackFilter["category"]>
+            label={FEEDBACK_COPY.categoryLabel}
+            value={filter.category}
+            onChange={(category) => set({ category })}
+            options={[{ id: "all", label: FEEDBACK_COPY.allCategories }, ...FEEDBACK_CATEGORIES, { id: "", label: FEEDBACK_COPY.uncategorized }]}
+            className="flex-[1_1_160px]"
+          />
+          <MenuSelect<string> label={FEEDBACK_COPY.pageLabel} value={filter.page} onChange={(page) => set({ page })} options={[{ id: "all", label: FEEDBACK_COPY.allPages }, ...pages.map((p) => ({ id: p, label: p }))]} className="flex-[1_1_160px]" />
           {isFiltering(filter) && (
             <Button size="sm" onClick={() => setFilter(NO_FILTER)}>
               {FEEDBACK_COPY.clearFilters}
@@ -124,47 +120,58 @@ export function FeedbackSection() {
             <li key={f.id} className="flex items-start gap-3 py-3.5">
               <div className="min-w-0 flex-auto">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span className={cn(TAG, STATUS_TAG[f.status])}>{statusLabel(f.status)}</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger aria-label={`${FEEDBACK_COPY.statusFor(f.email)}: ${statusLabel(f.status)}`} title={FEEDBACK_COPY.chooseStatus} className={cn(TAG, "cursor-pointer", STATUS_TAG[f.status])}>
+                      {f.status === "done" && <Icon d={ICONS.check} size={11} strokeWidth={3} />}
+                      {statusLabel(f.status)}
+                      <Icon d={MUSIC_ICONS.chevron} size={11} strokeWidth={3} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent aria-label={FEEDBACK_COPY.statusLabel} align="start" className="min-w-[180px]">
+                      {FEEDBACK_STATUSES.map((s) => (
+                        <DropdownMenuItem key={s.id} onClick={() => f.status !== s.id && sort.mutate({ id: f.id, status: s.id })} className="justify-between gap-3">
+                          <span className="inline-flex items-center gap-2">
+                            <span aria-hidden="true" className={cn("size-2.5 rounded-full", s.id === "new" && "bg-accent", s.id === "doing" && "bg-star", s.id === "done" && "bg-live")} />
+                            {s.label}
+                          </span>
+                          {f.status === s.id && <Icon d={ICONS.check} size={14} />}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   {f.category && <span className={cn(TAG, "bg-track text-ink")}>{categoryLabel(f.category)}</span>}
                 </div>
-                <p className="m-0 text-sm leading-relaxed break-words whitespace-pre-wrap">{f.message}</p>
+                <p className={cn("m-0 text-sm leading-relaxed break-words whitespace-pre-wrap", f.status === "done" && "text-muted")}>{f.message}</p>
                 <p className="m-0 mt-1 text-[13px] text-muted">
                   {f.name ? `${f.name} · ` : ""}
                   {f.email} · {dateTimeText(f.createdAt)}
                   {f.page ? ` · ${FEEDBACK_COPY.adminOn(f.page)}` : ""}
                 </p>
               </div>
-              <Popover>
-                <PopoverTrigger aria-label={FEEDBACK_COPY.more(f.email)} title={FEEDBACK_COPY.sortTitle} className="grid size-10 shrink-0 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label={FEEDBACK_COPY.more(f.email)} title={FEEDBACK_COPY.sortTitle} className="grid size-10 shrink-0 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
                   <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
-                </PopoverTrigger>
-                <PopoverContent aria-label={FEEDBACK_COPY.sortTitle} align="end" className="w-[260px] gap-2.5 p-3">
-                  <label className="flex flex-col gap-1 text-xs font-bold text-muted">
-                    {FEEDBACK_COPY.categoryLabel}
-                    <select aria-label={FEEDBACK_COPY.categoryFor(f.email)} value={f.category} onChange={(e) => sort.mutate({ id: f.id, category: e.target.value as FeedbackCategory })} className={SELECT}>
-                      <option value="">{FEEDBACK_COPY.uncategorized}</option>
-                      {FEEDBACK_CATEGORIES.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent aria-label={FEEDBACK_COPY.sortTitle} align="end" className="min-w-[200px]">
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      {FEEDBACK_COPY.categoryLabel}
+                      <Icon d={NOTE_ICONS.back} size={14} className="rotate-180 text-muted" />
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuContent aria-label={FEEDBACK_COPY.categoryLabel} side="right" align="start" sideOffset={6} className="min-w-[180px]">
+                      {CATEGORY_CHOICES.map((c) => (
+                        <DropdownMenuItem key={c.id} onClick={() => f.category !== c.id && sort.mutate({ id: f.id, category: c.id })} className="justify-between gap-3">
+                          <span className="min-w-0 truncate">{c.label}</span>
+                          {f.category === c.id && <Icon d={ICONS.check} size={14} />}
+                        </DropdownMenuItem>
                       ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1 text-xs font-bold text-muted">
-                    {FEEDBACK_COPY.statusLabel}
-                    <select aria-label={FEEDBACK_COPY.statusFor(f.email)} value={f.status} onChange={(e) => sort.mutate({ id: f.id, status: e.target.value as FeedbackStatus })} className={SELECT}>
-                      {FEEDBACK_STATUSES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <Button size="sm" variant="danger" disabled={drop.isPending} aria-label={FEEDBACK_COPY.adminRemoveFor(f.email)} onClick={() => drop.mutate(f.id)} className="justify-start">
-                    {FEEDBACK_COPY.adminRemove}
-                  </Button>
-                </PopoverContent>
-              </Popover>
+                    </DropdownMenuContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="danger" onClick={() => drop.mutate(f.id)}>
+                    {FEEDBACK_COPY.deleteItem}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </li>
           ))}
         </ul>
