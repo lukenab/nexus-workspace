@@ -190,7 +190,6 @@ function Results({ metric, r, goal }: { metric: ReviewMetric; r: Review; goal: n
 function Notes({ metric, r, today }: { metric: ReviewMetric; r: Review; today: string }) {
   const notes: string[] = [];
   if ((metric === "learn" || metric === "focus") && r.period.from < addDays(today, -(KEEP_DAYS - 1))) notes.push("Ôn tập và tập trung chỉ được giữ 60 ngày gần nhất.");
-  if (metric === "habits") notes.push("Một thói quen được tính từ ngày đầu tiên bạn ghi nhận nó.");
   if (!notes.length) return null;
   return (
     <div className="mt-3 flex flex-col gap-1 border-t border-card-line pt-3">
@@ -295,7 +294,7 @@ export function ReviewPage() {
         </div>
       </header>
 
-      <p className="m-0 max-w-[62ch] text-[15.5px] leading-relaxed text-muted">{reviewSentence(review, name)}</p>
+      <p className="m-0 max-w-[110ch] text-[15.5px] leading-relaxed text-muted">{reviewSentence(review, name)}</p>
 
       {/* ---- four numbers, which are also the choice of what to look at ---- */}
       <div role="group" aria-label="Chọn số liệu" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

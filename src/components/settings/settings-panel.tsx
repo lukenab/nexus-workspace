@@ -6,7 +6,6 @@ import { AccountTab } from "@/components/settings/account-tab";
 import { AppearanceTab } from "@/components/settings/appearance-tab";
 import { NotifyTab } from "@/components/settings/notify-tab";
 import { RemindersTab } from "@/components/settings/reminders-tab";
-import { SubjectsTab } from "@/components/settings/subjects-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SETTINGS_TABS } from "@/config/options";
 import { useUi } from "@/stores/ui-store";
@@ -16,7 +15,6 @@ const TAB_CONTENT: Record<SettingsTab, ComponentType> = {
   ui: AppearanceTab,
   remind: RemindersTab,
   notify: NotifyTab,
-  subjects: SubjectsTab,
   account: AccountTab,
 };
 

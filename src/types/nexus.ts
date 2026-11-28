@@ -26,7 +26,7 @@ export type TaskGroup = "over" | "today" | "soon";
 export type SoundId = "rain" | "river" | "street" | "lofi";
 export type SoundState = { on: boolean; vol: number };
 
-export type SettingsTab = "ui" | "remind" | "notify" | "subjects" | "account";
+export type SettingsTab = "ui" | "remind" | "notify" | "account";
 /** auto = dark from 18:00 to 06:00 */
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";

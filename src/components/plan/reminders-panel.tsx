@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { OpenHint, openTitle } from "@/components/plan-table/open-hint";
 import { SubProgressChip } from "@/components/plan-table/sub-progress-chip";
 import { TaskRing } from "@/components/plan-table/task-ring";
-import { buttonVariants } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
 import { TASK_GROUPS } from "@/config/options";
 import { PLAN_ICONS } from "@/config/plan";
@@ -30,14 +28,7 @@ export function RemindersPanel({ view, onOpen }: Props) {
       <h2 id="nx-h-rem" className="m-0 mb-1.5 px-2.5 text-xl font-extrabold">
         Nhắc việc
       </h2>
-      {empty && (
-        <div className="flex flex-col items-start gap-3 px-2.5 py-3">
-          <p className="m-0 text-sm text-muted">Chưa có việc nào cần làm. Việc mới được thêm ở Kế hoạch.</p>
-          <Link href="/plan" className={cn(buttonVariants({ variant: "secondary" }), "px-4 no-underline")}>
-            Mở Kế hoạch
-          </Link>
-        </div>
-      )}
+      {empty && <p className="m-0 px-2.5 py-3 text-sm text-muted">Chưa có việc nào cần làm.</p>}
       <ul className="nx-scroll m-0 min-h-0 flex-auto list-none overflow-y-auto p-0 pr-1 compact:overflow-visible">
         {now &&
           groups &&
