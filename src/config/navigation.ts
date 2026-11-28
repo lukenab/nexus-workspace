@@ -10,8 +10,7 @@ export const NAV: NavItem[] = [
   { id: "relax", href: "/relax", label: "Relax", icon: "M12 21v-5M12 3l5 7h-3l4 6H6l4-6H7l5-7z" },
   { id: "archive", href: "/archive", label: "Lưu trữ", icon: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4", groupStart: true },
   { id: "settings", href: "/settings", label: "Cài đặt", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6" },
-  { id: "admin", href: "/admin", label: "Người dùng", icon: "M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3zM9 12l2 2 4-4", ownerOnly: true },
-  { id: "feedback", href: "/feedback", label: "Góp ý", icon: "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z", ownerOnly: true },
+  { id: "admin", href: "/admin", label: "Quản trị", icon: "M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3zM9 12l2 2 4-4", ownerOnly: true },
 ];
 
 export const NAV_BY_ID = Object.fromEntries(NAV.map((n) => [n.id, n])) as Record<PageId, NavItem>;

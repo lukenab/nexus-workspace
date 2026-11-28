@@ -22,7 +22,6 @@ export const FEEDBACK_COPY = {
   thanks: "Cảm ơn bạn đã góp ý cho Nexus!",
   failed: "Chưa gửi được. Hãy thử lại sau.",
   // the owner's page
-  pageSubtitle: "Ý kiến người dùng gửi cho Nexus",
   adminTitle: "Góp ý từ người dùng",
   adminEmpty: "Chưa có góp ý nào.",
   adminRemove: "Xóa",

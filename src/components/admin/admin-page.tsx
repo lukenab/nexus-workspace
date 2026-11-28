@@ -1,18 +1,21 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { FeedbackSection } from "@/components/admin/feedback-section";
 import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_COPY } from "@/config/admin";
 import { NOTE_ICONS } from "@/config/notes";
-import { dateTimeText, fetchAdminOverview, setGuestAccess } from "@/lib/admin-api";
+import { dateTimeText, fetchAdminFeedback, fetchAdminOverview, setGuestAccess } from "@/lib/admin-api";
 import { readAnalyticsChoice, subscribeAnalyticsChoice, writeAnalyticsChoice } from "@/lib/analytics";
 import { ApiClientError } from "@/lib/api/client";
 import { useUi } from "@/stores/ui-store";
 
 const QUERY_KEY = ["admin-overview"];
+type AdminTab = "users" | "feedback";
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
 
@@ -48,6 +51,9 @@ export function AdminPage() {
   const notify = useUi((s) => s.notify);
   const qc = useQueryClient();
   const overview = useQuery({ queryKey: QUERY_KEY, queryFn: fetchAdminOverview, retry: false, refetchOnWindowFocus: true });
+  const [tab, setTab] = useState<AdminTab>("users");
+  // the same query as the list on the Góp ý tab (one request): here it gives the number of messages still new, shown on the tab
+  const feedback = useQuery({ queryKey: ["admin-feedback"], queryFn: fetchAdminFeedback, retry: false, refetchOnWindowFocus: true });
   const refresh = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
   const setAccess = useMutation({
     mutationFn: setGuestAccess,
@@ -70,9 +76,21 @@ export function AdminPage() {
 
   const { stats, people, ownerEmail } = overview.data;
 
+  const unread = (feedback.data ?? []).filter((f) => f.status === "new").length;
+
   return (
-    <div className="nx-scroll flex min-h-0 flex-col overflow-y-auto">
-      <div className="glass flex flex-col divide-y divide-card-line">
+    <Tabs value={tab} onValueChange={(v) => setTab(v as AdminTab)} className="nx-scroll flex min-h-0 flex-col gap-3 overflow-y-auto">
+      <TabsList aria-label={ADMIN_COPY.tabsLabel} className="flex w-fit gap-0.5 rounded-[20px] border border-card-line bg-card p-[3px]">
+        <TabsTrigger value="users" className="min-h-[34px] w-auto gap-0 rounded-[17px] px-4 text-[13px] font-bold">
+          {ADMIN_COPY.tabs.users}
+        </TabsTrigger>
+        <TabsTrigger value="feedback" className="min-h-[34px] w-auto gap-1.5 rounded-[17px] px-4 text-[13px] font-bold">
+          {ADMIN_COPY.tabs.feedback}
+          {unread > 0 && <span className="rounded-pill bg-accent px-1.5 text-[11px] leading-[18px] font-bold text-accent-ink tabular-nums">{unread}</span>}
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="users" className="glass flex flex-col divide-y divide-card-line">
         <section aria-label="Số liệu" className="grid grid-cols-1 gap-3 px-[22px] py-5 sm:grid-cols-3">
           <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
           <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
@@ -138,8 +156,11 @@ export function AdminPage() {
             </ul>
           )}
         </section>
+      </TabsContent>
 
-      </div>
-    </div>
+      <TabsContent value="feedback" className="glass flex flex-col">
+        <FeedbackSection />
+      </TabsContent>
+    </Tabs>
   );
 }

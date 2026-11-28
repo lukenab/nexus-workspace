@@ -1,7 +1,9 @@
 /** Words of the admin page (Quản trị): only the owner of the project sees it. */
 export const ADMIN_COPY = {
   title: "Quản trị",
-  subtitle: "Số liệu và quyền dùng thử",
+  subtitle: "Người dùng, quyền dùng thử và góp ý",
+  tabsLabel: "Mục quản trị",
+  tabs: { users: "Người dùng", feedback: "Góp ý" },
   forbidden: "Chỉ chủ dự án mới xem được trang này.",
   loadError: "Chưa tải được dữ liệu quản trị. Hãy thử lại.",
   loading: "Đang tải…",
