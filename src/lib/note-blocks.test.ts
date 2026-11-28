@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TABLE_COLS_MAX, TABLE_ROWS_MAX, blockFromText, emptyBlock, insertBlock, isEmptyBlock, isFormattable, moveBlock, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, withFormat } from "@/lib/note-blocks";
+import { TABLE_COLS_MAX, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -33,15 +33,11 @@ describe("blocks", () => {
     expect(isEmptyBlock({ k: "check", items: [{ t: "x", done: false }] })).toBe(false);
     expect(isEmptyBlock(p("  "))).toBe(true);
   });
-  it("replace, remove, insert and move return new lists and leave the old one alone", () => {
+  it("replace, remove and insert return new lists and leave the old one alone", () => {
     const list = [p("a"), p("b"), p("c")];
     expect(replaceBlock(list, 1, p("B")).map((b) => (b as { text: string }).text)).toEqual(["a", "B", "c"]);
     expect(removeBlock(list, 0).length).toBe(2);
     expect(insertBlock(list, 1, p("x")).map((b) => (b as { text: string }).text)).toEqual(["a", "x", "b", "c"]);
-    expect(moveBlock(list, 0, 1).map((b) => (b as { text: string }).text)).toEqual(["b", "a", "c"]);
-    expect(moveBlock(list, 2, -1).map((b) => (b as { text: string }).text)).toEqual(["a", "c", "b"]);
-    expect(moveBlock(list, 0, -1)).toBe(list);
-    expect(moveBlock(list, 2, 1)).toBe(list);
     expect(list.length).toBe(3);
   });
 });
@@ -93,5 +89,36 @@ describe("a table", () => {
     const after = tableSetCell(before, 1, 1, "ô");
     expect(after[1][1]).toBe("ô");
     expect(before[1][1]).toBe("");
+  });
+});
+
+describe("turning a block into another kind", () => {
+  it("a paragraph becomes a heading or a quote and keeps its text and its format", () => {
+    const styled: NoteBlock = { k: "p", text: "a", i: true, c: "#c2453c" };
+    expect(convertBlock(styled, "h")).toEqual({ k: "h", text: "a", i: true, c: "#c2453c" });
+    expect(convertBlock(styled, "quote")).toEqual({ k: "quote", text: "a", i: true, c: "#c2453c" });
+  });
+  it("code keeps only the text, and going back to a paragraph does not bring a format from nowhere", () => {
+    const code = convertBlock({ k: "p", text: "x = 1", b: true }, "code");
+    expect(code).toEqual({ k: "code", text: "x = 1" });
+    expect(convertBlock(code, "p")).toEqual(p("x = 1"));
+  });
+  it("a checklist has one item for each line, at least one, and turns back into lines", () => {
+    expect(convertBlock(p("a\n\n b "), "check")).toEqual({ k: "check", items: [{ t: "a", done: false }, { t: "b", done: false }] });
+    expect(convertBlock(p(""), "check")).toEqual(emptyBlock("check"));
+    expect(convertBlock({ k: "check", items: [{ t: "a", done: true }, { t: "b", done: false }] }, "p")).toEqual(p("a\nb"));
+  });
+  it("a table and the same kind are left alone", () => {
+    const table = emptyBlock("table");
+    expect(convertBlock(table, "p")).toBe(table);
+    expect(convertBlock(p("a"), "table").k).toBe("p");
+    const h: NoteBlock = { k: "h", text: "x" };
+    expect(convertBlock(h, "h")).toBe(h);
+  });
+  it("the same button twice goes back to a paragraph", () => {
+    const h = toggledKind(p("a"), "h");
+    expect(h).toEqual({ k: "h", text: "a" });
+    expect(toggledKind(h, "h")).toEqual(p("a"));
+    expect(toggledKind(h, "quote")).toEqual({ k: "quote", text: "a" });
   });
 });

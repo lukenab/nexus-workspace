@@ -52,22 +52,12 @@ export const NOTE_MESSAGES = {
   noLinkedTasks: "Chưa có. Liên kết từ cửa sổ chi tiết của một việc.",
 } as const;
 
-/** The note editor: adding, moving and removing blocks. */
+/** The note editor: the blocks of the text. */
 export const EDITOR_COPY = {
-  draftPlaceholder: "Viết tiếp… Enter để thêm vào ghi chú, Shift+Enter xuống dòng. Gõ # cho tiêu đề, > cho trích dẫn, [] cho việc cần làm.",
   draftLabel: "Viết tiếp",
-  addLabel: "Thêm vào ghi chú",
   add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
   blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
-  toolsFor: "Công cụ khối",
-  moveUp: "Chuyển lên",
-  moveDown: "Chuyển xuống",
-  removeBlock: "Xóa khối này",
-  addItem: "Thêm mục",
-  removeItem: "Xóa mục",
   itemLabel: "Việc cần làm",
-  deleteNote: "Xóa",
-  category: "Mục",
   edited: "Sửa lần cuối",
   linked: "Việc liên kết",
 } as const;
@@ -75,7 +65,7 @@ export const EDITOR_COPY = {
 /** The toolbar of the note editor (every button is an icon, so each needs its name). */
 export const TOOLBAR_COPY = {
   label: "Định dạng ghi chú",
-  insert: "Thêm khối",
+  insert: "Loại khối",
   format: "Định dạng khối đang sửa",
   align: "Căn lề",
   bold: "In đậm",
@@ -91,17 +81,18 @@ export const TOOLBAR_COPY = {
   attach: "Đính kèm tệp",
   addRow: "Thêm hàng",
   addCol: "Thêm cột",
-  removeRow: (n: number) => `Xóa hàng ${n}`,
-  removeCol: (n: number) => `Xóa cột ${n}`,
   cell: (r: number, c: number) => `Hàng ${r}, cột ${c}`,
   table: "Bảng",
-  formatHint: "Chọn một khối văn bản (đoạn, tiêu đề hoặc trích dẫn) để định dạng.",
+  formatHint: "Định dạng dùng được cho đoạn, tiêu đề và trích dẫn.",
   headingBold: "Tiêu đề luôn in đậm",
   moreActions: "Thao tác khác",
   noteMenu: "Thao tác với ghi chú",
   deleteNote: "Xóa ghi chú",
   categoryMenu: (name: string) => `Thao tác với mục ${name}`,
   inCategory: (name: string) => `Trong mục ${name}`,
+  moveTo: "Chuyển đến mục",
+  moved: (name: string) => `Đã chuyển ghi chú sang mục “${name}”.`,
+  current: "Mục hiện tại",
 } as const;
 
 /** Renaming and deleting a category ("mục"). */
@@ -126,10 +117,7 @@ export const NOTE_ICONS = {
   back: "M15 18l-6-6 6-6",
   archive: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4",
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
-  trash: "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6",
   plus: "M12 5v14M5 12h14",
-  up: "M6 15l6-6 6 6",
-  down: "M6 9l6 6 6-6",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   /* the toolbar of the note editor */
   p: "M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13",

@@ -9,8 +9,7 @@ import { TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
-const INSERT: { kind: BlockKind; icon: string }[] = [
-  { kind: "p", icon: NOTE_ICONS.p },
+const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "h", icon: NOTE_ICONS.h },
   { kind: "check", icon: NOTE_ICONS.check },
   { kind: "quote", icon: NOTE_ICONS.quote },
@@ -43,36 +42,40 @@ function Button({ label, icon, pressed, disabled, onClick, children }: { label: 
 const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-card-line" />;
 
 type Props = {
-  /** The block the person is editing now (formatting acts on it), if any. */
+  /** The block the person is writing now (the buttons show what it is, and act on it), if any. */
   active: NoteBlock | undefined;
-  onInsert: (kind: BlockKind) => void;
-  /** Sets one format of the active block (`undefined` takes it off). */
+  /** False while a block that cannot be formatted (code, checklist, table) is being written. */
+  canFormat: boolean;
+  /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
+  onChoose: (kind: BlockKind) => void;
+  /** Sets one format of the block being written (`undefined` takes it off). */
   onFormat: (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => void;
   onAttach: () => void;
 };
 
 /**
- * One bordered bar of icons above the text of a note: add a block (paragraph, heading, checklist, quote, code, table), format the
- * block being edited (bold, italic, underline, color, alignment: the whole block) and attach a file. The bar never takes the focus
- * from the text box, so what is pressed acts on the block being written.
+ * One bordered bar of icons under the text of a note: the kind of block (heading, checklist, quote, code; a paragraph is what every
+ * block is until one of these is pressed, and pressing it again goes back to it; and a table), the format of the block being written
+ * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
+ * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, onInsert, onFormat, onAttach }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, onFormat, onAttach }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   return (
-    <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="flex flex-wrap items-center gap-0.5 rounded-xl border border-card-line bg-card p-1">
+    <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-card p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
-        {INSERT.map(({ kind, icon }) => (
-          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} onClick={() => onInsert(kind)} />
+        {KINDS.map(({ kind, icon }) => (
+          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={kind !== "table" && active?.k === kind} onClick={() => onChoose(kind)} />
         ))}
       </div>
       <Divider />
-      <div role="group" aria-label={TOOLBAR_COPY.format} className="flex items-center gap-0.5" title={text ? undefined : TOOLBAR_COPY.formatHint}>
-        <Button label={heading ? TOOLBAR_COPY.headingBold : TOOLBAR_COPY.bold} icon={NOTE_ICONS.bold} pressed={heading || !!text?.b} disabled={!text || heading} onClick={() => onFormat("b", text?.b ? undefined : true)} />
-        <Button label={TOOLBAR_COPY.italic} icon={NOTE_ICONS.italic} pressed={!!text?.i} disabled={!text} onClick={() => onFormat("i", text?.i ? undefined : true)} />
-        <Button label={TOOLBAR_COPY.underline} icon={NOTE_ICONS.underline} pressed={!!text?.u} disabled={!text} onClick={() => onFormat("u", text?.u ? undefined : true)} />
+      <div role="group" aria-label={TOOLBAR_COPY.format} className="flex items-center gap-0.5" title={canFormat ? undefined : TOOLBAR_COPY.formatHint}>
+        <Button label={heading ? TOOLBAR_COPY.headingBold : TOOLBAR_COPY.bold} icon={NOTE_ICONS.bold} pressed={heading || !!text?.b} disabled={!canFormat || heading} onClick={() => onFormat("b", text?.b ? undefined : true)} />
+        <Button label={TOOLBAR_COPY.italic} icon={NOTE_ICONS.italic} pressed={!!text?.i} disabled={!canFormat} onClick={() => onFormat("i", text?.i ? undefined : true)} />
+        <Button label={TOOLBAR_COPY.underline} icon={NOTE_ICONS.underline} pressed={!!text?.u} disabled={!canFormat} onClick={() => onFormat("u", text?.u ? undefined : true)} />
         <Popover>
-          <PopoverTrigger disabled={!text} aria-label={TOOLBAR_COPY.color} title={TOOLBAR_COPY.color} className={cn(BTN, "relative")} {...keepFocus}>
+          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.color} title={TOOLBAR_COPY.color} className={cn(BTN, "relative")} {...keepFocus}>
             <Icon d={NOTE_ICONS.color} size={17} strokeWidth={2} />
             <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: text?.c ?? "var(--ink)" }} />
           </PopoverTrigger>
@@ -105,7 +108,7 @@ export function NoteToolbar({ active, onInsert, onFormat, onAttach }: Props) {
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.align} className="flex items-center gap-0.5">
         {ALIGN.map(({ value, icon, label }) => (
-          <Button key={value} label={label} icon={icon} pressed={(text?.a ?? "left") === value && !!text} disabled={!text} onClick={() => onFormat("a", value)} />
+          <Button key={value} label={label} icon={icon} pressed={(text?.a ?? "left") === value && !!text} disabled={!canFormat} onClick={() => onFormat("a", value)} />
         ))}
       </div>
       <Divider />

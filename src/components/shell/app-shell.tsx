@@ -70,7 +70,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       data-page={page}
       data-scenic={hidden ? "" : undefined}
       data-edge={scenic && edge ? "" : undefined}
-      className="relative h-dvh min-h-[640px] overflow-hidden bg-bg text-ink compact:h-auto"
+      className="relative h-dvh min-h-[640px] overflow-hidden bg-bg text-ink compact:h-auto compact:overflow-clip"
     >
       <a
         href="#nx-main"

@@ -1,17 +1,16 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { AutoText } from "@/components/notes/auto-text";
 import { Icon } from "@/components/icon";
 import { TableBlock } from "@/components/notes/table-block";
-import { EDITOR_COPY, NOTE_ICONS } from "@/config/notes";
+import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, emptyBlock, insertBlock, isEmptyBlock, isFormattable, moveBlock, removeBlock, replaceBlock, withFormat, type BlockKind } from "@/lib/note-blocks";
+import { useFocusField } from "@/hooks/use-focus-field";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, emptyBlock, formatOf, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, toggledKind, withFormat, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import type { BlockFormat, Note, NoteBlock } from "@/types/nexus";
-
-const TOOL = "grid size-7 place-items-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink disabled:opacity-30";
 
 /** The look of a block of text that was formatted (the whole block: bold, italic, underline, color, alignment). */
 const formatStyle = (b: BlockFormat): CSSProperties => ({
@@ -22,38 +21,116 @@ const formatStyle = (b: BlockFormat): CSSProperties => ({
   textAlign: b.a,
 });
 
+/** `focusAt(DRAFT)` is the empty line at the end of the note. */
+const DRAFT = -1;
+type FocusRequest = { i: number; end: boolean; pos?: number; n: number };
+type CheckItems = Extract<NoteBlock, { k: "check" }>["items"];
+
 /**
- * What the person is doing in the text of a note: the block being edited (the toolbar formats it, and a new block goes right after
- * it), the block that was just added (it takes the focus), and the things the toolbar does. The toolbar itself sits above the whole
- * editor (note-editor.tsx), the blocks below it (BlockEditor), so the two share this.
+ * What the person is doing in the text of a note: the block being written (the toolbar changes its kind or its format), what Enter and
+ * Backspace do (Enter splits a block, Backspace in an empty one removes it and goes to the one before), and where the focus goes next.
+ * The toolbar sits under the whole editor (note-editor.tsx), the blocks above it (BlockEditor), so the two share this.
  */
 export function useNoteBlocks(note: Note) {
   const updateNote = useNotes((s) => s.updateNote);
-  const { blocks } = note;
-  const [fresh, setFresh] = useState<number | null>(null);
+  const { blocks, draft } = note;
   const [active, setActive] = useState<number | null>(null);
-  const setBlocks = (next: NoteBlock[]) => updateNote(note.id, { blocks: next });
+  const [request, setRequest] = useState<FocusRequest | null>(null);
+  const focusAt = (i: number, end = false, pos?: number) => setRequest((r) => ({ i, end, pos, n: (r?.n ?? 0) + 1 }));
+  const full = blocks.length >= BLOCKS_MAX;
   const current = active !== null ? blocks[active] : undefined;
+  /** Formatting works on a paragraph, a heading or a quote, and on the line being typed at the end (it becomes a paragraph). */
+  const canFormat = active === null || isFormattable(current);
 
-  const add = (kind: BlockKind) => {
-    if (blocks.length >= BLOCKS_MAX) return;
-    const at = active !== null && active < blocks.length ? active + 1 : blocks.length;
-    setBlocks(insertBlock(blocks, at, emptyBlock(kind)));
-    setFresh(at);
+  const save = (next: NoteBlock[], clearDraft = false) => updateNote(note.id, clearDraft ? { blocks: next, draft: "" } : { blocks: next });
+  const insert = (block: NoteBlock, at: number, clearDraft: boolean) => {
+    if (full) return;
+    save(insertBlock(blocks, at, block), clearDraft);
     setActive(at);
+    focusAt(at, block.k !== "table");
   };
+
+  /** The buttons of the toolbar: heading, checklist, quote and code turn the block being written into that kind (again: back to a paragraph); a table goes after it. */
+  const choose = (kind: BlockKind) => {
+    if (kind === "table") return insert(emptyBlock("table"), active === null ? blocks.length : Math.min(active + 1, blocks.length), false);
+    if (active !== null && current && current.k !== "table") {
+      save(replaceBlock(blocks, active, toggledKind(current, kind)));
+      focusAt(active, true);
+      return;
+    }
+    const fromDraft = active === null && draft.trim() !== "";
+    const block = convertBlock({ k: "p", text: fromDraft ? draft.replace(/\s+$/, "") : "" }, kind);
+    insert(block, active === null ? blocks.length : Math.min(active + 1, blocks.length), fromDraft);
+  };
+
   const format = (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => {
-    if (active === null || !isFormattable(blocks[active])) return;
-    setBlocks(replaceBlock(blocks, active, withFormat(blocks[active], key, value as never)));
+    if (active !== null) {
+      if (!isFormattable(current)) return;
+      save(replaceBlock(blocks, active, withFormat(current, key, value as never)));
+      return;
+    }
+    const parsed = blockFromText(draft);
+    const base: NoteBlock = parsed && isFormattable(parsed) ? parsed : { k: "p", text: draft.replace(/\s+$/, "") };
+    insert(withFormat(base, key, value as never), blocks.length, true);
   };
-  return { fresh, active, setActive, current, add, format, setBlocks };
+
+  const removeAt = (i: number) => {
+    save(removeBlock(blocks, i));
+    if (blocks.length <= 1) focusAt(DRAFT);
+    else focusAt(Math.max(0, i - 1), i > 0);
+  };
+
+  /** Enter in a paragraph, heading or quote: what is after the caret goes to a new paragraph below (which keeps the format of a paragraph). */
+  const split = (i: number, before: string, after: string) => {
+    const block = blocks[i];
+    if (full || !isFormattable(block)) return;
+    const next: NoteBlock = { k: "p", text: after, ...(block.k === "p" ? formatOf(block) : {}) };
+    save(insertBlock(replaceBlock(blocks, i, { ...block, text: before }), i + 1, next));
+    focusAt(i + 1);
+  };
+
+  /** Backspace at the very start of a paragraph, heading or quote: its text joins the block before (when that is one of the three too). */
+  const joinPrevious = (i: number) => {
+    const before = blocks[i - 1];
+    const block = blocks[i];
+    if (i === 0 || !isFormattable(before) || !isFormattable(block)) return false;
+    save(removeBlock(replaceBlock(blocks, i - 1, { ...before, text: before.text + block.text }), i));
+    focusAt(i - 1, false, before.text.length);
+    return true;
+  };
+
+  /** Enter on the empty last item of a checklist: the item goes, and a paragraph starts below the list. */
+  const exitList = (i: number, items: CheckItems) => {
+    if (full) return;
+    save(insertBlock(replaceBlock(blocks, i, { k: "check", items }), i + 1, emptyBlock("p")));
+    focusAt(i + 1);
+  };
+
+  return { active, setActive, current, canFormat, request, focusAt, choose, format, removeAt, split, joinPrevious, exitList };
 }
 
-/** The text of a note, block by block, each one editable in place. The block being edited is shown by its own background, not by a frame. */
+/** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
 export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType<typeof useNoteBlocks> }) {
   const updateNote = useNotes((s) => s.updateNote);
   const { blocks, draft } = note;
-  const { fresh, setActive, setBlocks } = editing;
+  const { request, setActive, removeAt, split, joinPrevious, exitList, focusAt } = editing;
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!request) return;
+    const box = root.current;
+    if (!box) return;
+    let field: HTMLTextAreaElement | undefined | null;
+    if (request.i === DRAFT) field = box.querySelector<HTMLTextAreaElement>("#nx-ed-draft");
+    else {
+      const fields = box.querySelectorAll<HTMLTextAreaElement>(`[data-block="${request.i}"] textarea`);
+      field = request.end ? fields[fields.length - 1] : fields[0];
+    }
+    if (!field) return;
+    field.focus();
+    const at = request.pos ?? (request.end ? field.value.length : 0);
+    field.setSelectionRange(at, at);
+  }, [request]);
 
   const commitDraft = () => {
     const block = blockFromText(draft);
@@ -65,36 +142,38 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
     updateNote(note.id, { blocks: [...blocks, block], draft: "" });
   };
 
+  const setBlocks = (next: NoteBlock[]) => updateNote(note.id, { blocks: next });
+
+  const onTextKey = (i: number, block: Extract<NoteBlock, { text: string }>) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.currentTarget;
+    if (e.key === "Backspace" && el.value === "") {
+      e.preventDefault();
+      removeAt(i);
+    } else if (e.key === "Backspace" && el.selectionStart === 0 && el.selectionEnd === 0) {
+      if (joinPrevious(i)) e.preventDefault();
+    } else if (e.key === "Enter" && !e.shiftKey && block.k !== "code") {
+      e.preventDefault();
+      split(i, el.value.slice(0, el.selectionStart), el.value.slice(el.selectionEnd));
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-1 text-[15.5px] leading-[1.65]">
+    <div ref={root} className="flex flex-1 flex-col text-[15.5px] leading-[1.65]">
       {blocks.map((block, i) => (
-        <Shell
-          key={i}
-          label={EDITOR_COPY.blockLabel[block.k]}
-          first={i === 0}
-          last={i === blocks.length - 1}
-          onFocus={() => setActive(i)}
-          onMove={(step) => {
-            setBlocks(moveBlock(blocks, i, step));
-            setActive(i + step);
-          }}
-          onRemove={() => {
-            setBlocks(removeBlock(blocks, i));
-            setActive(null);
-          }}
-        >
+        <div key={i} data-block={i} className="py-0.5" onFocusCapture={() => setActive(i)}>
           {block.k === "check" ? (
-            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onEmpty={() => setBlocks(removeBlock(blocks, i))} focusFirst={fresh === i} />
+            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} />
           ) : block.k === "table" ? (
-            <TableBlock rows={block.rows} onChange={(rows) => setBlocks(replaceBlock(blocks, i, { k: "table", rows }))} focusFirst={fresh === i} />
+            <TableBlock rows={block.rows} onChange={(rows) => setBlocks(replaceBlock(blocks, i, { k: "table", rows }))} onRemove={() => removeAt(i)} />
           ) : (
             <AutoText
               value={block.text}
               maxLength={BLOCK_TEXT_MAX}
-              autoFocus={fresh === i}
               aria-label={EDITOR_COPY.blockLabel[block.k]}
               onChange={(e) => setBlocks(replaceBlock(blocks, i, { ...block, text: e.target.value }))}
-              onBlur={() => isEmptyBlock(block) && setBlocks(removeBlock(blocks, i))}
+              onKeyDown={onTextKey(i, block)}
+              onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))}
               style={block.k === "code" ? undefined : formatStyle(block)}
               className={cn(
                 block.k === "h" && "mt-1.5 text-[21px] leading-snug font-extrabold",
@@ -103,10 +182,10 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
               )}
             />
           )}
-        </Shell>
+        </div>
       ))}
 
-      <div className="-mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover" onFocusCapture={() => setActive(null)}>
+      <div className="flex flex-1 flex-col py-0.5" onFocusCapture={() => setActive(null)}>
         <label htmlFor="nx-ed-draft" className="sr-only">
           {EDITOR_COPY.draftLabel}
         </label>
@@ -114,58 +193,54 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           id="nx-ed-draft"
           value={draft}
           maxLength={BLOCK_TEXT_MAX}
-          placeholder={EDITOR_COPY.draftPlaceholder}
           onChange={(e) => updateNote(note.id, { draft: e.target.value })}
           onBlur={commitDraft}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            commitDraft();
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              commitDraft();
+            } else if (e.key === "Backspace" && draft === "" && blocks.length > 0) {
+              e.preventDefault();
+              focusAt(blocks.length - 1, true);
+            }
           }}
-          className="min-h-[3.2rem]"
+          className="min-h-40 flex-1"
         />
       </div>
     </div>
   );
 }
 
-/** One block with its little toolbar (move up, move down, remove), shown while the pointer is over it or it is being edited. */
-function Shell({ children, label, first, last, onFocus, onMove, onRemove }: { children: ReactNode; label: string; first: boolean; last: boolean; onFocus: () => void; onMove: (step: -1 | 1) => void; onRemove: () => void }) {
-  return (
-    <div className="group relative -mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover" onFocusCapture={onFocus}>
-      {children}
-      <div
-        role="toolbar"
-        aria-label={`${EDITOR_COPY.toolsFor}: ${label}`}
-        className="absolute top-1 right-1 flex gap-0.5 rounded-lg border border-card-line bg-card px-0.5 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
-      >
-        <button type="button" disabled={first} onClick={() => onMove(-1)} aria-label={`${EDITOR_COPY.moveUp}: ${label}`} title={EDITOR_COPY.moveUp} className={TOOL}>
-          <Icon d={NOTE_ICONS.up} size={15} />
-        </button>
-        <button type="button" disabled={last} onClick={() => onMove(1)} aria-label={`${EDITOR_COPY.moveDown}: ${label}`} title={EDITOR_COPY.moveDown} className={TOOL}>
-          <Icon d={NOTE_ICONS.down} size={15} />
-        </button>
-        <button type="button" onClick={onRemove} aria-label={`${EDITOR_COPY.removeBlock}: ${label}`} title={EDITOR_COPY.removeBlock} className={TOOL}>
-          <Icon d={NOTE_ICONS.trash} size={15} />
-        </button>
-      </div>
-    </div>
-  );
-}
+type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void };
 
-type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onEmpty: () => void; focusFirst: boolean };
-
-/** A checklist whose items can be ticked, written, added (Enter) and removed (Backspace on an empty one). */
-function CheckBlock({ block, onChange, onEmpty, focusFirst }: CheckProps) {
+/** A checklist: items are ticked with the box, written in place, added with Enter and removed with Backspace on an empty one (the last one takes the list with it). */
+function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
   const { items } = block;
-  const [fresh, setFresh] = useState<number | null>(focusFirst ? 0 : null);
-  const set = (next: typeof items) => onChange({ k: "check", items: next });
-  const drop = (i: number) => (items.length <= 1 ? onEmpty() : set(items.filter((_, j) => j !== i)));
+  const list = useRef<HTMLUListElement>(null);
+  const focusField = useFocusField(list);
+  const set = (next: CheckItems) => onChange({ k: "check", items: next });
+
+  const onKey = (i: number, text: string) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (text.trim() === "" && i === items.length - 1) return items.length === 1 ? onRemove() : onExit(items.filter((_, j) => j !== i));
+      if (items.length >= CHECK_ITEMS_MAX) return;
+      set([...items.slice(0, i + 1), { t: "", done: false }, ...items.slice(i + 1)]);
+      focusField(i + 1);
+    } else if (e.key === "Backspace" && text === "") {
+      e.preventDefault();
+      if (items.length === 1) return onRemove();
+      set(items.filter((_, j) => j !== i));
+      focusField(Math.max(0, i - 1), true);
+    }
+  };
 
   return (
-    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+    <ul ref={list} className="m-0 flex list-none flex-col gap-0.5 p-0">
       {items.map((item, i) => (
-        <li key={i} className="group/item flex items-start gap-2.5">
+        <li key={i} className="flex items-start gap-2.5">
           <button
             type="button"
             role="checkbox"
@@ -180,51 +255,13 @@ function CheckBlock({ block, onChange, onEmpty, focusFirst }: CheckProps) {
           <AutoText
             value={item.t}
             maxLength={CHECK_ITEM_MAX}
-            autoFocus={fresh === i}
             aria-label={EDITOR_COPY.itemLabel}
             onChange={(e) => set(items.map((it, j) => (j === i ? { ...it, t: e.target.value } : it)))}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (item.t.trim() === "") return drop(i);
-                if (items.length >= CHECK_ITEMS_MAX) return;
-                set([...items.slice(0, i + 1), { t: "", done: false }, ...items.slice(i + 1)]);
-                setFresh(i + 1);
-              } else if (e.key === "Backspace" && item.t === "") {
-                e.preventDefault();
-                drop(i);
-                setFresh(Math.max(0, i - 1));
-              }
-            }}
+            onKeyDown={onKey(i, item.t)}
             className={cn("py-1", item.done && "line-through opacity-60")}
           />
-          <button
-            type="button"
-            onClick={() => drop(i)}
-            aria-label={EDITOR_COPY.removeItem}
-            title={EDITOR_COPY.removeItem}
-            className={cn(TOOL, "mt-0.5 opacity-0 group-focus-within/item:opacity-100 group-hover/item:opacity-100")}
-          >
-            <Icon d={NOTE_ICONS.trash} size={14} />
-          </button>
         </li>
       ))}
-      {items.length < CHECK_ITEMS_MAX && (
-        <li>
-          <button
-            type="button"
-            onClick={() => {
-              set([...items, { t: "", done: false }]);
-              setFresh(items.length);
-            }}
-            className="ml-7 inline-flex min-h-8 items-center gap-1 rounded-lg border-0 bg-transparent px-1 text-[13px] font-semibold text-muted hover:text-ink"
-          >
-            <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
-            {EDITOR_COPY.addItem}
-          </button>
-        </li>
-      )}
     </ul>
   );
 }

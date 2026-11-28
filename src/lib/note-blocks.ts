@@ -27,6 +27,38 @@ export function isEmptyBlock(b: NoteBlock): boolean {
 /** The kinds of block whose whole text can be made bold, italic, underlined, colored and aligned. */
 export const isFormattable = (b: NoteBlock | undefined): b is Extract<NoteBlock, { k: "h" | "p" | "quote" }> => b?.k === "h" || b?.k === "p" || b?.k === "quote";
 
+/** The format (bold, italic, underline, color, alignment) a block carries, and nothing else. */
+export function formatOf(block: NoteBlock): BlockFormat {
+  if (!isFormattable(block)) return {};
+  const { b, i, u, c, a } = block;
+  return Object.fromEntries(Object.entries({ b, i, u, c, a }).filter(([, value]) => value !== undefined)) as BlockFormat;
+}
+
+/** What a block says as plain text (a checklist: one line per item; a table has none here). */
+export function blockText(block: NoteBlock): string {
+  if (block.k === "check") return block.items.map((item) => item.t).join("\n");
+  if (block.k === "table") return "";
+  return block.text;
+}
+
+/**
+ * The same text as another kind of block: a paragraph, heading or quote keeps its format, code keeps the text only, and a checklist
+ * has one item for each line. A table is never converted.
+ */
+export function convertBlock(block: NoteBlock, kind: BlockKind): NoteBlock {
+  if (block.k === kind || block.k === "table" || kind === "table") return block;
+  const text = blockText(block);
+  if (kind === "check") {
+    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, CHECK_ITEMS_MAX);
+    return { k: "check", items: (lines.length > 0 ? lines : [""]).map((t) => ({ t: t.slice(0, CHECK_ITEM_MAX), done: false })) };
+  }
+  if (kind === "code") return { k: "code", text };
+  return { ...formatOf(block), k: kind, text };
+}
+
+/** What a button of the toolbar does to the block being written: turns it into that kind, or back into a paragraph when it already is. */
+export const toggledKind = (block: NoteBlock, kind: BlockKind): NoteBlock => convertBlock(block, block.k === kind ? "p" : kind);
+
 /** The colors of the palette (the first is "no color": the text color of the theme). Stored as hex, so they read the same on every device. */
 export const TEXT_COLORS = ["#c2453c", "#d9822b", "#3a8a5a", "#3a73b8", "#7a56c4", "#8a6a3c"] as const;
 
@@ -82,15 +114,6 @@ export function blockFromText(raw: string): NoteBlock | null {
 export const replaceBlock = (blocks: NoteBlock[], index: number, block: NoteBlock): NoteBlock[] => blocks.map((b, i) => (i === index ? block : b));
 export const removeBlock = (blocks: NoteBlock[], index: number): NoteBlock[] => blocks.filter((_, i) => i !== index);
 export const insertBlock = (blocks: NoteBlock[], index: number, block: NoteBlock): NoteBlock[] => [...blocks.slice(0, index), block, ...blocks.slice(index)];
-
-/** Moves a block one place up (-1) or down (1); the same list when it is already at that end. */
-export function moveBlock(blocks: NoteBlock[], index: number, step: -1 | 1): NoteBlock[] {
-  const to = index + step;
-  if (index < 0 || index >= blocks.length || to < 0 || to >= blocks.length) return blocks;
-  const next = [...blocks];
-  [next[index], next[to]] = [next[to], next[index]];
-  return next;
-}
 
 /** The limits the server keeps (lib/api/note-schemas.ts), so the editor never builds a note the server would refuse. */
 export const BLOCK_TEXT_MAX = 20_000;

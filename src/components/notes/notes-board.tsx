@@ -40,7 +40,7 @@ export function NotesBoard() {
       <CategoryNav onSelect={() => noteId && closeNote()} />
       <section
         aria-label={editing ? "Trình soạn thảo ghi chú" : "Danh sách ghi chú"}
-        className="glass-dense nx-scroll max-h-full min-w-0 flex-[999_1_480px] overflow-y-auto compact:max-h-none"
+        className="glass-dense nx-scroll max-h-full min-w-0 flex-[999_1_480px] overflow-y-auto compact:max-h-none compact:overflow-y-visible"
       >
         {editing ? <NoteEditor note={note} onBack={closeNote} /> : <NoteList onOpen={openNote} />}
       </section>

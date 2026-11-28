@@ -4,13 +4,13 @@ import { useMemo, useRef } from "react";
 import Link from "next/link";
 import { AttachedFiles } from "@/components/files/attached-files";
 import { Icon } from "@/components/icon";
+import { ICONS } from "@/config/icons";
 import { BlockEditor, useNoteBlocks } from "@/components/notes/block-editor";
-import { catStyle } from "@/components/notes/category-nav";
 import { NoteToolbar } from "@/components/notes/note-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
-import { EDITOR_COPY, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
+import { EDITOR_COPY, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { live } from "@/lib/archive";
@@ -19,18 +19,20 @@ import { cn } from "@/lib/utils";
 import { archiveWithUndo, deleteWithUndo } from "@/stores/archive-actions";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
+import { useUi } from "@/stores/ui-store";
 import type { Note } from "@/types/nexus";
 
 const LABEL = "text-[13px] font-bold tracking-[.04em] text-muted";
 
 /**
- * A note: the text on the left, written block by block right where it stands (components/notes/block-editor.tsx), and on the right
- * what goes with it: its category (changeable), when it was last changed and the tasks that link to it. Archive, pin and delete are
- * in the bar on top.
+ * A note: the text on the left, written block by block right where it stands (components/notes/block-editor.tsx) with the toolbar
+ * stuck to the bottom of the window, and on the right what goes with it: when it was last changed and the tasks that link to it.
+ * The files of the note are listed under the text. Archive, move to another category, pin and delete are in the bar on top.
  */
 export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const categories = useNotes((s) => s.categories);
   const updateNote = useNotes((s) => s.updateNote);
+  const notify = useUi((s) => s.notify);
   const allTasks = usePlan((s) => s.tasks);
   const tasks = useMemo(() => live(allTasks), [allTasks]);
   const cat = categoryOf(categories, note.cat);
@@ -39,7 +41,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
   const editing = useNoteBlocks(note);
 
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-card-line px-4 py-3">
         <Button size="sm" onClick={onBack} className="gap-1.5 pr-3.5 pl-2.5">
           <Icon d={NOTE_ICONS.back} size={16} />
@@ -58,6 +60,29 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={TOOLBAR_COPY.noteMenu} align="end">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                {TOOLBAR_COPY.moveTo}
+                <Icon d={NOTE_ICONS.back} size={14} className="rotate-180 text-muted" />
+              </DropdownMenuSubTrigger>
+              <DropdownMenuContent aria-label={TOOLBAR_COPY.moveTo} side="right" align="start" sideOffset={6} className="min-w-[200px]">
+                {categories.map((c) => (
+                  <DropdownMenuItem
+                    key={c.id}
+                    disabled={c.id === cat.id}
+                    onClick={() => {
+                      updateNote(note.id, { cat: c.id });
+                      notify(TOOLBAR_COPY.moved(c.name));
+                    }}
+                  >
+                    <span aria-hidden="true" className="mr-2.5 size-2.5 shrink-0 rounded-[3px]" style={{ background: c.color }} />
+                    <span className="min-w-0 flex-auto truncate">{c.name}</span>
+                    {c.id === cat.id && <Icon d={ICONS.check} size={14} aria-label={TOOLBAR_COPY.current} />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
                 if (archiveWithUndo("note", note.id)) onBack();
@@ -77,12 +102,8 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
         </DropdownMenu>
       </div>
 
-      <div className="sticky top-0 z-[3] px-6 pt-3">
-        <NoteToolbar active={editing.current} onInsert={editing.add} onFormat={editing.format} onAttach={() => openPicker.current?.()} />
-      </div>
-
-      <div className="grid gap-x-8 gap-y-6 px-6 pt-5 pb-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <article className="min-w-0">
+      <div className="grid flex-1 grid-rows-[1fr] gap-x-8 gap-y-6 px-6 pt-5 pb-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <article className="flex min-w-0 flex-col">
           <label htmlFor="nx-ed-title" className="sr-only">
             Tiêu đề ghi chú
           </label>
@@ -90,35 +111,21 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             id="nx-ed-title"
             value={note.title}
             maxLength={300}
+            spellCheck={false}
             placeholder={NOTE_MESSAGES.untitled}
             onChange={(e) => updateNote(note.id, { title: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              editing.focusAt(note.blocks.length > 0 ? 0 : -1);
+            }}
             className="mb-3 w-full border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
           />
           <BlockEditor note={note} editing={editing} />
+          <AttachedFiles owner={{ noteId: note.id }} pickerRef={openPicker} compact />
         </article>
 
         <aside aria-label="Thông tin ghi chú" className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-card-line lg:pl-6">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="nx-ed-cat" className={LABEL}>
-              {EDITOR_COPY.category}
-            </label>
-            <div className="flex items-center gap-2" style={catStyle(cat.color)}>
-              <span aria-hidden="true" className="cat-swatch size-2.5 shrink-0 rounded-[3px]" />
-              <select
-                id="nx-ed-cat"
-                value={categories.some((c) => c.id === note.cat) ? note.cat : INBOX_ID}
-                onChange={(e) => updateNote(note.id, { cat: e.target.value })}
-                className="min-h-10 min-w-0 flex-auto rounded-xl border border-card-line bg-card px-3 text-sm font-semibold text-ink"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div className="flex flex-col gap-1">
             <span className={LABEL}>{EDITOR_COPY.edited}</span>
             <span className="text-sm">{note.edited}</span>
@@ -136,9 +143,12 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             ))}
             {linkedTasks.length === 0 && <span className="text-[13px] leading-snug text-muted">{NOTE_MESSAGES.noLinkedTasks}</span>}
           </div>
-          <AttachedFiles owner={{ noteId: note.id }} pickerRef={openPicker} />
         </aside>
       </div>
-    </>
+
+      <div className="sticky bottom-0 z-[3] px-6 pt-1 pb-3">
+        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onFormat={editing.format} onAttach={() => openPicker.current?.()} />
+      </div>
+    </div>
   );
 }

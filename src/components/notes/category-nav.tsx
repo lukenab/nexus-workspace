@@ -14,7 +14,7 @@ import { useUi } from "@/stores/ui-store";
 export const catStyle = (color: string) => ({ "--cat": color }) as CSSProperties;
 
 const ROW = "flex min-h-10 min-w-0 flex-auto items-center gap-2.5 rounded-xl border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-hover aria-[current=true]:bg-selected aria-[current=true]:text-selected-ink";
-const TOOL = "grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-selected-ink hover:bg-hover";
+const TOOL = "grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-selected-ink hover:bg-[color-mix(in_srgb,currentColor_16%,transparent)] aria-expanded:bg-[color-mix(in_srgb,currentColor_16%,transparent)]";
 
 /** "MỤC" column: all notes + categories with counts, "+ Mục mới", and for the chosen category: rename and delete (Hộp thư is neither). */
 export function CategoryNav({ onSelect }: { onSelect: () => void }) {
