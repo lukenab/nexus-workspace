@@ -11,7 +11,7 @@ import { THEME_OPTIONS } from "@/config/options";
 import { useSettings } from "@/stores/settings-store";
 
 export function AppearanceTab() {
-  const { themeMode, veil, blur, level, calmAtWork, set } = useSettings();
+  const { themeMode, veil, blur, level, calmAtWork, mobileMotion, set } = useSettings();
   const veilPct = Math.round(veil * 100);
 
   return (
@@ -64,6 +64,20 @@ export function AppearanceTab() {
             checked={calmAtWork}
             onCheckedChange={(v) => set("calmAtWork", v)}
             aria-labelledby="nx-r-calm"
+            className="w-[52px] justify-center"
+          />
+        </SettingRow>
+
+        <SettingRow
+          id="nx-r-mob"
+          title="Chuyển động nền trên điện thoại"
+          description="Mặc định cảnh nền đứng yên trên điện thoại để máy mượt và đỡ tốn pin. Bật nếu máy của bạn chạy tốt."
+          className="hidden phone:flex"
+        >
+          <Switch
+            checked={mobileMotion}
+            onCheckedChange={(v) => set("mobileMotion", v)}
+            aria-labelledby="nx-r-mob"
             className="w-[52px] justify-center"
           />
         </SettingRow>

@@ -56,6 +56,17 @@
 /* pause when the tab is hidden (toggle this class from document.visibilitychange) */
 .nx-scene.nx-paused * { animation-play-state: paused !important; }
 
+/* A phone or a small touch screen: the scene stands still (like level 0) unless the person turned on "Chuyển động trên điện thoại"
+   (the class nx-mobile-still is then absent). Moving SVG is painted on the main thread, which is what makes phones stutter.
+   The media query is the same as the `phone` variant in app/globals.css; desktops and big screens are not touched by it. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 1023px) {
+  .nx-scene.nx-mobile-still * { animation-play-state: paused !important; }
+  .nx-scene.nx-mobile-still .nx-yc { animation: none !important; }
+  .nx-scene.nx-mobile-still .nx-veh,
+  .nx-scene.nx-mobile-still .nx-veh3,
+  .nx-scene.nx-mobile-still .nx-wk { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nx-scene * { animation: none !important; }
 }

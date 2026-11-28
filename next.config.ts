@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/config/security-headers";
 
 const nextConfig: NextConfig = {
   // A self-contained server (.next/standalone) for the Dockerfile; Vercel ignores it. Nothing in the app needs a Vercel-only feature.
@@ -19,6 +20,9 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders({ dev: process.env.NODE_ENV !== "production" }) }];
   },
   async redirects() {
     return [{ source: "/", destination: "/today", permanent: false }];

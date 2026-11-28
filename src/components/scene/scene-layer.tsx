@@ -20,6 +20,7 @@ const BOAT_CLEARANCE = 26;
 export function SceneLayer({ children, className }: { children: ReactNode; className?: string }) {
   const level = useSettings((s) => s.level);
   const calmAtWork = useSettings((s) => s.calmAtWork);
+  const mobileMotion = useSettings((s) => s.mobileMotion);
   const isRelax = useCurrentPage() === "relax";
   const [hidden, setHidden] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ export function SceneLayer({ children, className }: { children: ReactNode; class
     <div
       ref={ref}
       aria-hidden="true"
-      className={cn("nx-scene", `nx-lv${effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", className)}
+      className={cn("nx-scene", `nx-lv${effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
     >
       {children}
     </div>

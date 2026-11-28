@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givenName, parseLastUser } from "@/lib/last-user";
+import { givenName, parseLastUser, profileOf } from "@/lib/last-user";
 
 describe("parseLastUser", () => {
   it("reads a stored user", () => {
@@ -25,5 +25,17 @@ describe("givenName", () => {
   });
   it("falls back to the part before the @", () => {
     expect(givenName({ name: "", email: "luke@x.com" })).toBe("luke");
+  });
+});
+
+describe("profileOf", () => {
+  const fallback = { name: "Bạn", initial: "B" };
+  it("uses the name of the signed-in person and its first letter", () => {
+    expect(profileOf({ name: "Nguyễn An", email: "a@x.com", image: "" }, fallback)).toEqual({ name: "Nguyễn An", initial: "N" });
+    expect(profileOf({ name: "đức", email: "a@x.com", image: "" }, fallback)).toEqual({ name: "đức", initial: "Đ" });
+  });
+  it("uses the start of the email when there is no name, and the fallback when nobody is known", () => {
+    expect(profileOf({ name: " ", email: "luke@x.com", image: "" }, fallback)).toEqual({ name: "luke", initial: "L" });
+    expect(profileOf(null, fallback)).toEqual(fallback);
   });
 });

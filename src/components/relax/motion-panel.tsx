@@ -9,6 +9,7 @@ import { useSettings } from "@/stores/settings-store";
 export function MotionPanel() {
   const level = useSettings((s) => s.level);
   const calmAtWork = useSettings((s) => s.calmAtWork);
+  const mobileMotion = useSettings((s) => s.mobileMotion);
   const setSetting = useSettings((s) => s.set);
 
   return (
@@ -34,6 +35,16 @@ export function MotionPanel() {
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-bold">Giảm chuyển động khi làm việc</span>
           <span className="text-[13px] text-muted">Các trang làm việc tối đa mức Nhẹ</span>
+        </span>
+      </Switch>
+      <Switch
+        checked={mobileMotion}
+        onCheckedChange={(v) => setSetting("mobileMotion", v)}
+        className="hidden w-full justify-between gap-3.5 phone:flex"
+      >
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-bold">Chuyển động trên điện thoại</span>
+          <span className="text-[13px] text-muted">Đang tắt thì cảnh đứng yên để máy mượt và đỡ tốn pin</span>
         </span>
       </Switch>
     </RelaxPanel>

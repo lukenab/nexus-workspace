@@ -148,6 +148,13 @@
       "when": 1795782431026,
       "tag": "0020_drop_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795838653586,
+      "tag": "0021_delete_account",
+      "breakpoints": true
     }
   ]
 }
