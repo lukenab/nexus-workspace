@@ -1,5 +1,5 @@
 /**
- * The guest list (who may sign in while SIGNUP_MODE is "invite", and who may use the Gmail trial), until the admin page exists:
+ * The guest list (who may sign in while SIGNUP_MODE is "invite", and who may use the Gmail trial), (the admin page, /admin, does the same in the browser):
  *   npm run db:allow -- add friend@example.com [--gmail] [--owner] [--note "bạn cùng lớp"]
  *   npm run db:allow -- remove friend@example.com
  *   npm run db:allow -- list

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icon";
-import { DAY_BANDS, DAY_COPY } from "@/config/day-summary";
+import { DAY_COPY } from "@/config/day-summary";
 import { ICONS } from "@/config/icons";
 import { NOTICE_COPY, NOTICE_GROUPS } from "@/config/notifications";
 import type { Bell } from "@/hooks/use-notices";
@@ -31,7 +31,6 @@ function ScoreRing({ score }: { score: number | null }) {
 
 /** "Hôm nay": a short card with the headline and the numbers of the day, and the way to the whole page. */
 function TodayCard({ summary, onLeave }: { summary: DaySummary; onLeave: () => void }) {
-  const band = summary.band ? DAY_BANDS.find((b) => b.id === summary.band)?.label : null;
   const parts = summary.parts.filter((p) => p.value !== null);
   return (
     <section aria-label={NOTICE_COPY.today} className="mx-3 rounded-card border border-card-line bg-card p-3.5">
@@ -39,16 +38,15 @@ function TodayCard({ summary, onLeave }: { summary: DaySummary; onLeave: () => v
         <ScoreRing score={summary.score} />
         <div className="min-w-0">
           <h3 className="m-0 text-xs font-extrabold tracking-[.04em] text-muted uppercase">
-            {NOTICE_COPY.today} · {DAY_COPY.subtitle[summary.mode]}
+            {NOTICE_COPY.today}
           </h3>
           <p className="mt-0.5 mb-0 text-[14.5px] leading-snug font-bold">{summary.empty ? DAY_COPY.empty : summary.headline}</p>
-          {band && <p className="mt-0.5 mb-0 text-xs font-bold text-muted">{DAY_COPY.scoreLabel}: {band}</p>}
         </div>
       </div>
       {parts.length > 0 && (
-        <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[13px] text-muted">
+        <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-[13px] leading-snug text-muted">
           {parts.map((p) => (
-            <li key={p.id} className="tabular-nums">
+            <li key={p.id} className="min-w-0 tabular-nums">
               {p.detail}
             </li>
           ))}

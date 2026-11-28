@@ -18,6 +18,16 @@ export async function upsertUser(db: Db, input: { email: string; name?: string |
   return id;
 }
 
+/**
+ * Notes that the person opened the app, for the numbers of the admin page: "last seen". At most one write an hour per person
+ * (the condition is in the statement, so a busy person costs one cheap read), and the only thing kept is the time.
+ */
+export async function touchLastSeen(db: Db, userId: string): Promise<void> {
+  await withUser(db, userId, (tx) =>
+    tx.update(users).set({ lastSeenAt: sql`now()` }).where(sql`${users.id} = ${userId} and (${users.lastSeenAt} is null or ${users.lastSeenAt} < now() - interval '1 hour')`),
+  );
+}
+
 /** The signed-in person's own row (a person cannot read anybody else's). */
 export async function getUser(db: Db, userId: string): Promise<UserRecord | null> {
   return withUser(db, userId, async (tx) => {

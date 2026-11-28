@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { AppStateSync } from "@/components/providers/app-state-sync";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { VisitAnalytics } from "@/components/providers/visit-analytics";
+import { analyticsEnabled } from "@/lib/analytics";
 import { authConfigured } from "@/lib/auth-gate";
 import { BOOT_SCRIPT } from "@/lib/boot-script";
 import { databaseConfigured } from "@/db/client";
@@ -55,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AppStateSync />
           {children}
         </QueryProvider>
+        {analyticsEnabled() && <VisitAnalytics />}
       </body>
     </html>
   );

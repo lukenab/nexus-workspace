@@ -40,6 +40,8 @@ export const users = pgTable("users", {
   /** Set once the first-login sample data has been created. */
   onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   createdAt: at("created_at"),
+  /** The last time the person opened the app (at most one write an hour, see touchLastSeen): the numbers of the admin page. */
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
 });
 
 const owner = () => userId().references(() => users.id, { onDelete: "cascade" });
