@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { GmailList } from "@/components/notes/gmail-list";
 import { Button } from "@/components/ui/button";
 import { GMAIL_COPY, GMAIL_ICONS } from "@/config/gmail";
+import { useFeatureAccess } from "@/hooks/use-feature-access";
 import { useNowMinute } from "@/hooks/use-now";
 import { lastSyncLabel } from "@/lib/gmail";
 import { useGmail } from "@/stores/gmail-store";
@@ -40,18 +41,41 @@ export function GmailSection() {
   const connect = useGmail((s) => s.connect);
   const autoSync = useGmail((s) => s.autoSync);
   const now = useNowMinute();
+  const { gmail: allowed } = useFeatureAccess();
 
+  // Only when the owner allowed Gmail for this person: a person who is not allowed asks the server for nothing.
   useEffect(() => {
-    autoSync();
-  }, [autoSync]);
+    if (allowed === true) autoSync();
+  }, [autoSync, allowed]);
 
   const manage = () => {
     useUi.getState().setSettingsTab("account");
     router.push("/settings");
   };
 
+  // The same card that offers to connect, with the button locked and the reason in place of the description.
+  if (allowed === false) {
+    return (
+      <div className="mx-[22px] mt-3.5">
+        <div className="flex flex-wrap items-center gap-3.5 rounded-[18px] border border-dashed border-card-line bg-card px-[18px] py-4">
+          <MailTile size={40} />
+          <div className="min-w-0 flex-[1_1_260px]">
+            <div className="text-[15px] font-extrabold">{GMAIL_COPY.connectTitle}</div>
+            <div id="nx-gm-locked" role="status" className="mt-0.5 text-[13px] leading-normal text-muted">
+              {GMAIL_COPY.locked}
+            </div>
+          </div>
+          <Button variant="primary" className="gap-2 px-5" disabled aria-describedby="nx-gm-locked">
+            <Icon d={GMAIL_ICONS.lock} size={16} />
+            {GMAIL_COPY.connectButton}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // Nothing is drawn until the first answer: no card that flashes and then turns into the status bar.
-  if (!loaded) return null;
+  if (allowed === undefined || !loaded) return null;
 
   if (!connected) {
     return (

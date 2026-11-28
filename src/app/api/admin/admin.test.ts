@@ -106,9 +106,18 @@ describe("last seen and the numbers", () => {
   it("opening a page (GET /api/me) notes it for the person asking and nobody else", async () => {
     await asOwnerDb(() => t.raw.execute(sql`update users set last_seen_at = null`));
     as(OWNER);
-    expect(await json(await meRoute(req("GET", "/api/me")))).toEqual({ userId: OWNER, owner: true });
+    expect(await json(await meRoute(req("GET", "/api/me")))).toEqual({ userId: OWNER, owner: true, access: { gmail: true, spotify: true } });
     expect((await seenAt(OWNER)).last_seen_at).not.toBeNull();
     expect((await seenAt(MEMBER)).last_seen_at).toBeNull();
+  });
+
+  it("GET /api/me says what the person may use: the owner everything, anybody else what the owner switched on", async () => {
+    as(MEMBER);
+    expect(await json(await meRoute(req("GET", "/api/me")))).toEqual({ userId: MEMBER, owner: false, access: { gmail: false, spotify: false } });
+    as(OWNER);
+    await addRoute(req("POST", "/api/admin/guests", { email: "member@example.com", gmailBeta: true }));
+    as(MEMBER);
+    expect((await json(await meRoute(req("GET", "/api/me")))).access).toEqual({ gmail: true, spotify: false });
   });
 
   it("counts people who joined and who were here lately", async () => {

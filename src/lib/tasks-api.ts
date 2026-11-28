@@ -5,7 +5,7 @@ import type { PlanTask } from "@/types/nexus";
 export type ServerTask = PlanTask & { updatedAt: string; archivedAt: string | null; deletedAt: string | null };
 export type Fields = Pick<PlanTask, "title" | "subjectId" | "status" | "prio" | "statusKey" | "prioKey" | "date" | "time" | "note" | "star" | "subs" | "links" | "doneAt">;
 
-export const fetchMe = () => apiFetch<{ userId: string; owner: boolean }>("/api/me");
+export const fetchMe = () => apiFetch<{ userId: string; owner: boolean; access?: { gmail: boolean; spotify: boolean } }>("/api/me");
 
 /** Every task of the person (archived and deleted ones too), following the pages. */
 export async function fetchAllTasks(): Promise<ServerTask[]> {

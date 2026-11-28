@@ -3,7 +3,9 @@
 import { useEffect } from "react";
 import { SettingRow } from "@/components/settings/setting-row";
 import { Button } from "@/components/ui/button";
-import { GMAIL_COPY } from "@/config/gmail";
+import { GMAIL_COPY, GMAIL_ICONS } from "@/config/gmail";
+import { Icon } from "@/components/icon";
+import { useFeatureAccess } from "@/hooks/use-feature-access";
 import { useNowMinute } from "@/hooks/use-now";
 import { lastSyncLabel } from "@/lib/gmail";
 import { useGmail } from "@/stores/gmail-store";
@@ -21,29 +23,40 @@ export function GmailRow() {
   const refresh = useGmail((s) => s.refresh);
   const now = useNowMinute();
 
+  const { gmail: allowed } = useFeatureAccess();
+
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (allowed === true) refresh();
+  }, [refresh, allowed]);
 
   const reauth = connected && status === "reauth";
-  const description = !loaded
-    ? GMAIL_COPY.checking
-    : !connected
-      ? GMAIL_COPY.settingsOff
-      : reauth
-        ? `${GMAIL_COPY.reauthTitle} · ${GMAIL_COPY.reauthBody}`
-        : busy
-          ? GMAIL_COPY.fetching
-          : `Đã kết nối · Cập nhật lần cuối: ${lastSyncAt ? lastSyncLabel(lastSyncAt, now?.getTime() ?? lastSyncAt) : "chưa có"}`;
+  const description =
+    allowed === false
+      ? GMAIL_COPY.locked
+      : allowed === undefined || !loaded
+        ? GMAIL_COPY.checking
+        : !connected
+          ? GMAIL_COPY.settingsOff
+          : reauth
+            ? `${GMAIL_COPY.reauthTitle} · ${GMAIL_COPY.reauthBody}`
+            : busy
+              ? GMAIL_COPY.fetching
+              : `Đã kết nối · Cập nhật lần cuối: ${lastSyncAt ? lastSyncLabel(lastSyncAt, now?.getTime() ?? lastSyncAt) : "chưa có"}`;
 
   return (
     <SettingRow id="nx-r-gm" title="Gmail" description={<span role="status">{description}</span>}>
-      {loaded && !connected && (
+      {allowed === false && (
+        <Button variant="primary" disabled aria-describedby="nx-r-gm-desc" className="gap-2 px-4">
+          <Icon d={GMAIL_ICONS.lock} size={16} />
+          {GMAIL_COPY.connectButton}
+        </Button>
+      )}
+      {allowed === true && loaded && !connected && (
         <Button variant="primary" aria-describedby="nx-r-gm-desc" className="px-4" onClick={connect}>
           {GMAIL_COPY.connectButton}
         </Button>
       )}
-      {loaded && reauth && (
+      {allowed === true && loaded && reauth && (
         <>
           <Button variant="primary" aria-describedby="nx-r-gm-desc" className="px-4" onClick={connect}>
             {GMAIL_COPY.reconnect}
@@ -53,7 +66,7 @@ export function GmailRow() {
           </Button>
         </>
       )}
-      {loaded && connected && !reauth && (
+      {allowed === true && loaded && connected && !reauth && (
         <>
           <Button aria-describedby="nx-r-gm-desc" disabled={busy} onClick={sync}>
             {busy ? GMAIL_COPY.syncing : GMAIL_COPY.sync}
