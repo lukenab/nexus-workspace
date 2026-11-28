@@ -18,7 +18,7 @@ const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADM
 
 function Tile({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col gap-1 rounded-card border border-card-line bg-card px-4 py-3.5">
+    <div className="flex flex-col gap-1">
       <span className="text-[13px] font-semibold text-muted">{label}</span>
       <span className="text-[30px] leading-none font-extrabold tabular-nums">{value}</span>
     </div>
@@ -75,117 +75,105 @@ export function AdminPage() {
     );
   }
 
-  const { stats, people, signupMode, gmailOn, ownerEmail } = overview.data;
+  const { stats, people, ownerEmail } = overview.data;
   const statusOf = (p: AdminPerson) => (p.joinedAt ? ADMIN_COPY.status.here : ADMIN_COPY.status.waiting);
 
   return (
-    <div className="nx-scroll flex min-h-0 flex-col gap-4 overflow-y-auto">
-      <section aria-label="Số liệu" className="glass flex flex-col gap-3 px-[22px] py-5">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-          <Tile label={ADMIN_COPY.tiles.total} value={stats.total} />
-          <Tile label={ADMIN_COPY.tiles.joined7d} value={stats.joined7d} />
-          <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} />
-          <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} />
-          <Tile label={ADMIN_COPY.tiles.active30d} value={stats.active30d} />
-        </div>
-        <p className="m-0 text-[13px] leading-normal text-muted">{ADMIN_COPY.tilesNote}</p>
-        <dl className="m-0 flex flex-wrap gap-x-8 gap-y-1 text-sm">
-          <div className="flex gap-2">
-            <dt className="text-muted">{ADMIN_COPY.modeLabel}:</dt>
-            <dd className="m-0 font-bold" title={ADMIN_COPY.modeHint}>
-              {ADMIN_COPY.mode[signupMode]}
-            </dd>
+    <div className="nx-scroll flex min-h-0 flex-col overflow-y-auto">
+      <div className="glass flex flex-col divide-y divide-card-line">
+        <section aria-label="Số liệu" className="px-[22px] py-5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-4">
+            <Tile label={ADMIN_COPY.tiles.total} value={stats.total} />
+            <Tile label={ADMIN_COPY.tiles.joined7d} value={stats.joined7d} />
+            <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} />
+            <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} />
+            <Tile label={ADMIN_COPY.tiles.active30d} value={stats.active30d} />
           </div>
-          <div className="flex gap-2">
-            <dt className="text-muted">{ADMIN_COPY.gmailLabel}:</dt>
-            <dd className="m-0 font-bold">{gmailOn ? ADMIN_COPY.gmailOn : ADMIN_COPY.gmailOff}</dd>
-          </div>
-        </dl>
-      </section>
+        </section>
 
-      <section aria-labelledby="nx-ad-invite" className="glass flex flex-col gap-3 px-[22px] py-5">
-        <h2 id="nx-ad-invite" className="m-0 text-lg font-extrabold">
-          {ADMIN_COPY.inviteTitle}
-        </h2>
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-[220px] flex-[2_1_220px] flex-col gap-1.5 text-[13px] font-bold">
-            {ADMIN_COPY.inviteEmail}
-            <input type="email" required value={email} maxLength={254} onChange={(e) => (setEmail(e.target.value), setFormError(""))} aria-invalid={formError !== ""} autoComplete="off" className={FIELD} />
-          </label>
-          <label className="flex min-w-[160px] flex-[1_1_160px] flex-col gap-1.5 text-[13px] font-bold">
-            {ADMIN_COPY.inviteNote}
-            <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className={FIELD} />
-          </label>
-          <Switch checked={gmailBeta} onCheckedChange={setGmailBeta} className="gap-2.5">
-            <span className="text-sm font-semibold">{ADMIN_COPY.inviteGmail}</span>
-          </Switch>
-          <Button type="submit" variant="primary" disabled={invite.isPending || email.trim() === ""}>
-            {ADMIN_COPY.inviteButton}
-          </Button>
-        </form>
-        {formError && (
-          <p role="alert" className="m-0 text-[13px] text-danger">
-            {formError}
-          </p>
-        )}
-      </section>
+        <section aria-labelledby="nx-ad-invite" className="flex flex-col gap-3 px-[22px] py-5">
+          <h2 id="nx-ad-invite" className="m-0 text-lg font-extrabold">
+            {ADMIN_COPY.inviteTitle}
+          </h2>
+          <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+            <label className="flex min-w-[220px] flex-[2_1_220px] flex-col gap-1.5 text-[13px] font-bold">
+              {ADMIN_COPY.inviteEmail}
+              <input type="email" required value={email} maxLength={254} onChange={(e) => (setEmail(e.target.value), setFormError(""))} aria-invalid={formError !== ""} autoComplete="off" className={FIELD} />
+            </label>
+            <label className="flex min-w-[160px] flex-[1_1_160px] flex-col gap-1.5 text-[13px] font-bold">
+              {ADMIN_COPY.inviteNote}
+              <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className={FIELD} />
+            </label>
+            <Switch checked={gmailBeta} onCheckedChange={setGmailBeta} className="gap-2.5">
+              <span className="text-sm font-semibold">{ADMIN_COPY.inviteGmail}</span>
+            </Switch>
+            <Button type="submit" variant="primary" disabled={invite.isPending || email.trim() === ""}>
+              {ADMIN_COPY.inviteButton}
+            </Button>
+          </form>
+          {formError && (
+            <p role="alert" className="m-0 text-[13px] text-danger">
+              {formError}
+            </p>
+          )}
+        </section>
 
-      <section aria-labelledby="nx-ad-people" className="glass flex flex-col gap-2 px-[22px] py-5">
-        <h2 id="nx-ad-people" className="m-0 text-lg font-extrabold">
-          {ADMIN_COPY.peopleTitle} <span className="text-sm font-semibold text-muted tabular-nums">({people.length})</span>
-        </h2>
-        <p className="m-0 text-[13px] text-muted">{ADMIN_COPY.removeNote}</p>
-        {people.length === 0 ? (
-          <p className="m-0 py-4 text-sm text-muted">{ADMIN_COPY.empty}</p>
-        ) : (
-          <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
-            {people.map((p) => {
-              const isOwner = p.email === ownerEmail;
-              return (
-                <li key={p.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                  <div className="min-w-0 flex-[1_1_240px]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="min-w-0 truncate text-sm font-bold">{p.email}</span>
-                      {isOwner && <span className="rounded-pill bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">{ADMIN_COPY.owner}</span>}
+        <section aria-labelledby="nx-ad-people" className="flex flex-col gap-2 px-[22px] py-5">
+          <h2 id="nx-ad-people" className="m-0 text-lg font-extrabold">
+            {ADMIN_COPY.peopleTitle} <span className="text-sm font-semibold text-muted tabular-nums">({people.length})</span>
+          </h2>
+          {people.length === 0 ? (
+            <p className="m-0 py-4 text-sm text-muted">{ADMIN_COPY.empty}</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
+              {people.map((p) => {
+                const isOwner = p.email === ownerEmail;
+                return (
+                  <li key={p.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                    <div className="min-w-0 flex-[1_1_240px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 truncate text-sm font-bold">{p.email}</span>
+                        {isOwner && <span className="rounded-pill bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">{ADMIN_COPY.owner}</span>}
+                      </div>
+                      {p.note && <div className="mt-0.5 truncate text-[13px] text-muted">{p.note}</div>}
                     </div>
-                    {p.note && <div className="mt-0.5 truncate text-[13px] text-muted">{p.note}</div>}
-                  </div>
-                  <div className="flex-[0_0_200px] text-[13px]">
-                    <div className={cn("font-semibold", p.joinedAt ? "text-ink" : "text-muted")}>{statusOf(p)}</div>
-                    {!p.listed && !isOwner && <div className="text-muted">{ADMIN_COPY.status.unlisted}</div>}
-                    <div className="text-muted tabular-nums">
-                      {ADMIN_COPY.columns.seen}: {p.lastSeenAt ? dateTimeText(p.lastSeenAt) : ADMIN_COPY.never}
+                    <div className="flex-[0_0_200px] text-[13px]">
+                      <div className={cn("font-semibold", p.joinedAt ? "text-ink" : "text-muted")}>{statusOf(p)}</div>
+                      {!p.listed && !isOwner && <div className="text-muted">{ADMIN_COPY.status.unlisted}</div>}
+                      <div className="text-muted tabular-nums">
+                        {ADMIN_COPY.columns.seen}: {p.lastSeenAt ? dateTimeText(p.lastSeenAt) : ADMIN_COPY.never}
+                      </div>
                     </div>
-                  </div>
-                  <div className="ml-auto flex max-w-full flex-[0_1_300px] items-center justify-end gap-3">
-                  {p.listed ? (
-                    <>
-                      <Switch
-                        checked={p.gmailBeta}
-                        onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })}
-                        aria-label={ADMIN_COPY.gmailToggle(p.email)}
-                        className="gap-2"
-                      >
-                        <span className="text-[13px] font-semibold">{ADMIN_COPY.columns.gmail}</span>
-                      </Switch>
-                      {!isOwner && (
-                        <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)}>
-                          {ADMIN_COPY.remove}
-                        </Button>
-                      )}
-                    </>
-                  ) : isOwner ? null : (
-                    <Button size="sm" disabled={invite.isPending} aria-label={ADMIN_COPY.addFor(p.email)} onClick={() => invite.mutate({ email: p.email })}>
-                      {ADMIN_COPY.addToList}
-                    </Button>
-                  )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                    <div className="ml-auto flex max-w-full flex-[0_1_300px] items-center justify-end gap-3">
+                    {p.listed ? (
+                      <>
+                        <Switch
+                          checked={p.gmailBeta}
+                          onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })}
+                          aria-label={ADMIN_COPY.gmailToggle(p.email)}
+                          className="gap-2"
+                        >
+                          <span className="text-[13px] font-semibold">{ADMIN_COPY.columns.gmail}</span>
+                        </Switch>
+                        {!isOwner && (
+                          <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)}>
+                            {ADMIN_COPY.remove}
+                          </Button>
+                        )}
+                      </>
+                    ) : isOwner ? null : (
+                      <Button size="sm" disabled={invite.isPending} aria-label={ADMIN_COPY.addFor(p.email)} onClick={() => invite.mutate({ email: p.email })}>
+                        {ADMIN_COPY.addToList}
+                      </Button>
+                    )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
