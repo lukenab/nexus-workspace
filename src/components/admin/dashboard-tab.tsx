@@ -82,49 +82,42 @@ export function DashboardTab({ stats, people, feedback, onOpenFeedback }: { stat
         <p className="m-0 px-[22px] py-5 text-sm text-muted">{DASHBOARD_COPY.loading}</p>
       ) : (
         <>
-          <section aria-labelledby="nx-db-signups" className="flex flex-col gap-3 px-[22px] py-5 [--lr-accent:var(--accent)] dark:[--lr-accent:var(--focus)]">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 id="nx-db-signups" className="m-0 text-lg font-extrabold">
-                {DASHBOARD_COPY.signupsTitle} <span className="text-sm font-semibold text-muted">{DASHBOARD_COPY.signupsRange}</span>
-              </h2>
-              <span className="text-[13px] text-muted tabular-nums">{DASHBOARD_COPY.signupsSum(d7, d30)}</span>
-            </div>
-            <BarChart bars={bars} max={peak} summary={DASHBOARD_COPY.signupsSummary(d30, peak)} />
-          </section>
+          <div className="grid divide-y divide-card-line md:grid-cols-2 md:divide-x md:divide-y-0">
+            <section aria-labelledby="nx-db-signups" className="flex min-w-0 flex-col gap-3 px-[22px] py-5 [--lr-accent:var(--accent)] dark:[--lr-accent:var(--focus)]">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 id="nx-db-signups" className="m-0 text-lg font-extrabold">
+                  {DASHBOARD_COPY.signupsTitle} <span className="text-sm font-semibold text-muted">{DASHBOARD_COPY.signupsRange}</span>
+                </h2>
+                <span className="text-[13px] text-muted tabular-nums">{DASHBOARD_COPY.signupsSum(d7, d30)}</span>
+              </div>
+              <BarChart bars={bars} max={peak} summary={DASHBOARD_COPY.signupsSummary(d30, peak)} />
+            </section>
 
-          <section aria-labelledby="nx-db-usage" className="flex flex-col gap-2 px-[22px] py-5 [--lr-accent:var(--accent)] dark:[--lr-accent:var(--focus)]">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <section aria-labelledby="nx-db-usage" className="flex min-w-0 flex-col gap-1 px-[22px] py-5 [--lr-accent:var(--accent)] dark:[--lr-accent:var(--focus)]">
               <h2 id="nx-db-usage" className="m-0 text-lg font-extrabold">
                 {DASHBOARD_COPY.usageTitle}
               </h2>
-              <span className="text-[13px] text-muted">{DASHBOARD_COPY.usageHint}</span>
-            </div>
-            <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
-              {usage.map((u) => {
-                const f = DASHBOARD_COPY.features[u.feature];
-                return (
-                  <li key={u.feature} className="flex flex-col gap-1.5 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
+              <p className="m-0 mb-1 text-xs leading-snug text-muted">{DASHBOARD_COPY.usageHint}</p>
+              <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
+                {usage.map((u) => {
+                  const f = DASHBOARD_COPY.features[u.feature];
+                  return (
+                    <li key={u.feature} title={`${f.label}: ${DASHBOARD_COPY.peopleOf(u.people, stats.total)}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5">
                       <span className="text-sm font-bold">{f.label}</span>
-                      <span className="text-sm tabular-nums">
+                      <Meter ratio={stats.total > 0 ? u.people / stats.total : 0} />
+                      <span className="min-w-[6.5rem] text-right text-sm whitespace-nowrap tabular-nums">
                         <strong className="font-extrabold">{amount(u.feature, u.total)}</strong>
-                        {u.feature !== "focus" && <span className="ml-1.5 text-xs text-muted">{f.unit}</span>}
-                      </span>
-                    </div>
-                    <Meter ratio={stats.total > 0 ? u.people / stats.total : 0} />
-                    <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted tabular-nums">
-                      <span>{DASHBOARD_COPY.peopleOf(u.people, stats.total)}</span>
-                      {u.last7d > 0 && (
-                        <span>
-                          +{amount(u.feature, u.last7d)} {DASHBOARD_COPY.weekLabel}
+                        {u.last7d > 0 && <span className="ml-1.5 text-xs text-muted">+{amount(u.feature, u.last7d)}</span>}
+                        <span className="sr-only">
+                          , {DASHBOARD_COPY.peopleOf(u.people, stats.total)}, {u.last7d} {DASHBOARD_COPY.weekLabel}
                         </span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
         </>
       )}
 

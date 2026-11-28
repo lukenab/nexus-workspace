@@ -37,7 +37,7 @@ export const DASHBOARD_COPY = {
   signupsSummary: (d30: number, peak: number) => `Biểu đồ cột: ${d30} tài khoản mới trong 30 ngày, nhiều nhất ${peak} một ngày.`,
   signupsTip: (n: number) => `${n} tài khoản mới`,
   usageTitle: "Mức dùng từng tính năng",
-  usageHint: "Xếp theo số người đang dùng.",
+  usageHint: "Thanh: số người đang dùng so với tổng người dùng. Số: tổng, và phần tăng trong 7 ngày qua. Xếp theo số người dùng.",
   weekLabel: "7 ngày qua",
   features: {
     tasks: { label: "Việc", unit: "việc" },
