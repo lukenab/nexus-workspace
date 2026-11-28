@@ -86,7 +86,7 @@ const HEADLINES: Record<DayMode, Record<DayBand | "none", readonly string[]>> = 
   },
   evening: {
     none: ["Hôm nay yên ắng. Mai bắt đầu lại nhé.", "Một ngày nghỉ cũng không sao."],
-    start: ["Hôm nay chưa được nhiều, mai làm lại nhé.", "Ngày chưa như ý, nhưng bạn vẫn còn mai."],
+    start: ["Hôm nay nhẹ nhàng thôi. Mai làm tiếp nhé.", "Ngày chưa như ý, nhưng bạn vẫn còn mai."],
     ok: ["Một ngày ổn. Còn vài việc để mai.", "Hôm nay khá ổn, nghỉ ngơi thôi."],
     good: ["Một ngày tốt!", "Hôm nay bạn làm tốt lắm."],
     great: ["Một ngày xuất sắc!", "Hôm nay bạn làm được rất nhiều, nghỉ ngơi xứng đáng."],
