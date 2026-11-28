@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { DashboardTab } from "@/components/admin/dashboard-tab";
 import { FeedbackSection } from "@/components/admin/feedback-section";
 import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -14,27 +15,16 @@ import { ApiClientError } from "@/lib/api/client";
 import { useUi } from "@/stores/ui-store";
 
 const QUERY_KEY = ["admin-overview"];
-type AdminTab = "users" | "feedback";
+type AdminTab = "dashboard" | "users" | "feedback";
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
-
-/** One number on its own card (like the numbers of Nhìn lại): the label, the number, and a smaller line with what goes with it. */
-function Tile({ label, value, sub }: { label: string; value: number; sub: string }) {
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-card border border-card-line bg-card p-3.5">
-      <span className="text-[13px] font-bold text-muted">{label}</span>
-      <span className="text-[26px] leading-tight font-extrabold tabular-nums">{value}</span>
-      <span className="text-[12.5px] leading-snug text-muted">{sub}</span>
-    </div>
-  );
-}
 
 /** The owner's page: how many people there are, how many were here lately, and who may use the Gmail trial and Spotify. */
 export function AdminPage() {
   const notify = useUi((s) => s.notify);
   const qc = useQueryClient();
   const overview = useQuery({ queryKey: QUERY_KEY, queryFn: fetchAdminOverview, retry: false, refetchOnWindowFocus: true });
-  const [tab, setTab] = useState<AdminTab>("users");
+  const [tab, setTab] = useState<AdminTab>("dashboard");
   // the same query as the list on the Góp ý tab (one request): here it gives the number of messages still new, shown on the tab
   const feedback = useQuery({ queryKey: ["admin-feedback"], queryFn: fetchAdminFeedback, retry: false, refetchOnWindowFocus: true });
   const refresh = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
@@ -64,6 +54,9 @@ export function AdminPage() {
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as AdminTab)} className="nx-scroll flex min-h-0 flex-col gap-3 overflow-y-auto">
       <TabsList aria-label={ADMIN_COPY.tabsLabel} className="flex w-fit gap-0.5 rounded-[20px] border border-card-line bg-card p-[3px]">
+        <TabsTrigger value="dashboard" className="min-h-[34px] w-auto gap-0 rounded-[17px] px-4 text-[13px] font-bold">
+          {ADMIN_COPY.tabs.dashboard}
+        </TabsTrigger>
         <TabsTrigger value="users" className="min-h-[34px] w-auto gap-0 rounded-[17px] px-4 text-[13px] font-bold">
           {ADMIN_COPY.tabs.users}
         </TabsTrigger>
@@ -73,13 +66,11 @@ export function AdminPage() {
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="users" className="glass flex flex-col divide-y divide-card-line">
-        <section aria-label="Số liệu" className="grid grid-cols-1 gap-3 px-[22px] py-5 sm:grid-cols-3">
-          <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
-          <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
-          <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} sub={ADMIN_COPY.tiles.active7dSub(stats.active30d)} />
-        </section>
+      <TabsContent value="dashboard" className="glass flex flex-col divide-y divide-card-line">
+        <DashboardTab stats={stats} people={people} feedback={feedback.data ?? []} onOpenFeedback={() => setTab("feedback")} />
+      </TabsContent>
 
+      <TabsContent value="users" className="glass flex flex-col divide-y divide-card-line">
         <section aria-labelledby="nx-ad-people" className="flex flex-col gap-2 px-[22px] py-5">
           <h2 id="nx-ad-people" className="m-0 text-lg font-extrabold">
             {ADMIN_COPY.peopleTitle} <span className="text-sm font-semibold text-muted tabular-nums">({people.length})</span>

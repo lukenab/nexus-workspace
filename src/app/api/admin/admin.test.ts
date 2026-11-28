@@ -8,6 +8,7 @@ vi.mock("@/db/client", () => ({ getDb: () => dbRef.db, databaseConfigured: () =>
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
 import { POST as addRoute } from "@/app/api/admin/guests/route";
+import { GET as dashboardRoute } from "@/app/api/admin/dashboard/route";
 import { GET as overviewRoute } from "@/app/api/admin/overview/route";
 import { GET as meRoute } from "@/app/api/me/route";
 import { adminPeople, adminStats } from "@/db/repos/admin";
@@ -140,6 +141,43 @@ describe("last seen and the numbers", () => {
     const res = await overviewRoute(req("GET", "/api/admin/overview"));
     expect(res.status).toBe(200);
     expect(await json(res)).toMatchObject({ ownerEmail: "boss@example.com", stats: { total: 2 } });
+  });
+
+  it("the dashboard counts new accounts per day and the use of each feature, over every account, without reading anything they wrote", async () => {
+    const today = sql`(now() at time zone 'Asia/Ho_Chi_Minh')::date`;
+    await asOwnerDb(async () => {
+      await t.raw.execute(sql`update users set created_at = now() - interval '3 days' where id = ${MEMBER}`);
+      await t.raw.execute(sql`insert into plan_tasks (user_id) values (${MEMBER}), (${MEMBER})`);
+      await t.raw.execute(sql`update plan_tasks set created_at = now() - interval '10 days' where user_id = ${MEMBER} and id = (select id from plan_tasks where user_id = ${MEMBER} limit 1)`);
+      await t.raw.execute(sql`insert into notes (user_id) values (${MEMBER}), (${MEMBER}), (${OWNER})`);
+      await t.raw.execute(sql`insert into habits (user_id, name, color, days) values (${OWNER}, 'x', '#ffffff', '{0}')`);
+      await t.raw.execute(sql`insert into focus_tally (user_id, day, minutes) values (${MEMBER}, ${today}, 25), (${MEMBER}, ${today} - 8, 30)`);
+      await t.raw.execute(sql`insert into review_tally (user_id, day, n, "right") values (${MEMBER}, ${today}, 10, 7)`);
+    });
+    const res = await dashboardRoute(req("GET", "/api/admin/dashboard"));
+    expect(res.status).toBe(200);
+    const { signups, usage } = await json(res);
+    expect(signups).toHaveLength(30);
+    expect(signups.reduce((sum: number, d: { n: number }) => sum + d.n, 0)).toBe(2);
+    expect(signups[29].n).toBe(1); // the owner, today
+    expect(signups[26].n).toBe(1); // the member, three days ago
+    const by = (f: string) => usage.find((u: { feature: string }) => u.feature === f);
+    expect(by("tasks")).toEqual({ feature: "tasks", total: 2, last7d: 1, people: 1 });
+    expect(by("notes")).toEqual({ feature: "notes", total: 3, last7d: 3, people: 2 });
+    expect(by("habits")).toEqual({ feature: "habits", total: 1, last7d: 1, people: 1 });
+    expect(by("decks")).toEqual({ feature: "decks", total: 0, last7d: 0, people: 0 });
+    expect(by("focus")).toEqual({ feature: "focus", total: 55, last7d: 25, people: 1 });
+    expect(by("review")).toEqual({ feature: "review", total: 10, last7d: 10, people: 1 });
+    await asOwnerDb(async () => {
+      for (const table of ["plan_tasks", "notes", "habits", "focus_tally", "review_tally"]) await t.raw.execute(sql.raw(`delete from ${table}`));
+    });
+  });
+
+  it("only the owner reads the dashboard", async () => {
+    as(MEMBER);
+    expect((await dashboardRoute(req("GET", "/api/admin/dashboard"))).status).toBe(403);
+    as(null);
+    expect((await dashboardRoute(req("GET", "/api/admin/dashboard"))).status).toBe(401);
   });
 
   it("the app role cannot read the functions' tables directly", async () => {

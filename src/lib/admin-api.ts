@@ -1,10 +1,13 @@
 import { apiFetch } from "@/lib/api/client";
 import type { AdminPerson, AdminStats } from "@/db/repos/admin";
 import type { FeedbackCategory, FeedbackStatus } from "@/config/feedback";
+import type { AdminSignup, AdminUsage } from "@/db/repos/admin";
 import type { FeedbackItem } from "@/db/repos/feedback";
 
 export type AdminOverview = { stats: AdminStats; people: AdminPerson[]; gmailOn: boolean; ownerEmail: string };
 
+export type AdminDashboard = { signups: AdminSignup[]; usage: AdminUsage[] };
+export const fetchAdminDashboard = () => apiFetch<AdminDashboard>("/api/admin/dashboard");
 export const fetchAdminOverview = () => apiFetch<AdminOverview>("/api/admin/overview");
 export const setGuestAccess = (input: { email: string; gmailBeta?: boolean; spotify?: boolean }) => apiFetch("/api/admin/guests", { method: "POST", body: input });
 
