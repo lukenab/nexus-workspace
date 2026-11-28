@@ -19,7 +19,6 @@ export const DAY_MORNING_UNTIL = 11;
 export const DAY_AFTERNOON_UNTIL = 18;
 
 export const DAY_COPY = {
-  subtitle: { morning: "Kế hoạch hôm nay", afternoon: "Giữa ngày", evening: "Tổng kết hôm nay" },
   partLabels: { tasks: "Việc", habits: "Thói quen", learn: "Ôn tập", focus: "Tập trung" },
   scoreLabel: "Điểm ngày",
   noScore: "Chưa có điểm",
