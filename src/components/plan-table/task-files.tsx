@@ -1,0 +1,192 @@
+"use client";
+
+import { useRef, useState, type DragEvent } from "react";
+import { Icon } from "@/components/icon";
+import { Button } from "@/components/ui/button";
+import { PLAN_ICONS } from "@/config/plan";
+import { TASK_FILE_ACCEPT, TASK_FILE_COPY, TASK_FILE_MAX_BYTES, TASK_FILES_MAX } from "@/config/task-files";
+import { useDatabaseOn } from "@/hooks/use-database-on";
+import { useTaskFiles } from "@/hooks/use-task-files";
+import { ApiClientError } from "@/lib/api/client";
+import { fileSizeText } from "@/lib/file-size";
+import { openTaskFile, removeTaskFile, uploadTaskFile, type TaskFile } from "@/lib/task-files-api";
+import { cn } from "@/lib/utils";
+import { useUi } from "@/stores/ui-store";
+
+const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : TASK_FILE_COPY.failed);
+
+/**
+ * "Tệp đính kèm" of the task dialog: the files of the task (open one, remove one), and a drop zone: drag files on it, or "Thêm tệp".
+ * The files go straight to the private bucket (lib/task-files-api.ts). Without a server there is nowhere to keep them, and it says so.
+ */
+export function TaskFiles({ taskId }: { taskId: string }) {
+  const hasServer = useDatabaseOn();
+  const notify = useUi((s) => s.notify);
+  const { files, loading, error, refresh } = useTaskFiles(taskId);
+  const [sending, setSending] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const depth = useRef(0);
+
+  const add = async (list: File[]) => {
+    let count = files.length;
+    for (const file of list) {
+      if (count >= TASK_FILES_MAX) {
+        notify(TASK_FILE_COPY.full);
+        break;
+      }
+      if (file.size > TASK_FILE_MAX_BYTES) {
+        notify(TASK_FILE_COPY.tooBig(file.name));
+        continue;
+      }
+      setSending((s) => [...s, file.name]);
+      try {
+        await uploadTaskFile(file, taskId);
+        count++;
+        notify(TASK_FILE_COPY.added(file.name));
+        await refresh();
+      } catch (e) {
+        notify(errorText(e));
+      } finally {
+        setSending((s) => s.filter((n, i) => i !== s.indexOf(file.name)));
+      }
+    }
+  };
+
+  const remove = async (file: TaskFile) => {
+    setConfirming(null);
+    try {
+      await removeTaskFile(file.id);
+      notify(TASK_FILE_COPY.removed(file.name));
+      await refresh();
+    } catch (e) {
+      notify(errorText(e));
+    }
+  };
+
+  const open = async (file: TaskFile) => {
+    try {
+      await openTaskFile(file.id);
+    } catch (e) {
+      notify(errorText(e));
+    }
+  };
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    depth.current = 0;
+    setDragging(false);
+    void add(Array.from(e.dataTransfer.files));
+  };
+
+  if (!hasServer) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-dashed border-card-line px-3.5 py-2.5 text-[13px] text-muted">
+        <Icon d={PLAN_ICONS.clip} size={15} className="shrink-0" />
+        <span>
+          <strong className="font-bold text-ink">{TASK_FILE_COPY.title}</strong> · {TASK_FILE_COPY.signIn}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label={TASK_FILE_COPY.title}
+      onDragEnter={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        depth.current++;
+        setDragging(true);
+      }}
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDragLeave={() => {
+        depth.current = Math.max(0, depth.current - 1);
+        if (depth.current === 0) setDragging(false);
+      }}
+      onDrop={onDrop}
+      className={cn("flex flex-col gap-2 rounded-xl border border-dashed px-3.5 py-3 transition-colors motion-reduce:transition-none", dragging ? "border-accent bg-hover" : "border-card-line")}
+    >
+      <div className="flex items-center gap-2">
+        <h3 className="m-0 flex min-w-0 flex-auto items-center gap-1.5 text-sm font-extrabold">
+          <Icon d={PLAN_ICONS.clip} size={15} className="shrink-0" />
+          {TASK_FILE_COPY.title}
+          <span className="font-semibold text-muted tabular-nums">{files.length}</span>
+        </h3>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept={TASK_FILE_ACCEPT}
+          aria-label={TASK_FILE_COPY.pick}
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            void add(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        <Button size="sm" onClick={() => picker.current?.click()} disabled={files.length >= TASK_FILES_MAX} className="px-3.5 text-[13px] font-bold">
+          {TASK_FILE_COPY.add}
+        </Button>
+      </div>
+
+      {dragging ? (
+        <p className="m-0 py-3 text-center text-sm font-semibold text-accent dark:text-focus">{TASK_FILE_COPY.drop}</p>
+      ) : (
+        <>
+          {loading && <p className="m-0 text-[13px] text-muted">{TASK_FILE_COPY.loading}</p>}
+          {error && (
+            <p role="alert" className="m-0 text-[13px] text-danger">
+              {TASK_FILE_COPY.loadError}
+            </p>
+          )}
+          {(files.length > 0 || sending.length > 0) && (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {files.map((file) => (
+                <li key={file.id} className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className="grid h-6 min-w-9 shrink-0 place-items-center rounded-md bg-track px-1.5 text-[10.5px] font-extrabold tracking-[.04em] text-muted">
+                    {file.ext}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void open(file)}
+                    title={TASK_FILE_COPY.open(file.name)}
+                    aria-label={TASK_FILE_COPY.open(file.name)}
+                    className="min-h-9 min-w-0 flex-auto cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-semibold text-ink hover:underline"
+                  >
+                    {file.name}
+                  </button>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{fileSizeText(file.sizeBytes)}</span>
+                  {confirming === file.id ? (
+                    <Button size="sm" variant="danger" autoFocus onClick={() => void remove(file)} onBlur={() => setConfirming(null)} className="px-3 text-xs font-bold">
+                      {TASK_FILE_COPY.confirmRemove}
+                    </Button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(file.id)}
+                      aria-label={TASK_FILE_COPY.remove(file.name)}
+                      title={TASK_FILE_COPY.remove(file.name)}
+                      className="grid size-9 shrink-0 place-items-center border-0 bg-transparent p-0 text-muted hover:text-ink"
+                    >
+                      <Icon d={PLAN_ICONS.close} size={13} />
+                    </button>
+                  )}
+                </li>
+              ))}
+              {sending.map((name, i) => (
+                <li key={`${name}-${i}`} role="status" className="flex items-center gap-2.5 text-[13px] text-muted">
+                  <span aria-hidden="true" className="size-3.5 shrink-0 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
+                  <span className="min-w-0 truncate">{TASK_FILE_COPY.sending(name)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!loading && files.length === 0 && sending.length === 0 && <p className="m-0 text-[13px] leading-snug text-muted">{TASK_FILE_COPY.hint}</p>}
+        </>
+      )}
+    </section>
+  );
+}

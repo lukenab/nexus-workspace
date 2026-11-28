@@ -376,6 +376,31 @@ export const documents = pgTable(
   ],
 );
 
+/** A file attached to a task in Kế hoạch (the file itself is in R2 under `storageKey`, like a document of Học tập). Goes with its task. */
+export const taskFiles = pgTable(
+  "task_files",
+  {
+    id: id(),
+    userId: owner(),
+    taskId: uuid("task_id").notNull(),
+    name: text("name").notNull(),
+    /** "PDF", "PPTX", "DOCX", "XLSX", "TXT" or "ẢNH". */
+    ext: text("ext").notNull(),
+    sizeBytes: integer("size_bytes").notNull().default(0),
+    storageKey: text("storage_key").notNull(),
+    /** 'uploading' until the browser says the file is there and the server has seen it, then 'ready'. */
+    status: text("status").notNull().default("uploading"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("task_files_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.taskId], foreignColumns: [planTasks.userId, planTasks.id], name: "task_files_task_fk" }).onDelete("cascade"),
+    index("task_files_user_idx").on(t.userId),
+    index("task_files_user_task_idx").on(t.userId, t.taskId),
+    check("task_files_status_check", sql`${t.status} in ('uploading', 'ready')`),
+  ],
+);
+
 /** How many items were reviewed, and how many remembered right, on one day for one subject (null = no subject): the numbers of Tiến độ. */
 export const reviewTally = pgTable(
   "review_tally",
@@ -475,4 +500,5 @@ export const USER_TABLES = [
   gmailConnections,
   gmailItems,
   feedback,
+  taskFiles,
 ] as const;

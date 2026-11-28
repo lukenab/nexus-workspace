@@ -112,6 +112,8 @@ export const setResyncHandler = core.setResync;
 export const pendingRequests = core.pending;
 export const hasUnsyncedChanges = core.unsynced;
 export const flush = core.flush;
+/** Waits until what the browser changed in the tasks has reached the server (a file can only be attached to a task the server has). */
+export const settleTasks = core.settle;
 export const startTaskSync = core.start;
 
 /** For tests: forgets everything the engine knows and stops its timers. */

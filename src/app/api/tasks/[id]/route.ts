@@ -1,9 +1,11 @@
 import { deleteTask, updateTask } from "@/db/repos/plans";
+import { taskFileKeys } from "@/db/repos/task-files";
 import { dbOrUnavailable } from "@/lib/api/db";
 import { ApiError } from "@/lib/api/errors";
 import { apiRoute } from "@/lib/api/route";
 import { parseBody, parseId } from "@/lib/api/schemas";
 import { patchTaskBody } from "@/lib/api/task-schemas";
+import { removeFilesQuietly } from "@/lib/object-store";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -22,7 +24,10 @@ export function PATCH(req: Request, { params }: Ctx) {
 export function DELETE(req: Request, { params }: Ctx) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
     const id = parseId((await params).id);
-    if (!(await deleteTask(dbOrUnavailable(), userId, id))) throw new ApiError("not_found");
+    const db = dbOrUnavailable();
+    const keys = await taskFileKeys(db, userId, [id]); // the rows go with the task; the files in the bucket go here
+    if (!(await deleteTask(db, userId, id))) throw new ApiError("not_found");
+    await removeFilesQuietly(keys);
     return { ok: true };
   });
 }

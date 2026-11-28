@@ -85,6 +85,29 @@ export const DOCUMENT_TYPES: Record<string, { ext: string; mime: string[] }> = {
 };
 export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
 
+/** What may be attached to a task: the document types and also Excel and plain text. Same size limit. */
+export const TASK_FILE_TYPES: Record<string, { ext: string; mime: string[] }> = {
+  ...DOCUMENT_TYPES,
+  xlsx: { ext: "XLSX", mime: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] },
+  txt: { ext: "TXT", mime: ["text/plain"] },
+};
+
+/** Removes files from the bucket without failing the caller: a file that cannot be removed now is left (and nothing points to it any more). Returns how many were removed. */
+export async function removeFilesQuietly(keys: string[]): Promise<number> {
+  if (keys.length === 0 || !objectStoreConfigured()) return 0;
+  const store = getObjectStore();
+  let n = 0;
+  for (const key of keys) {
+    try {
+      await store.remove(key);
+      n++;
+    } catch {
+      /* busy or not reachable: the file stays */
+    }
+  }
+  return n;
+}
+
 /** The key of a document in the bucket: always under the person's id, so nothing of one person can be named by another. The file name is made safe. */
 export function documentKey(userId: string, docId: string, name: string): string {
   const safe = name.normalize("NFKD").replace(/[^\w.-]+/g, "_").replace(/\.{2,}/g, ".").replace(/^\.+/, "").slice(-80) || "file";

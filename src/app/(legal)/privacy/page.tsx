@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <Ul>
           <li>Công việc và ghi chú cá nhân.</li>
           <li>Thói quen và hoạt động học tập.</li>
-          <li>Bộ thẻ học tập và tài liệu học tập do bạn tải lên.</li>
+          <li>Bộ thẻ học tập, tài liệu học tập và tệp đính kèm vào việc do bạn tải lên.</li>
           <li>Thời lượng tập trung và các thông tin liên quan.</li>
           <li>Cài đặt và tùy chọn cá nhân trong ứng dụng.</li>
           <li>Phản hồi bạn chủ động gửi cho Nexus qua mục Feedback Nexus (nội dung, trang bạn đang xem và thời điểm gửi).</li>
