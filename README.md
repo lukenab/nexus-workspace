@@ -90,8 +90,6 @@ drizzle/                      # SQL migrations
 docs/                         # setup guides and the design handoff
 ```
 
-> Screens still save to `localStorage`; the multi-user backend is built and tested, and is being connected screen by screen. More detail: [docs/structure.md](./docs/structure.md)
-
 ## 🚀 Quick start
 
 ```bash
@@ -127,11 +125,11 @@ Want to see your avatar here? Read the [structure and conventions guide](./docs/
 
 <div align="center">
 
-  Built with 💚 by <a href="https://github.com/lukenab">Luke</a>
+  Built by <a href="https://github.com/lukenab">Luke</a>
 
-  <b>Nexus</b>: plan, learn and unwind.
+  <b>Nexus</b>: plan, learn and unwind. Saigon lights on your mind.
 
   <a href="https://www.nexusworkspace.id.vn"><img src="https://img.shields.io/badge/VISIT-nexusworkspace.id.vn-FF6F61?style=for-the-badge&logo=vercel&logoColor=white" alt="Visit nexusworkspace.id.vn" /></a>
-  <img src="https://img.shields.io/github/stars/lukenab/nexus-workspace?style=for-the-badge&logo=github&label=STARS&color=1F6F78" alt="Stars" />
+
 
 </div>
