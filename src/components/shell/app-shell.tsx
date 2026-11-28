@@ -7,6 +7,7 @@ import { PomodoroDriver } from "@/components/providers/pomodoro-driver";
 import { StreakDriver } from "@/components/providers/streak-driver";
 import { FocusView } from "@/components/relax/focus-view";
 import { ScenicOverlay } from "@/components/shell/scenic-overlay";
+import { MobileNav } from "@/components/shell/mobile-nav";
 import { Sidebar } from "@/components/shell/sidebar";
 import { StreakBreakDialog } from "@/components/shell/streak-break-dialog";
 import { Toaster } from "@/components/shell/toaster";
@@ -86,7 +87,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       <div
         data-bg="1"
         onClick={onBackgroundClick}
-        className="relative flex h-full flex-wrap items-stretch gap-5 p-5"
+        className="relative flex h-full flex-wrap items-stretch gap-5 p-5 compact:pb-[calc(var(--bottom-nav-h)_+_20px)]"
       >
         <Sidebar />
         <main
@@ -103,6 +104,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
 
       {isRelax && <ScenicOverlay active={scenic} />}
       {isRelax && <FocusView />}
+      <MobileNav />
       <Toaster />
       <ArriveEffect />
       <PomodoroDriver />

@@ -101,3 +101,38 @@ export function deleteWithUndo(type: ArchiveType, id: string): boolean {
   });
   return true;
 }
+
+/** The same as archiveWithUndo for several tasks: one notice, and "Hoàn tác" puts them all back. Returns how many were put away. */
+export function archiveManyWithUndo(type: ArchiveType, ids: string[]): number {
+  const done = ids.filter((id) => archiveItem(type, id) !== null);
+  if (done.length === 0) return 0;
+  if (done.length === 1) {
+    const only = done[0];
+    useUi.getState().notify(ARCHIVE_COPY.archived(find(type, only)?.title ?? ""), ARCHIVE_UNDO_MS, { label: ARCHIVE_COPY.undo, run: () => void restoreItem(type, only) });
+    return 1;
+  }
+  useUi.getState().notify(ARCHIVE_COPY.archivedMany(done.length), ARCHIVE_UNDO_MS, { label: ARCHIVE_COPY.undo, run: () => done.forEach((id) => void restoreItem(type, id)) });
+  return done.length;
+}
+
+/** The same as deleteWithUndo for several tasks: one notice, and "Hoàn tác" puts them all back. Returns how many were deleted. */
+export function deleteManyWithUndo(type: ArchiveType, ids: string[]): number {
+  const gone: { id: string; wasLive: boolean; title: string }[] = [];
+  for (const id of ids) {
+    const wasLive = archiveItem(type, id) !== null;
+    const title = deleteItem(type, id);
+    if (title === null) {
+      if (wasLive) restoreItem(type, id);
+      continue;
+    }
+    gone.push({ id, wasLive, title });
+  }
+  if (gone.length === 0) return 0;
+  const undo = () =>
+    gone.forEach(({ id, wasLive }) => {
+      undoDelete(type, id);
+      if (wasLive) restoreItem(type, id);
+    });
+  useUi.getState().notify(gone.length === 1 ? ARCHIVE_COPY.removed(gone[0].title) : ARCHIVE_COPY.removedMany(gone.length), ARCHIVE_UNDO_MS, { label: ARCHIVE_COPY.undo, run: undo });
+  return gone.length;
+}

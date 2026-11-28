@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ARCHIVE_PURGE_AFTER_MS, ARCHIVE_UNDO_GRACE_MS } from "@/config/archive";
 import { isLive, live } from "@/lib/archive";
-import { archiveItem, archiveWithUndo, deleteItem, deleteWithUndo, purgeExpired, restoreItem, undoDelete } from "@/stores/archive-actions";
+import { archiveItem, archiveManyWithUndo, archiveWithUndo, deleteItem, deleteManyWithUndo, deleteWithUndo, purgeExpired, restoreItem, undoDelete } from "@/stores/archive-actions";
 import { useHabits, selectSelectedHabit } from "@/stores/habits-store";
 import { useLearn } from "@/stores/learn-store";
 import { useNotes } from "@/stores/notes-store";
@@ -140,5 +140,37 @@ describe("delete button of a page (a live item goes to Lưu trữ and is marked 
   });
   it("answers false for a note that is not there", () => {
     expect(deleteWithUndo("note", "nope")).toBe(false);
+  });
+});
+
+describe("several tasks at once (the bar under the plan table)", () => {
+  it("archives them all with one notice, and Hoàn tác brings them all back", () => {
+    expect(archiveManyWithUndo("task", ["t1", "t2", "nope"])).toBe(2);
+    expect(live(usePlan.getState().tasks)).toEqual([]);
+    const toast = useUi.getState().toast;
+    expect(toast?.message).toBe("Đã lưu trữ 2 việc");
+    toast?.action?.run();
+    expect(live(usePlan.getState().tasks).map((x) => x.id)).toEqual(["t1", "t2"]);
+  });
+  it("names the task when it is only one, and does nothing for tasks that are not there", () => {
+    expect(archiveManyWithUndo("task", ["t1"])).toBe(1);
+    expect(useUi.getState().toast?.message).toBe("Đã lưu trữ “t1”");
+    expect(archiveManyWithUndo("task", ["nope"])).toBe(0);
+  });
+  it("deletes them all with one notice, and Hoàn tác puts them back where they were", () => {
+    expect(deleteManyWithUndo("task", ["t1", "t2"])).toBe(2);
+    expect(live(usePlan.getState().tasks)).toEqual([]);
+    expect(usePlan.getState().tasks.every((x) => x.deletedAt)).toBe(true);
+    const toast = useUi.getState().toast;
+    expect(toast?.message).toBe("Đã xóa 2 việc");
+    toast?.action?.run();
+    expect(usePlan.getState().tasks.map((x) => [x.archivedAt ?? null, x.deletedAt ?? null])).toEqual([[null, null], [null, null]]);
+  });
+  it("a task that is already in Lưu trữ can be deleted too, and Hoàn tác leaves it there; one that is not there is skipped", () => {
+    archiveItem("task", "t1", NOW);
+    expect(deleteManyWithUndo("task", ["t1", "nope"])).toBe(1);
+    useUi.getState().toast?.action?.run();
+    expect(usePlan.getState().tasks.find((x) => x.id === "t1")).toMatchObject({ deletedAt: null });
+    expect(usePlan.getState().tasks.find((x) => x.id === "t1")?.archivedAt).toBeTruthy();
   });
 });

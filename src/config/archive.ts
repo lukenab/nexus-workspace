@@ -52,6 +52,8 @@ export const ARCHIVE_COPY = {
   deleted: (title: string) => `Đã xóa vĩnh viễn “${title}”`,
   /** The delete button of a page: it can be undone for a few seconds, so it does not say "vĩnh viễn". */
   removed: (title: string) => `Đã xóa “${title}”`,
+  archivedMany: (n: number) => `Đã lưu trữ ${n} việc`,
+  removedMany: (n: number) => `Đã xóa ${n} việc`,
   undo: "Hoàn tác",
   action: "Lưu trữ",
 } as const;

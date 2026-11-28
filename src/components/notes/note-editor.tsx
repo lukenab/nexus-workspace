@@ -146,7 +146,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
         </aside>
       </div>
 
-      <div className="sticky bottom-0 z-[3] px-6 pt-1 pb-3">
+      <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
         <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onFormat={editing.format} onAttach={() => openPicker.current?.()} />
       </div>
     </div>

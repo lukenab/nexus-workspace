@@ -20,11 +20,26 @@ export const PLAN_COLUMNS: { id: PlanColumnId; label: string; min: number; max: 
   { id: "when", label: "Hạn chót", min: 112, max: 300, def: 150 },
   { id: "note", label: "Mô tả", min: 140, max: 900, def: 300 },
 ];
-/** Width of the first column (expand chevron + tick box). */
-export const PLAN_LEAD_COL = 84;
+/** Width of the first column (select box + expand chevron). */
+export const PLAN_LEAD_COL = 72;
 /** Arrow-key resize steps (px), plain and with Shift. */
 export const COLUMN_STEP = 10;
 export const COLUMN_STEP_BIG = 40;
+
+/** The bar that appears under the table when rows are selected (like the one in Jira). */
+export const SELECTION_COPY = {
+  label: "Việc đã chọn",
+  count: (n: number) => `${n} việc đã chọn`,
+  done: "Hoàn thành",
+  doneMany: (n: number) => `Đã hoàn thành ${n} việc`,
+  archive: "Lưu trữ",
+  remove: "Xóa",
+  clear: "Bỏ chọn",
+  select: (title: string) => `Chọn: ${title}`,
+  deselect: (title: string) => `Bỏ chọn: ${title}`,
+  all: "Chọn tất cả",
+  none: "Bỏ chọn tất cả",
+} as const;
 
 export const PLAN_FILTERS: { id: PlanFilter; label: string }[] = [
   { id: "all", label: "Tất cả" },
