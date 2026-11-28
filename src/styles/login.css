@@ -1,6 +1,7 @@
 /* Sign-in screen (/login). Colors come from the app tokens (tokens.css); the few login-only ones live on .lg-root.
-   Motion: the intro runs once (about 2.2 s); state is carried by data-attributes, never inline style. Parallax and the
-   glow position are the only inline values (they follow the pointer). */
+   Motion: the intro runs once (about 1.3 s) and only fades and scales (nothing here animates a blur or a filter, which is what
+   made mid-range devices stutter); state is carried by data-attributes, never inline style. The glow position is the only
+   inline value (it follows the pointer). */
 
 .lg-root {
   --lg-tile: rgb(31 111 120 / 0.1);
@@ -36,11 +37,7 @@
 
 /* ---- keyframes ---- */
 @keyframes lg-scene-in {
-  from { opacity: 0; filter: blur(16px); transform: scale(1.07); }
-  to { opacity: 1; filter: blur(0); transform: none; }
-}
-@keyframes lg-rise {
-  from { opacity: 0; transform: scaleY(0.5) translateY(18px); }
+  from { opacity: 0; transform: scale(1.04); }
   to { opacity: 1; transform: none; }
 }
 @keyframes lg-up {
@@ -69,29 +66,17 @@
   to { transform: none; opacity: 1; }
 }
 
-/* ---- scene: blurs into focus, then the skyline layers rise far → near ---- */
+/* ---- scene: fades in while it settles to its size ---- */
 .lg-sc {
   position: absolute;
   inset: -16px;
-  animation: lg-scene-in 1.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: lg-scene-in 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 .lg-zw,
 .lg-par {
   position: absolute;
   inset: 0;
 }
-.lg-par {
-  transform: scale(1.02); /* room for the parallax shift; the pointer handler overrides it */
-}
-.lg-se .nx-s1,
-.lg-se .nx-s2,
-.lg-se .nx-s3 {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-.lg-se .nx-s1 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
-.lg-se .nx-s2 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
-.lg-se .nx-s3 { animation: lg-rise 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s both; }
 /* Night: the city lights come on a moment after the scene appears (the transition itself is in city-scene.css). */
 .lg-unlit .nx-night { opacity: 0 !important; }
 .lg-unlit .nx-day { opacity: 1 !important; }
@@ -115,7 +100,7 @@
 .lg-cardin {
   width: 100%;
   max-width: 416px;
-  animation: lg-up 1s cubic-bezier(0.34, 1.35, 0.5, 1) 1.05s both;
+  animation: lg-up 0.7s cubic-bezier(0.34, 1.35, 0.5, 1) 0.5s both;
 }
 
 /* ---- the glass card ---- */
@@ -130,8 +115,8 @@
   border: 1px solid var(--panel-line);
   background: var(--panel);
   box-shadow: 0 24px 70px rgb(6 14 30 / 0.28);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   transition: opacity var(--leave-card, 200ms) ease, transform var(--leave-card, 200ms) ease;
 }
 .lg-card[data-shake] { animation: lg-shake 0.55s ease; }
@@ -156,16 +141,16 @@
 }
 
 /* The card's content appears one piece after another. */
-.lg-st { animation: lg-fade 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.lg-d1 { animation-delay: 1.55s; }
-.lg-d2 { animation-delay: 1.7s; }
-.lg-d3 { animation-delay: 1.85s; }
-.lg-d4 { animation-delay: 2s; }
+.lg-st { animation: lg-fade 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.lg-d1 { animation-delay: 0.85s; }
+.lg-d2 { animation-delay: 0.95s; }
+.lg-d3 { animation-delay: 1.05s; }
+.lg-d4 { animation-delay: 1.15s; }
 .lg-path {
   stroke-dasharray: 140;
   stroke-dashoffset: 140;
   opacity: 0;
-  animation: lg-draw 1.3s cubic-bezier(0.5, 0, 0.2, 1) 1.45s forwards;
+  animation: lg-draw 0.9s cubic-bezier(0.5, 0, 0.2, 1) 0.8s forwards;
 }
 
 /* ---- Google button (colors follow Google's branding guidelines) ---- */
@@ -221,17 +206,13 @@
   }
 }
 
-/* ---- reduced motion: no scene animation, parallax, shake or drawing; a short crossfade only ---- */
+/* ---- reduced motion: no scene animation, shake or drawing; a short crossfade only ---- */
 @media (prefers-reduced-motion: reduce) {
   .lg-sc,
-  .lg-se .nx-s1,
-  .lg-se .nx-s2,
-  .lg-se .nx-s3,
   .lg-st,
   .lg-spin,
   .lg-card[data-shake] { animation: none; }
   .lg-cardin { animation: lg-fade-only 0.3s ease both; }
-  .lg-par { transform: none; }
   .lg-path { animation: none; stroke-dashoffset: 0; opacity: 1; }
   .lg-card,
   .lg-card[data-leaving] { transform: none; transition: opacity 0.3s ease; }

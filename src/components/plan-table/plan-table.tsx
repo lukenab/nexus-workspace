@@ -239,7 +239,7 @@ function QuickAddRow({ onCreated }: { onCreated: (id: string) => void }) {
           setValue("");
           onCreated(addTask(title));
         }}
-        className="min-h-9 w-full border-0 bg-transparent px-1 text-sm text-ink"
+        className="min-h-9 w-full rounded-lg border-0 bg-transparent px-2.5 text-sm text-ink transition-shadow focus-visible:bg-card focus-visible:shadow-[inset_0_0_0_1.5px_var(--focus)] focus-visible:outline-none motion-reduce:transition-none"
       />
     </div>
   );

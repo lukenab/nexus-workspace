@@ -42,11 +42,21 @@ Restart `npm run dev` after editing the file. Environment variables are read at 
 
 - `GET /api/spotify/login` creates a PKCE verifier and state, stores them in an encrypted cookie, and redirects to Spotify.
 - `GET /api/spotify/callback` checks the state, exchanges the code for tokens, and stores **only the refresh token** in an encrypted cookie: `httpOnly`, `SameSite=Lax`, AES-GCM, scoped to the path `/api/spotify` (plus `Secure` over HTTPS).
-- `GET /api/spotify/token` uses the refresh token to issue a short-lived access token for the SDK. It returns `204` when not connected.
+- `GET /api/spotify/token` uses the refresh token to issue a short-lived access token for the SDK. It returns `204` when not connected, `403` when the person is not allowed to use Spotify (see below).
+- `GET /api/spotify/access` answers `{ allowed }` for the signed-in person, so the page can say so before offering to connect.
 - `POST /api/spotify/logout` clears the cookies. It is POST-only so a link or image cannot sign the user out.
 - The SDK (`sdk.scdn.co/spotify-player.js`) is loaded only after a session exists. Nexus does not take over playback from another device until you press Play or pick something.
 - `<html data-spotify="on|preview">` tells the client whether the server is configured. It is only a flag and carries no secret.
 - Scopes: `streaming`, `user-read-email`, `user-read-private`, `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private`.
+
+## Who may use Spotify
+
+A Spotify app in Development Mode accepts only the Spotify accounts added under **User Management** (5 at most), so Nexus lets the owner decide who is offered Spotify at all:
+
+- The owner of the project (`OWNER_EMAIL`) always may.
+- Anybody else only when the owner switched **Spotify** on for their address: on the admin page (**Quản trị**), open the **⋯** button of the person and use the **Spotify** switch (or the **Cho dùng Spotify** switch when inviting). It is a flag on the guest list (`allowed_emails.spotify`, migration 0028), kept next to the Gmail trial.
+- For the others, Relax shows "Chủ Nexus chưa mở Spotify cho tài khoản này", `/api/spotify/login` sends them back with a message, and `/api/spotify/token` answers 403, so nobody can play by calling the route by hand. Without a database (local development) there are no accounts to tell apart, so it stays open.
+- This is only Nexus's side. The person's **Spotify** account must also be added in the Spotify dashboard (User Management), and that address can differ from the Google one used for Nexus. Nexus cannot do that step for you.
 
 ## Choosing music
 

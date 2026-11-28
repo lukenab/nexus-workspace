@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   useStreak.setState({ ...INITIAL_STREAK, breakDialogOpen: false });
-  useHabits.setState({ habits: [], selectedId: "", editing: false });
+  useHabits.setState({ habits: [], selectedId: "", editing: false, unsavedId: "" });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -114,5 +114,35 @@ describe("the shared streak", () => {
     const id = create();
     useHabits.getState().toggleDay(id, YESTERDAY);
     expect(useStreak.getState().todayTaskIds).toEqual([`habit:${id}`]);
+  });
+});
+
+describe("a new habit stays unsaved until Lưu", () => {
+  it("opens the editor on a new habit that Hủy removes again, quietly and with no trace", () => {
+    const a = create("A");
+    const n = useHabits.getState().startNewHabit();
+    expect(useHabits.getState()).toMatchObject({ editing: true, unsavedId: n, selectedId: n });
+    useHabits.getState().discardNewHabit();
+    expect(useHabits.getState().habits.map((h) => h.id)).toEqual([a]);
+    expect(useHabits.getState()).toMatchObject({ editing: false, unsavedId: "", selectedId: a });
+  });
+  it("keeps it after Lưu, and Hủy then does nothing", () => {
+    const n = useHabits.getState().startNewHabit();
+    useHabits.getState().saveNewHabit();
+    useHabits.getState().discardNewHabit();
+    expect(useHabits.getState().habits.map((h) => h.id)).toEqual([n]);
+    expect(useHabits.getState().unsavedId).toBe("");
+  });
+  it("drops an older unsaved habit when another is started, or when another habit is chosen", () => {
+    const first = useHabits.getState().startNewHabit();
+    const second = useHabits.getState().startNewHabit();
+    expect(useHabits.getState().habits.map((h) => h.id)).toEqual([second]);
+    expect(useHabits.getState().habits.some((h) => h.id === first)).toBe(false);
+    const kept = create("Giữ");
+    useHabits.getState().select(second); // choosing the unsaved one itself drops nothing
+    expect(useHabits.getState().habits).toHaveLength(2);
+    useHabits.getState().select(kept);
+    expect(useHabits.getState().habits.map((h) => h.id)).toEqual([kept]);
+    expect(useHabits.getState().unsavedId).toBe("");
   });
 });

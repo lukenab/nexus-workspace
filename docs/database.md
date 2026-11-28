@@ -39,7 +39,7 @@ Children (subtasks, habit logs, task–note links) repeat `user_id` and point to
 
 ## Sign-in
 
-With `DATABASE_URL` set, signing in (after the `ALLOWED_EMAILS` check) creates or updates the person's row, marks them as set up the first time and creates their empty streak and settings rows (marked by `users.onboarded_at`, claimed atomically so two simultaneous sign-ins cannot do it twice; nobody gets sample data, see docs/backend.md), and puts `users.id` in the token and the session. Without `DATABASE_URL` sign-in works as before and the session has no `user.id`.
+With `DATABASE_URL` set, signing in (after Google has said the address is verified) creates or updates the person's row, marks them as set up the first time and creates their empty streak and settings rows (marked by `users.onboarded_at`, claimed atomically so two simultaneous sign-ins cannot do it twice; nobody gets sample data, see docs/backend.md), and puts `users.id` in the token and the session. Without `DATABASE_URL` sign-in works as before and the session has no `user.id`.
 
 ## Working on the schema
 
@@ -57,7 +57,7 @@ Repository: `src/db/repos/subjects.ts` (`listSubjects` with the number of tasks 
 
 ## The guest list and time zones
 
-`allowed_emails` (`email` lower case, `role` owner|member, `gmail_beta`, `note`, `invited_at`) is who may sign in while `SIGNUP_MODE=invite` and who may use the Gmail trial. It is not personal data, so it has no `user_id`; instead the table is locked (row level security on and forced, no grants) and the app role reaches it only through four `SECURITY DEFINER` functions: `nexus_allowed_email()`, `nexus_allow_email()`, `nexus_disallow_email()` and `nexus_list_allowed_emails()` (`src/db/repos/allowed-emails.ts`; `npm run db:allow`). `user_settings.tz` is the person's IANA time zone. Migrations `0009` and `0010`, re-runnable, rollback in `drizzle/rollback/0009_allowed_emails.down.sql`. Details of who gets in: docs/auth-setup.md.
+`allowed_emails` (`email` lower case, `role` owner|member, `gmail_beta`, `note`, `invited_at`) is who may use the Gmail trial and Spotify (not who may sign in: anybody with a verified Google account may). It is not personal data, so it has no `user_id`; instead the table is locked (row level security on and forced, no grants) and the app role reaches it only through four `SECURITY DEFINER` functions: `nexus_allowed_email()`, `nexus_allow_email()`, `nexus_disallow_email()` and `nexus_list_allowed_emails()` (`src/db/repos/allowed-emails.ts`). `user_settings.tz` is the person's IANA time zone. Migrations `0009` and `0010`, re-runnable, rollback in `drizzle/rollback/0009_allowed_emails.down.sql`. Details of who gets in: docs/auth-setup.md.
 
 ## Lưu trữ
 

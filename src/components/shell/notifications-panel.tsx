@@ -40,7 +40,7 @@ function TodayCard({ summary, onLeave }: { summary: DaySummary; onLeave: () => v
           <h3 className="m-0 text-xs font-extrabold tracking-[.04em] text-muted uppercase">
             {NOTICE_COPY.today}
           </h3>
-          <p className="mt-0.5 mb-0 text-[14.5px] leading-snug font-bold">{summary.empty ? DAY_COPY.empty : summary.headline}</p>
+          <p className={cn("mt-0.5 mb-0 leading-snug", summary.empty ? "text-[13.5px] font-medium text-muted" : "text-[14.5px] font-bold")}>{summary.empty ? DAY_COPY.empty : summary.headline}</p>
         </div>
       </div>
       {parts.length > 0 && (

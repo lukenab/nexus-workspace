@@ -67,8 +67,28 @@ export function diffNotes(known: Map<string, Note>, current: Note[]): NoteOps {
 
 export const isEmptyNoteOps = (o: NoteOps) => !o.create.length && !o.patch.length && !o.lifecycle.length && !o.remove.length;
 
+/** What the server holds of a category (to tell a rename or a new color from "nothing changed"). `undefined` fields: not known (an older saved base). */
+export type CategoryInfo = { name?: string; color?: string };
+
 /** The categories the server does not know yet (Hộp thư is never one). */
-export const newCategories = (knownIds: Set<string>, current: NoteCategory[]) => current.filter((c) => c.id !== INBOX_ID && !knownIds.has(c.id));
+export const newCategories = (known: { has: (id: string) => boolean }, current: NoteCategory[]) => current.filter((c) => c.id !== INBOX_ID && !known.has(c.id));
+
+/** The categories the server knows whose name or color is not what the browser shows now (Hộp thư is never one). */
+export const changedCategories = (known: Map<string, CategoryInfo>, current: NoteCategory[]) =>
+  current.flatMap((c) => {
+    const was = known.get(c.id);
+    if (c.id === INBOX_ID || !was) return [];
+    const patch: { name?: string; color?: string } = {};
+    if (was.name !== undefined && was.name !== c.name) patch.name = c.name;
+    if (was.color !== undefined && was.color !== c.color) patch.color = c.color;
+    return Object.keys(patch).length ? [{ id: c.id, patch }] : [];
+  });
+
+/** The ids of categories the server knows that the browser no longer has: the person deleted them. */
+export const removedCategories = (known: Map<string, CategoryInfo>, current: NoteCategory[]) => {
+  const have = new Set(current.map((c) => c.id));
+  return [...known.keys()].filter((id) => !have.has(id));
+};
 
 /**
  * The browser meets the server again after a while: field by field, what the browser changed since `base` wins and anything else is

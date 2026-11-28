@@ -1,24 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  decks,
-  deckItems,
-  documents,
-  focusTally,
-  gmailConnections,
-  gmailItems,
-  habitLogs,
-  habits,
-  noteCategories,
-  notes,
-  planSubtasks,
-  planTasks,
-  reviewTally,
-  streakState,
-  subjects,
-  taskNoteLinks,
-  userSettings,
-  users,
-} from "@/db/schema";
+import { deckItems, decks, documents, feedback, focusTally, gmailConnections, gmailItems, habitLogs, habits, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskFiles, taskNoteLinks, users, userSettings } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 
@@ -55,6 +36,8 @@ export async function exportAccount(db: Db, userId: string) {
       documents: (await tx.select().from(documents).orderBy(asc(documents.createdAt))).map((doc) => ({ ...doc, storageKey: undefined })),
       reviewTally: await tx.select().from(reviewTally),
       focusTally: await tx.select().from(focusTally),
+      taskFiles: await tx.select({ id: taskFiles.id, taskId: taskFiles.taskId, noteId: taskFiles.noteId, name: taskFiles.name, ext: taskFiles.ext, sizeBytes: taskFiles.sizeBytes, createdAt: taskFiles.createdAt }).from(taskFiles).where(eq(taskFiles.status, "ready")).orderBy(asc(taskFiles.createdAt)),
+      feedback: await tx.select({ message: feedback.message, page: feedback.page, createdAt: feedback.createdAt }).from(feedback).orderBy(asc(feedback.createdAt)),
       gmail: connection
         ? {
             connection: { googleEmail: connection.googleEmail, status: connection.status, lastSyncAt: connection.lastSyncAt, createdAt: connection.createdAt },
@@ -72,8 +55,9 @@ export async function exportAccount(db: Db, userId: string) {
 export async function deleteAccount(db: Db, userId: string): Promise<{ removed: boolean; fileKeys: string[] }> {
   return withUser(db, userId, async (tx) => {
     const files = await tx.select({ key: documents.storageKey }).from(documents);
+    const attached = await tx.select({ key: taskFiles.storageKey }).from(taskFiles);
     const res = await tx.execute(sql`select nexus_delete_user(${userId}::uuid) as removed`);
     const removed = (res.rows[0] as { removed: boolean } | undefined)?.removed === true;
-    return { removed, fileKeys: files.map((f) => f.key).filter((k): k is string => typeof k === "string" && k !== "") };
+    return { removed, fileKeys: [...files, ...attached].map((f) => f.key).filter((k): k is string => typeof k === "string" && k !== "") };
   });
 }

@@ -80,3 +80,24 @@ export function archiveWithUndo(type: ArchiveType, id: string): boolean {
   useUi.getState().notify(ARCHIVE_COPY.archived(title), ARCHIVE_UNDO_MS, { label: ARCHIVE_COPY.undo, run: () => void restoreItem(type, id) });
   return true;
 }
+
+/**
+ * The delete button of a page that shows a live item (the note editor): it goes to Lưu trữ and is marked deleted in one step, with a
+ * notice and "Hoàn tác" that puts it back where it was. The server wipes it for good after 24 hours, like "Xóa vĩnh viễn" in Lưu trữ.
+ */
+export function deleteWithUndo(type: ArchiveType, id: string): boolean {
+  const wasLive = archiveItem(type, id) !== null;
+  const title = deleteItem(type, id);
+  if (title === null) {
+    if (wasLive) restoreItem(type, id);
+    return false;
+  }
+  useUi.getState().notify(ARCHIVE_COPY.removed(title), ARCHIVE_UNDO_MS, {
+    label: ARCHIVE_COPY.undo,
+    run: () => {
+      undoDelete(type, id);
+      if (wasLive) restoreItem(type, id);
+    },
+  });
+  return true;
+}

@@ -5,6 +5,7 @@ import { effectiveLevel } from "@/config/motion";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/stores/settings-store";
+import type { MotionLevel } from "@/types/nexus";
 
 /** Highest point of the skyline (Landmark 81 spire) in scene units. */
 const SKYLINE_TOP = 20;
@@ -16,8 +17,11 @@ const SKYLINE_TOP = 20;
 const BOAT_Y = 846;
 const BOAT_MIN_Y = 786;
 const BOAT_CLEARANCE = 26;
-/** Wrapper that applies the motion level class and pauses animation while the tab is hidden. */
-export function SceneLayer({ children, className }: { children: ReactNode; className?: string }) {
+/**
+ * Wrapper that applies the motion level class and pauses animation while the tab is hidden. `fixedLevel` (the sign-in screen) is
+ * used instead of the person's setting and of the "calm at work" rule: that screen is the first thing a visitor sees, so it stays light.
+ */
+export function SceneLayer({ children, className, fixedLevel }: { children: ReactNode; className?: string; fixedLevel?: MotionLevel }) {
   const level = useSettings((s) => s.level);
   const calmAtWork = useSettings((s) => s.calmAtWork);
   const mobileMotion = useSettings((s) => s.mobileMotion);
@@ -63,7 +67,7 @@ export function SceneLayer({ children, className }: { children: ReactNode; class
     <div
       ref={ref}
       aria-hidden="true"
-      className={cn("nx-scene", `nx-lv${effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
+      className={cn("nx-scene", `nx-lv${fixedLevel ?? effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
     >
       {children}
     </div>

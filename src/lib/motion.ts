@@ -12,20 +12,19 @@ export const LEAVE = {
 } as const;
 
 export const ARRIVE = {
-  /** Scene pulls out from `scale` to 1 while the veil fades. */
-  zoomMs: 1200,
+  /** Scene pulls out from `scale` to 1 while the veil fades (no blur: a filter on the whole scene is what made it stutter). */
+  zoomMs: 900,
   easing: "cubic-bezier(.65,.02,.25,1)",
   scale: 2.7,
   originY: "60%",
-  blurPx: 3,
   /** Sidebar slides in from the left. */
-  sidebarMs: 900,
-  sidebarDelayMs: 150,
+  sidebarMs: 700,
+  sidebarDelayMs: 100,
   /** Top bar, then the first and the remaining blocks of the page, slide up in turn. */
-  itemMs: 800,
-  itemDelaysMs: [400, 550, 700],
+  itemMs: 600,
+  itemDelaysMs: [300, 410, 520],
   /** Everything has settled; the attribute is removed. */
-  totalMs: 1600,
+  totalMs: 1200,
   /** Reduced motion: only a short crossfade of the veil. */
   reducedMs: 300,
 } as const;
@@ -41,7 +40,6 @@ export function motionCssVars(): Record<string, string> {
     "--arrive-ease": ARRIVE.easing,
     "--arrive-scale": String(ARRIVE.scale),
     "--arrive-origin-y": ARRIVE.originY,
-    "--arrive-blur": `${ARRIVE.blurPx}px`,
     "--arrive-side": ms(ARRIVE.sidebarMs),
     "--arrive-side-delay": ms(ARRIVE.sidebarDelayMs),
     "--arrive-item": ms(ARRIVE.itemMs),

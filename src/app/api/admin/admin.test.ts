@@ -7,7 +7,7 @@ vi.mock("@/auth", () => ({ auth: async () => session.value }));
 vi.mock("@/db/client", () => ({ getDb: () => dbRef.db, databaseConfigured: () => true }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
-import { DELETE as removeRoute, POST as addRoute } from "@/app/api/admin/guests/route";
+import { POST as addRoute } from "@/app/api/admin/guests/route";
 import { GET as overviewRoute } from "@/app/api/admin/overview/route";
 import { GET as meRoute } from "@/app/api/me/route";
 import { adminPeople, adminStats } from "@/db/repos/admin";
@@ -30,10 +30,10 @@ beforeAll(async () => {
   EMAIL[MEMBER] = "member@example.com";
 }, 60_000);
 afterAll(() => t.close());
-beforeEach(() => {
+beforeEach(async () => {
+  await asOwnerDb(() => t.raw.execute(sql`delete from allowed_emails`));
   (globalThis as unknown as { __nexusLimiter?: unknown }).__nexusLimiter = new MemoryLimiter();
   process.env.OWNER_EMAIL = "boss@example.com";
-  process.env.SIGNUP_MODE = "invite";
   as(OWNER);
 });
 
@@ -58,7 +58,6 @@ describe("who may use the admin routes", () => {
     as(MEMBER);
     expect((await overviewRoute(req("GET", "/api/admin/overview"))).status).toBe(403);
     expect((await addRoute(req("POST", "/api/admin/guests", { email: "x@example.com" }))).status).toBe(403);
-    expect((await removeRoute(req("DELETE", "/api/admin/guests", { email: "x@example.com" }))).status).toBe(403);
     expect(await listAllowedEmails(t.db)).toEqual([]);
   });
   it("a change from another site is refused", async () => {
@@ -66,26 +65,28 @@ describe("who may use the admin routes", () => {
   });
 });
 
-describe("the guest list", () => {
-  it("adds an address, updates its Gmail access and note, and takes it off", async () => {
-    expect((await addRoute(req("POST", "/api/admin/guests", { email: " Friend@Example.com ", note: "bạn cùng lớp" }))).status).toBe(200);
-    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "friend@example.com", role: "member", gmailBeta: false, note: "bạn cùng lớp" }]);
-    // sending it again changes only what is sent
-    await addRoute(req("POST", "/api/admin/guests", { email: "friend@example.com", gmailBeta: true }));
-    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "friend@example.com", gmailBeta: true, note: "bạn cùng lớp" }]);
-    expect((await removeRoute(req("DELETE", "/api/admin/guests", { email: "FRIEND@example.com" }))).status).toBe(200);
-    expect(await listAllowedEmails(t.db)).toEqual([]);
-    expect((await removeRoute(req("DELETE", "/api/admin/guests", { email: "friend@example.com" }))).status).toBe(404);
+describe("what the owner allows per person", () => {
+  it("gives a person who has no row yet one, updates the Gmail trial, and a second change leaves the first alone", async () => {
+    expect((await addRoute(req("POST", "/api/admin/guests", { email: " Friend@Example.com ", gmailBeta: true }))).status).toBe(200);
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "friend@example.com", role: "member", gmailBeta: true, spotify: false }]);
+    await addRoute(req("POST", "/api/admin/guests", { email: "friend@example.com", spotify: true }));
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "friend@example.com", gmailBeta: true, spotify: true }]);
   });
-  it("refuses what is not an address, and never takes the owner off", async () => {
+  it("switches Spotify on and off for an address without touching its Gmail access", async () => {
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", gmailBeta: true }));
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: true }));
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "music@example.com", gmailBeta: true, spotify: true }]);
+    expect((await adminPeople(t.db)).find((p) => p.email === "music@example.com")).toMatchObject({ gmailBeta: true, spotify: true });
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: false }));
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ gmailBeta: true, spotify: false }]);
+    expect((await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: "yes" }))).status).toBe(422);
+  });
+  it("refuses what is not an address", async () => {
     expect((await addRoute(req("POST", "/api/admin/guests", { email: "no-at-sign" }))).status).toBe(422);
-    expect((await addRoute(req("POST", "/api/admin/guests", { email: "ok@example.com", note: "x".repeat(300) }))).status).toBe(422);
-    expect((await removeRoute(req("DELETE", "/api/admin/guests", { email: "boss@example.com" }))).status).toBe(422);
   });
   it("cannot make anybody an owner through the route", async () => {
     await addRoute(req("POST", "/api/admin/guests", { email: "sneaky@example.com", role: "owner" }));
     expect((await listAllowedEmails(t.db)).find((g) => g.email === "sneaky@example.com")?.role).toBe("member");
-    await removeRoute(req("DELETE", "/api/admin/guests", { email: "sneaky@example.com" }));
   });
 });
 
@@ -117,19 +118,19 @@ describe("last seen and the numbers", () => {
     expect(await adminStats(t.db)).toEqual({ total: 2, joined7d: 1, joined30d: 2, active1d: 1, active7d: 2, active30d: 2 });
   });
 
-  it("lists the guests and the people who have an account, one row per address", async () => {
-    await addRoute(req("POST", "/api/admin/guests", { email: "invited@example.com", note: "chưa vào" }));
+  it("lists the people who have an account and the rows of the list, one row per address", async () => {
+    await addRoute(req("POST", "/api/admin/guests", { email: "invited@example.com", spotify: true }));
     await addRoute(req("POST", "/api/admin/guests", { email: "member@example.com", gmailBeta: true }));
     const people = await adminPeople(t.db);
     const by = (e: string) => people.find((p) => p.email === e)!;
     expect(people.map((p) => p.email).sort()).toEqual(["boss@example.com", "invited@example.com", "member@example.com"]);
-    expect(by("invited@example.com")).toMatchObject({ listed: true, joinedAt: null, lastSeenAt: null, note: "chưa vào" });
+    expect(by("invited@example.com")).toMatchObject({ listed: true, joinedAt: null, lastSeenAt: null, spotify: true });
     expect(by("member@example.com")).toMatchObject({ listed: true, gmailBeta: true });
     expect(by("member@example.com").joinedAt).not.toBeNull();
     expect(by("boss@example.com")).toMatchObject({ listed: false, role: null }); // has an account, is not on the list (the owner comes in through OWNER_EMAIL)
     const res = await overviewRoute(req("GET", "/api/admin/overview"));
     expect(res.status).toBe(200);
-    expect(await json(res)).toMatchObject({ signupMode: "invite", ownerEmail: "boss@example.com", stats: { total: 2 } });
+    expect(await json(res)).toMatchObject({ ownerEmail: "boss@example.com", stats: { total: 2 } });
   });
 
   it("the app role cannot read the functions' tables directly", async () => {

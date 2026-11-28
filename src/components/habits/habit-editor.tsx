@@ -1,12 +1,12 @@
 "use client";
 
-import { ARCHIVE_COPY } from "@/config/archive";
-import { archiveWithUndo } from "@/stores/archive-actions";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME } from "@/config/habits";
+import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME } from "@/config/habits";
 import { WEEKDAY_LETTERS } from "@/config/streak";
+import { deleteWithUndo } from "@/stores/archive-actions";
 import { useHabits } from "@/stores/habits-store";
+import { useUi } from "@/stores/ui-store";
 import type { Habit } from "@/types/habits";
 
 const FIELD = "min-h-11 rounded-xl border border-card-line bg-panel px-3 text-sm text-ink";
@@ -20,17 +20,27 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+type Draft = Pick<Habit, "name" | "days" | "target" | "unit" | "color">;
+
 /**
- * Edit panel of a habit: name, days, target, color, delete. Everything saves as you change it.
+ * Edit panel of a habit: name, days, target and color are changed in a draft and kept with "Lưu". A new habit ("+ Thói quen mới")
+ * has "Hủy", which removes it again; an existing one has "Xóa", which deletes it with a notice and "Hoàn tác". Esc leaves without saving.
  * The name field takes focus when the panel opens (and a fresh "Thói quen mới" is selected, so typing renames it).
  */
 export function HabitEditor({ habit }: { habit: Habit }) {
   const updateHabit = useHabits((s) => s.updateHabit);
-  const removeHabit = useHabits((s) => s.removeHabit);
+  const setEditing = useHabits((s) => s.setEditing);
+  const saveNewHabit = useHabits((s) => s.saveNewHabit);
+  const discardNewHabit = useHabits((s) => s.discardNewHabit);
+  const isNew = useHabits((s) => s.unsavedId === habit.id);
+  const notify = useUi((s) => s.notify);
   const nameRef = useRef<HTMLInputElement>(null);
-  const counted = habit.target > 0;
-  // The number is typed as text so it can be empty for a moment; it is saved as soon as it is a valid count.
+  const [draft, setDraft] = useState<Draft>({ name: habit.name, days: habit.days, target: habit.target, unit: habit.unit, color: habit.color });
+  const [error, setError] = useState("");
+  const counted = draft.target > 0;
+  // The number is typed as text so it can be empty for a moment; it goes into the draft as soon as it is a valid count.
   const [targetDraft, setTargetDraft] = useState(String(habit.target || DEFAULT_COUNT_TARGET));
+  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   useEffect(() => {
     const input = nameRef.current;
@@ -40,31 +50,64 @@ export function HabitEditor({ habit }: { habit: Habit }) {
   }, []);
 
   const toggleDay = (day: number) => {
-    const on = habit.days.includes(day);
-    if (on && habit.days.length === 1) return; // at least one day
-    updateHabit(habit.id, { days: on ? habit.days.filter((d) => d !== day) : [...habit.days, day].sort((a, b) => a - b) });
+    const on = draft.days.includes(day);
+    if (on && draft.days.length === 1) return; // at least one day
+    change({ days: on ? draft.days.filter((d) => d !== day) : [...draft.days, day].sort((a, b) => a - b) });
   };
 
+  const save = (e?: FormEvent) => {
+    e?.preventDefault();
+    const name = draft.name.trim();
+    if (!name) {
+      setError(HABIT_MESSAGES.needName);
+      nameRef.current?.focus();
+      return;
+    }
+    updateHabit(habit.id, { ...draft, name });
+    if (isNew) saveNewHabit();
+    setEditing(false);
+    notify(HABIT_MESSAGES.saved);
+  };
+  const cancel = () => (isNew ? discardNewHabit() : setEditing(false));
+
   return (
-    <div className="flex flex-col gap-3.5 rounded-2xl border border-card-line bg-card p-3.5">
-      <label className="flex flex-col gap-1.5 text-[13px] font-bold">
-        Tên
+    <form
+      onSubmit={save}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) cancel();
+      }}
+      className="flex flex-col gap-3.5 rounded-2xl border border-card-line bg-card p-3.5"
+    >
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="nx-habit-name" className="text-[13px] font-bold">
+          Tên
+        </label>
         <input
+          id="nx-habit-name"
           ref={nameRef}
-          value={habit.name}
-          onChange={(e) => updateHabit(habit.id, { name: e.target.value })}
+          value={draft.name}
+          maxLength={100}
+          aria-invalid={error !== ""}
+          aria-describedby={error ? "nx-habit-name-error" : undefined}
+          onChange={(e) => (change({ name: e.target.value }), setError(""))}
           className={`${FIELD} font-normal`}
         />
-      </label>
+        {error && (
+          <span id="nx-habit-name-error" role="alert" className="text-xs font-semibold text-danger">
+            {error}
+          </span>
+        )}
+      </div>
 
       <Group label="Ngày áp dụng">
         <div className="flex flex-wrap gap-1.5">
           {WEEKDAY_LETTERS.map((letter, day) => {
-            const on = habit.days.includes(day);
-            const last = on && habit.days.length === 1;
+            const on = draft.days.includes(day);
+            const last = on && draft.days.length === 1;
             return (
               <Button
                 key={letter}
+                type="button"
                 variant="segment"
                 aria-pressed={on}
                 aria-disabled={last || undefined}
@@ -81,15 +124,17 @@ export function HabitEditor({ habit }: { habit: Habit }) {
 
       <Group label="Mục tiêu">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="segment" aria-pressed={!counted} onClick={() => updateHabit(habit.id, { target: 0 })} className="text-[13px] font-bold">
+          <Button type="button" variant="segment" aria-pressed={!counted} onClick={() => change({ target: 0 })} className="text-[13px] font-bold">
             Tick một lần
           </Button>
           <Button
+            type="button"
             variant="segment"
             aria-pressed={counted}
             onClick={() => {
-              updateHabit(habit.id, { target: habit.target || DEFAULT_COUNT_TARGET, unit: habit.unit || DEFAULT_COUNT_UNIT });
-              setTargetDraft(String(habit.target || DEFAULT_COUNT_TARGET));
+              const target = draft.target || DEFAULT_COUNT_TARGET;
+              change({ target, unit: draft.unit || DEFAULT_COUNT_UNIT });
+              setTargetDraft(String(target));
             }}
             className="text-[13px] font-bold"
           >
@@ -106,17 +151,17 @@ export function HabitEditor({ habit }: { habit: Habit }) {
                 onChange={(e) => {
                   setTargetDraft(e.target.value);
                   const n = parseInt(e.target.value, 10);
-                  if (n > 0) updateHabit(habit.id, { target: Math.min(n, MAX_COUNT_TARGET) });
+                  if (n > 0) change({ target: Math.min(n, MAX_COUNT_TARGET) });
                 }}
-                onBlur={() => setTargetDraft(String(habit.target))}
+                onBlur={() => setTargetDraft(String(draft.target))}
                 className={`${FIELD} w-16 px-2.5`}
               />
               <input
                 aria-label="Đơn vị"
                 placeholder="đơn vị"
                 maxLength={MAX_UNIT_LENGTH}
-                value={habit.unit}
-                onChange={(e) => updateHabit(habit.id, { unit: e.target.value })}
+                value={draft.unit}
+                onChange={(e) => change({ unit: e.target.value })}
                 className={`${FIELD} w-24 px-2.5`}
               />
             </>
@@ -127,14 +172,14 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       <Group label="Màu">
         <div className="flex flex-wrap gap-0.5">
           {HABIT_COLORS.map((color, i) => {
-            const on = habit.color === color;
+            const on = draft.color === color;
             return (
               <button
                 key={color}
                 type="button"
                 aria-pressed={on}
                 aria-label={`Màu ${i + 1}`}
-                onClick={() => updateHabit(habit.id, { color })}
+                onClick={() => change({ color })}
                 style={{ "--hc": color } as CSSProperties}
                 className="group/swatch grid size-11 place-items-center rounded-full border-0 bg-transparent p-0"
               >
@@ -149,13 +194,19 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       </Group>
 
       <div className="flex flex-wrap items-center gap-2 self-start">
-        <Button onClick={() => archiveWithUndo("habit", habit.id)} className="text-[13px] font-bold">
-          {ARCHIVE_COPY.action}
+        <Button type="submit" variant="primary" className="px-6 text-[13px] font-bold">
+          {HABIT_MESSAGES.save}
         </Button>
-        <Button variant="danger" onClick={() => removeHabit(habit.id)} className="text-[13px] font-bold">
-          Xóa thói quen
-        </Button>
+        {isNew ? (
+          <Button type="button" onClick={cancel} className="text-[13px] font-bold">
+            {HABIT_MESSAGES.cancel}
+          </Button>
+        ) : (
+          <Button type="button" variant="danger" onClick={() => deleteWithUndo("habit", habit.id)} className="text-[13px] font-bold">
+            {HABIT_MESSAGES.remove}
+          </Button>
+        )}
       </div>
-    </div>
+    </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffNotes, isEmptyNoteOps, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, toCategoryId } from "@/lib/notes-sync";
+import { changedCategories, diffNotes, isEmptyNoteOps, mergeCategories, mergeNotes, newCategories, noteFieldsOf, noteFromServer, removedCategories, toCategoryId } from "@/lib/notes-sync";
 import type { ServerNote } from "@/lib/notes-api";
 import type { Note } from "@/types/nexus";
 
@@ -121,5 +121,24 @@ describe("meeting the server again after a while", () => {
     const serverNotes = [note("a", { title: "Mới ở server" }), note("b")];
     const out = merge([note("a"), note("b")], [note("a"), note("b")], serverNotes);
     expect(isEmptyNoteOps(diffNotes(known(...serverNotes), out))).toBe(true);
+  });
+});
+
+describe("categories that changed or went away", () => {
+  const c = (id: string, name: string, color = "#111111") => ({ id, name, color });
+  const known = new Map([["a", { name: "A", color: "#111111" }], ["b", { name: "B", color: "#111111" }], ["old", {}]]);
+
+  it("finds a new name or color, ignores what is the same, and never touches Hộp thư or a category the server does not know", () => {
+    const now = [c("inbox", "Hộp thư"), c("a", "A2"), c("b", "B", "#222222"), c("new", "Mới")];
+    expect(changedCategories(known, now)).toEqual([{ id: "a", patch: { name: "A2" } }, { id: "b", patch: { color: "#222222" } }]);
+  });
+  it("cannot tell a change for a category whose saved name is not known (an older saved base)", () => {
+    expect(changedCategories(known, [c("old", "Bất kỳ")])).toEqual([]);
+  });
+  it("finds the categories the server has and the browser no longer shows", () => {
+    expect(removedCategories(known, [c("inbox", "Hộp thư"), c("a", "A")])).toEqual(["b", "old"]);
+  });
+  it("newCategories takes a map as well as a set", () => {
+    expect(newCategories(known, [c("a", "A"), c("x", "X")]).map((x) => x.id)).toEqual(["x"]);
   });
 });

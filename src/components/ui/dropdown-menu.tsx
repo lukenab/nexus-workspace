@@ -55,9 +55,28 @@ function DropdownMenuItem({
   );
 }
 
+/** An item that opens a second menu beside it (put a DropdownMenuContent with side="right" inside). */
+function DropdownMenuSub(props: MenuPrimitive.SubmenuRoot.Props) {
+  return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
+}
+
+function DropdownMenuSubTrigger({ className, ...props }: MenuPrimitive.SubmenuTrigger.Props) {
+  return (
+    <MenuPrimitive.SubmenuTrigger
+      data-slot="dropdown-menu-sub-trigger"
+      className={cn(
+        "flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 text-left text-sm font-semibold text-ink outline-none select-none",
+        "data-highlighted:bg-track data-popup-open:bg-track focus-visible:-outline-offset-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 /** A thin line between two groups of items. */
 function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
   return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className={cn("mx-1 my-1 h-px shrink-0 bg-card-line", className)} {...props} />;
 }
 
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator };
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger };

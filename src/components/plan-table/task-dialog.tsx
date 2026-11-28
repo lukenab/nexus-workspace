@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode, type RefObject, useMemo } from "react";
 import { Icon } from "@/components/icon";
 import { NoteLinkPicker } from "@/components/plan-table/note-link-picker";
+import { AttachedFiles } from "@/components/files/attached-files";
 import { TaskHeader } from "@/components/plan-table/task-header";
 import { TaskProperties } from "@/components/plan-table/task-properties";
 import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
@@ -116,13 +117,7 @@ function TaskForm({
         </div>
       </Section>
 
-      {/* One slim row: file upload is not built yet, so it does not get a big drop zone. */}
-      <div className="flex items-center gap-2 rounded-xl border border-dashed border-card-line px-3.5 py-2.5 text-[13px] text-muted">
-        <Icon d={PLAN_ICONS.clip} size={15} className="shrink-0" />
-        <span>
-          <strong className="font-bold text-ink">Tệp đính kèm</strong> · Kéo thả file vào đây. Bản xem trước chưa lưu file.
-        </span>
-      </div>
+      <AttachedFiles owner={{ taskId: task.id }} />
     </div>
   );
 }

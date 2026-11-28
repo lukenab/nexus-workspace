@@ -1,9 +1,11 @@
 import { deleteNote, updateNote } from "@/db/repos/notes";
+import { taskFileKeys } from "@/db/repos/task-files";
 import { dbOrUnavailable } from "@/lib/api/db";
 import { ApiError } from "@/lib/api/errors";
 import { patchNoteBody } from "@/lib/api/note-schemas";
 import { apiRoute } from "@/lib/api/route";
 import { parseBody, parseId } from "@/lib/api/schemas";
+import { removeFilesQuietly } from "@/lib/object-store";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -22,7 +24,10 @@ export function PATCH(req: Request, { params }: Ctx) {
 export function DELETE(req: Request, { params }: Ctx) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
     const id = parseId((await params).id);
-    if (!(await deleteNote(dbOrUnavailable(), userId, id))) throw new ApiError("not_found");
+    const db = dbOrUnavailable();
+    const keys = await taskFileKeys(db, userId, { noteIds: [id] }); // the rows go with the note; the files in the bucket go here
+    if (!(await deleteNote(db, userId, id))) throw new ApiError("not_found");
+    await removeFilesQuietly(keys);
     return { ok: true };
   });
 }

@@ -33,6 +33,8 @@ type HabitsState = {
   selectedId: string;
   /** Session only: the edit panel of "Chi tiết" is open. */
   editing: boolean;
+  /** Session only: a habit made with "+ Thói quen mới" that has not been saved ("Lưu") yet; "Hủy" removes it again. */
+  unsavedId: string;
 };
 
 type HabitsActions = {
@@ -41,6 +43,12 @@ type HabitsActions = {
   replaceFromServer: (habits: Habit[], userId: string) => void;
   /** Creates a habit (every day, tick once), selects it, and returns its id. */
   addHabit: (name?: string) => string;
+  /** "+ Thói quen mới": a habit with its edit panel open, which stays "unsaved" until saveNewHabit (an older unsaved one is dropped). */
+  startNewHabit: () => string;
+  /** "Lưu" on a new habit: it is kept. */
+  saveNewHabit: () => void;
+  /** "Hủy" on a new habit: it is removed again, quietly (it never had a name, days or a log of its own). */
+  discardNewHabit: () => void;
   updateHabit: (id: string, patch: Partial<Omit<Habit, "id" | "log">>) => void;
   removeHabit: (id: string) => void;
   /** Records `value` for a day (0 clears it). */
@@ -93,6 +101,7 @@ export const useHabits = create<HabitsState & HabitsActions>()(
         remote: false,
         selectedId: "",
         editing: false,
+        unsavedId: "",
 
         seedIfNeeded: () => {
           if (get().seeded) return;
@@ -110,6 +119,22 @@ export const useHabits = create<HabitsState & HabitsActions>()(
             selectedId: id,
           }));
           return id;
+        },
+
+        startNewHabit: () => {
+          get().discardNewHabit();
+          const id = get().addHabit();
+          set({ editing: true, unsavedId: id });
+          return id;
+        },
+        saveNewHabit: () => set({ unsavedId: "" }),
+        discardNewHabit: () => {
+          const id = get().unsavedId;
+          if (!id) return;
+          set((s) => {
+            const habits = s.habits.filter((h) => h.id !== id);
+            return { habits, unsavedId: "", editing: false, selectedId: s.selectedId === id ? (live(habits)[0]?.id ?? "") : s.selectedId };
+          });
         },
 
         updateHabit: (id, patch) =>
@@ -158,7 +183,10 @@ export const useHabits = create<HabitsState & HabitsActions>()(
           if (gone.length) set((s) => ({ habits: s.habits.filter((h) => !gone.includes(h.id)) }));
           return gone;
         },
-        select: (id) => set({ selectedId: id }),
+        select: (id) => {
+          if (get().unsavedId && get().unsavedId !== id) get().discardNewHabit();
+          set({ selectedId: id });
+        },
         setEditing: (editing) => set({ editing }),
       };
     },

@@ -47,7 +47,7 @@ export const users = pgTable("users", {
 const owner = () => userId().references(() => users.id, { onDelete: "cascade" });
 
 /**
- * Who may sign in while SIGNUP_MODE is "invite", and who may use the Gmail trial. Not personal data (no `user_id`): it is the
+ * Who may use the Gmail trial and who may use Spotify (not who may sign in: anybody with a verified Google account may). Not personal data (no `user_id`): it is the
  * guest list the owner keeps. The app role has no direct access: it reads and changes it only through the SECURITY DEFINER
  * functions nexus_allowed_email(), nexus_allow_email(), nexus_disallow_email() and nexus_list_allowed_emails() (drizzle/0010).
  */
@@ -57,6 +57,8 @@ export const allowedEmails = pgTable(
     email: text("email").primaryKey(),
     role: text("role").notNull().default("member"),
     gmailBeta: boolean("gmail_beta").notNull().default(false),
+    /** May use Spotify in Nexus (the owner of the project always may). */
+    spotify: boolean("spotify").notNull().default(false),
     note: text("note").notNull().default(""),
     invitedAt: at("invited_at"),
   },
@@ -266,6 +268,20 @@ export const habitLogs = pgTable(
   ],
 );
 
+/** What a person wrote in "Feedback Nexus" (the sidebar): the owner of the project reads it on the admin page (drizzle/0024). */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: id(),
+    userId: owner(),
+    message: text("message").notNull(),
+    /** The page the person was on when they sent it, e.g. "/note". */
+    page: text("page").notNull().default(""),
+    createdAt: at("created_at"),
+  },
+  (t) => [index("feedback_user_idx").on(t.userId), check("feedback_message_check", sql`char_length(${t.message}) between 1 and 2000`), check("feedback_page_check", sql`char_length(${t.page}) <= 200`)],
+);
+
 /** The shared daily streak (chuỗi lửa): one row per person. */
 export const streakState = pgTable("streak_state", {
   userId: owner().primaryKey(),
@@ -362,6 +378,38 @@ export const documents = pgTable(
   ],
 );
 
+/**
+ * A file attached to a task in Kế hoạch or to a note in Ghi chú (exactly one of `taskId` and `noteId`; the file itself is in R2 under
+ * `storageKey`, like a document of Học tập). Goes with its task or note. The name says "task" because tasks came first.
+ */
+export const taskFiles = pgTable(
+  "task_files",
+  {
+    id: id(),
+    userId: owner(),
+    taskId: uuid("task_id"),
+    noteId: uuid("note_id"),
+    name: text("name").notNull(),
+    /** "PDF", "PPTX", "DOCX", "XLSX", "TXT" or "ẢNH". */
+    ext: text("ext").notNull(),
+    sizeBytes: integer("size_bytes").notNull().default(0),
+    storageKey: text("storage_key").notNull(),
+    /** 'uploading' until the browser says the file is there and the server has seen it, then 'ready'. */
+    status: text("status").notNull().default("uploading"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("task_files_user_id_key").on(t.userId, t.id),
+    foreignKey({ columns: [t.userId, t.taskId], foreignColumns: [planTasks.userId, planTasks.id], name: "task_files_task_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.userId, t.noteId], foreignColumns: [notes.userId, notes.id], name: "task_files_note_fk" }).onDelete("cascade"),
+    index("task_files_user_idx").on(t.userId),
+    index("task_files_user_task_idx").on(t.userId, t.taskId),
+    index("task_files_user_note_idx").on(t.userId, t.noteId),
+    check("task_files_status_check", sql`${t.status} in ('uploading', 'ready')`),
+    check("task_files_owner_check", sql`(${t.taskId} is null) <> (${t.noteId} is null)`),
+  ],
+);
+
 /** How many items were reviewed, and how many remembered right, on one day for one subject (null = no subject): the numbers of Tiến độ. */
 export const reviewTally = pgTable(
   "review_tally",
@@ -441,7 +489,7 @@ export const gmailItems = pgTable(
   ],
 );
 
-/** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this). */
+/** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
   subjects,
@@ -460,4 +508,6 @@ export const USER_TABLES = [
   focusTally,
   gmailConnections,
   gmailItems,
+  feedback,
+  taskFiles,
 ] as const;

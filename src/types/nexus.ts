@@ -23,10 +23,8 @@ export type NavItem = {
 
 export type TaskGroup = "over" | "today" | "soon";
 
-export type SoundId = "rain" | "river" | "street" | "lofi";
-export type SoundState = { on: boolean; vol: number };
 
-export type SettingsTab = "ui" | "remind" | "notify" | "subjects" | "account";
+export type SettingsTab = "ui" | "remind" | "notify" | "account";
 /** auto = dark from 18:00 to 06:00 */
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";
@@ -69,7 +67,13 @@ export type PlanTask = {
 export type Quote = { text: string };
 
 /* ===== Ghi chú ===== */
-export type NoteBlock = { k: "h" | "p" | "quote" | "code"; text: string } | { k: "check"; items: SubTask[] };
+/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify). */
+export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify" };
+export type NoteBlock =
+  | ({ k: "h" | "p" | "quote"; text: string } & BlockFormat)
+  | { k: "code"; text: string }
+  | { k: "check"; items: SubTask[] }
+  | { k: "table"; rows: string[][] };
 export type NoteCategory = { id: string; name: string; color: string };
 export type Note = {
   id: string;
@@ -94,4 +98,4 @@ export type PomodoroPhase = "focus" | "short";
 /** Minutes per phase: focus and (short) break. */
 export type PomodoroConfig = { focus: number; short: number };
 export type PomodoroPreset = "50" | "25" | "custom";
-export type MusicTab = "spotify" | "ambient";
+export type MusicTab = "spotify" | "focus";

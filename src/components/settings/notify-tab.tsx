@@ -17,7 +17,6 @@ export function NotifyTab() {
           <Switch checked={!off.includes(g.id)} onCheckedChange={(v) => setGroup(g.id, v)} aria-labelledby={`nx-n-${g.id}`} className="w-[52px] justify-center" />
         </SettingRow>
       ))}
-      <p className="m-0 pt-3.5 text-[13px] leading-[1.45] text-muted">Thông báo được tính từ dữ liệu của bạn ngay trên máy này, không có âm thanh và không gửi thông báo ra ngoài trình duyệt. Mục nào đã đọc được nhớ trong 3 ngày.</p>
     </div>
   );
 }

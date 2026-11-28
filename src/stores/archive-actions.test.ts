@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ARCHIVE_PURGE_AFTER_MS, ARCHIVE_UNDO_GRACE_MS } from "@/config/archive";
 import { isLive, live } from "@/lib/archive";
-import { archiveItem, archiveWithUndo, deleteItem, purgeExpired, restoreItem, undoDelete } from "@/stores/archive-actions";
+import { archiveItem, archiveWithUndo, deleteItem, deleteWithUndo, purgeExpired, restoreItem, undoDelete } from "@/stores/archive-actions";
 import { useHabits, selectSelectedHabit } from "@/stores/habits-store";
 import { useLearn } from "@/stores/learn-store";
 import { useNotes } from "@/stores/notes-store";
@@ -124,5 +124,21 @@ describe("wiping what was deleted more than 24 hours ago", () => {
   });
   it("does nothing when there is nothing to wipe", () => {
     expect(purgeExpired(NOW)).toBe(0);
+  });
+});
+
+describe("delete button of a page (a live item goes to Lưu trữ and is marked deleted in one step)", () => {
+  it("hides the note at once, and its notice brings it back exactly as it was", () => {
+    expect(deleteWithUndo("note", "n1")).toBe(true);
+    expect(live(useNotes.getState().notes).map((n) => n.id)).toEqual(["n2"]);
+    expect(useNotes.getState().notes[0].deletedAt).toBeTruthy();
+    const toast = useUi.getState().toast;
+    expect(toast?.action?.label).toBe("Hoàn tác");
+    toast?.action?.run();
+    expect(live(useNotes.getState().notes).map((n) => n.id)).toEqual(["n1", "n2"]);
+    expect(useNotes.getState().notes[0]).toMatchObject({ archivedAt: null, deletedAt: null });
+  });
+  it("answers false for a note that is not there", () => {
+    expect(deleteWithUndo("note", "nope")).toBe(false);
   });
 });

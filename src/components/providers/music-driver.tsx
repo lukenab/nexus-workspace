@@ -11,6 +11,7 @@ const RESULT_MESSAGES: Record<string, string> = {
   denied: MUSIC_MESSAGES.denied,
   error: MUSIC_MESSAGES.connectFailed,
   unconfigured: MUSIC_MESSAGES.unconfigured,
+  forbidden: MUSIC_MESSAGES.forbidden,
 };
 
 /**

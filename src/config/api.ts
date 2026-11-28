@@ -4,6 +4,8 @@ export const RATE_LIMITS = {
   crud: { max: 120, windowSec: 60 },
   /** Export and delete the whole account: heavy, and not something done often. */
   account: { max: 5, windowSec: 3600 },
+  /** Feedback Nexus: a person writes to the owner a few times, not hundreds. */
+  feedback: { max: 10, windowSec: 3600 },
   /** Gmail: it calls Google. */
   gmail: { max: 10, windowSec: 60 },
   /** Routes without a session, counted per IP address. */

@@ -20,7 +20,6 @@ html[data-arrive] .nx-arrive-veil { opacity: 1; }
 html[data-arrive] [data-shell] > .nx-scene {
   transform: scale(var(--arrive-scale));
   transform-origin: 50% var(--arrive-origin-y);
-  filter: blur(calc(var(--scene-blur) + var(--arrive-blur)));
 }
 html[data-arrive] [data-shell] aside {
   opacity: 0;
@@ -38,8 +37,7 @@ html[data-arrive="play"] .nx-arrive-veil {
 }
 html[data-arrive="play"] [data-shell] > .nx-scene {
   transform: none;
-  filter: blur(var(--scene-blur));
-  transition: transform var(--arrive-zoom) var(--arrive-ease), filter var(--arrive-zoom) ease-out;
+  transition: transform var(--arrive-zoom) var(--arrive-ease);
 }
 html[data-arrive="play"] [data-shell] aside {
   opacity: 1;
@@ -60,7 +58,6 @@ html[data-arrive="play"] [data-shell] main > :nth-child(2) { transition-delay: v
 @media (prefers-reduced-motion: reduce) {
   html[data-arrive] [data-shell] > .nx-scene {
     transform: none;
-    filter: blur(var(--scene-blur));
   }
   html[data-arrive] [data-shell] aside,
   html[data-arrive] [data-shell] main > * {

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ALL_NOTES, INBOX_CATEGORY, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_CATEGORY_NAME_MAX, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
+import { ALL_NOTES, CATEGORY_COPY, INBOX_CATEGORY, INBOX_ID, NEW_CATEGORY_COLORS, NOTE_CATEGORIES, NOTE_CATEGORY_NAME_MAX, NOTE_CATEGORY_RESERVED_NAME, NOTE_MESSAGES, NOTE_TEMPLATES } from "@/config/notes";
 import { SAMPLE_NOTES } from "@/data/sample-notes";
 import type { Lifecycle } from "@/lib/archive";
 import { databaseOn } from "@/lib/db-flag";
@@ -26,12 +26,19 @@ type NotesState = {
   newNoteOpen: boolean;
 };
 
+export type RemovedCategory = { category: NoteCategory; index: number; noteIds: string[] };
+
 type NotesActions = {
   seedIfNeeded: () => void;
   /** The server's notes and categories become this browser's, and from now on changes are sent to the server too. */
   replaceFromServer: (notes: Note[], categories: NoteCategory[], userId: string) => void;
   /** Makes a category (or selects the one that already has this name) and returns its id. */
   addCategory: (name: string) => string;
+  /** Renames a category: null when done, or what is wrong with the name (empty, too long, "Hộp thư", or another category has it). */
+  renameCategory: (id: string, name: string) => string | null;
+  /** Deletes a category; its notes (put away ones too) move to Hộp thư. Returns what is needed to bring it back, or null for Hộp thư / a category that is not there. */
+  removeCategory: (id: string) => RemovedCategory | null;
+  restoreCategory: (removed: RemovedCategory) => void;
   selectCategory: (id: string) => void;
   setQuery: (q: string) => void;
   openNewNote: () => void;
@@ -93,6 +100,36 @@ export const useNotes = create<NotesState & NotesActions>()(
           }));
           return id;
         },
+        renameCategory: (id, raw) => {
+          const name = raw.trim();
+          if (!name) return CATEGORY_COPY.emptyName;
+          if (name.length > NOTE_CATEGORY_NAME_MAX) return CATEGORY_COPY.tooLong(NOTE_CATEGORY_NAME_MAX);
+          const same = (a: string, b: string) => a.toLocaleLowerCase("vi") === b.toLocaleLowerCase("vi");
+          if (same(name, NOTE_CATEGORY_RESERVED_NAME)) return CATEGORY_COPY.reserved;
+          if (get().categories.some((c) => c.id !== id && same(c.name, name))) return CATEGORY_COPY.taken;
+          set((s) => ({ categories: s.categories.map((c) => (c.id === id && c.id !== INBOX_ID ? { ...c, name } : c)) }));
+          return null;
+        },
+        removeCategory: (id) => {
+          const index = get().categories.findIndex((c) => c.id === id);
+          if (id === INBOX_ID || index < 0) return null;
+          const category = get().categories[index];
+          const noteIds = get().notes.filter((n) => n.cat === id).map((n) => n.id);
+          set((s) => ({
+            categories: s.categories.filter((c) => c.id !== id),
+            // not through `edit`: moving a note because its category went is not an edit of the note
+            notes: s.notes.map((n) => (n.cat === id ? { ...n, cat: INBOX_ID } : n)),
+            selectedCat: s.selectedCat === id ? ALL_NOTES.id : s.selectedCat,
+          }));
+          return { category, index, noteIds };
+        },
+        restoreCategory: ({ category, index, noteIds }) =>
+          set((s) => {
+            if (s.categories.some((c) => c.id === category.id)) return s;
+            const categories = [...s.categories];
+            categories.splice(Math.min(index, categories.length), 0, category);
+            return { categories, notes: s.notes.map((n) => (noteIds.includes(n.id) && n.cat === INBOX_ID ? { ...n, cat: category.id } : n)) };
+          }),
         selectCategory: (selectedCat) => set({ selectedCat }),
         setQuery: (query) => set({ query }),
         openNewNote: () => set({ newNoteOpen: true }),

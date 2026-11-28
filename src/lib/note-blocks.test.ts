@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { TABLE_COLS_MAX, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import type { NoteBlock } from "@/types/nexus";
+
+const p = (text: string): NoteBlock => ({ k: "p", text });
+
+describe("what is typed in Viết tiếp becomes a block", () => {
+  it("nothing for blanks, a paragraph for plain text (line breaks kept)", () => {
+    expect(blockFromText("   \n ")).toBeNull();
+    expect(blockFromText("Một dòng.  ")).toEqual(p("Một dòng."));
+    expect(blockFromText("Dòng một\nDòng hai")).toEqual(p("Dòng một\nDòng hai"));
+  });
+  it("# is a heading and > a quote, when it is a single line", () => {
+    expect(blockFromText("# Mục tiêu")).toEqual({ k: "h", text: "Mục tiêu" });
+    expect(blockFromText("## Nhỏ hơn")).toEqual({ k: "h", text: "Nhỏ hơn" });
+    expect(blockFromText("> Trích dẫn")).toEqual({ k: "quote", text: "Trích dẫn" });
+    expect(blockFromText("#không có dấu cách")).toEqual(p("#không có dấu cách"));
+  });
+  it("[] lines make a checklist, [x] is done, and a mixed text stays a paragraph", () => {
+    expect(blockFromText("[] Một\n- [ ] Hai\n[x] Ba")).toEqual({ k: "check", items: [{ t: "Một", done: false }, { t: "Hai", done: false }, { t: "Ba", done: true }] });
+    expect(blockFromText("[] Một\nvà một câu thường")).toEqual(p("[] Một\nvà một câu thường"));
+  });
+  it("a fenced text is a code block without the fences", () => {
+    expect(blockFromText("```\nconst a = 1;\n```")).toEqual({ k: "code", text: "const a = 1;" });
+    expect(blockFromText("```ts\nlet x;\nlet y;\n```")).toEqual({ k: "code", text: "let x;\nlet y;" });
+  });
+});
+
+describe("blocks", () => {
+  it("a new block is empty, and a checklist starts with one empty item", () => {
+    expect(emptyBlock("p")).toEqual(p(""));
+    expect(isEmptyBlock(emptyBlock("check"))).toBe(true);
+    expect(isEmptyBlock({ k: "check", items: [{ t: "x", done: false }] })).toBe(false);
+    expect(isEmptyBlock(p("  "))).toBe(true);
+  });
+  it("replace, remove and insert return new lists and leave the old one alone", () => {
+    const list = [p("a"), p("b"), p("c")];
+    expect(replaceBlock(list, 1, p("B")).map((b) => (b as { text: string }).text)).toEqual(["a", "B", "c"]);
+    expect(removeBlock(list, 0).length).toBe(2);
+    expect(insertBlock(list, 1, p("x")).map((b) => (b as { text: string }).text)).toEqual(["a", "x", "b", "c"]);
+    expect(list.length).toBe(3);
+  });
+});
+
+describe("formatting a block of text", () => {
+  it("only a paragraph, a heading or a quote can be formatted", () => {
+    expect([p("x"), { k: "h", text: "x" }, { k: "quote", text: "x" }].every((b) => isFormattable(b as NoteBlock))).toBe(true);
+    expect([{ k: "code", text: "x" }, emptyBlock("check"), emptyBlock("table")].some((b) => isFormattable(b as NoteBlock))).toBe(false);
+    expect(isFormattable(undefined)).toBe(false);
+  });
+  it("turns bold, italic and underline on and off, and a block that is plain again is stored plain", () => {
+    const bold = toggledFormat(p("a"), "b");
+    expect(bold).toEqual({ k: "p", text: "a", b: true });
+    expect(toggledFormat(bold, "b")).toEqual(p("a"));
+    expect(toggledFormat(toggledFormat(p("a"), "i"), "u")).toEqual({ k: "p", text: "a", i: true, u: true });
+  });
+  it("sets a color and an alignment, and taking them off (or aligning left) leaves nothing behind", () => {
+    const styled = withFormat(withFormat(p("a"), "c", "#c2453c"), "a", "center");
+    expect(styled).toEqual({ k: "p", text: "a", c: "#c2453c", a: "center" });
+    expect(withFormat(styled, "a", "left")).toEqual({ k: "p", text: "a", c: "#c2453c" });
+    expect(withFormat(withFormat(styled, "a", undefined), "c", undefined)).toEqual(p("a"));
+    expect(withFormat({ k: "code", text: "x" }, "b", true)).toEqual({ k: "code", text: "x" });
+  });
+});
+
+describe("a table", () => {
+  const grid = (rows: number, cols: number) => Array.from({ length: rows }, () => Array.from({ length: cols }, () => ""));
+  it("starts as three by three and is empty until a cell has text", () => {
+    const table = emptyBlock("table");
+    expect(table).toEqual({ k: "table", rows: grid(3, 3) });
+    expect(isEmptyBlock(table)).toBe(true);
+    expect(isEmptyBlock({ k: "table", rows: tableSetCell(grid(2, 2), 1, 0, "x") })).toBe(false);
+  });
+  it("adds a row or a column after a place, and keeps within the limits", () => {
+    expect(tableAddRow(grid(2, 3))).toHaveLength(3);
+    expect(tableAddRow(tableSetCell(grid(2, 2), 0, 0, "a"), 0).map((r) => r[0])).toEqual(["a", "", ""]);
+    expect(tableAddCol(grid(2, 2))[0]).toHaveLength(3);
+    expect(tableAddCol(grid(1, TABLE_COLS_MAX))[0]).toHaveLength(TABLE_COLS_MAX);
+    expect(tableAddRow(grid(TABLE_ROWS_MAX, 2))).toHaveLength(TABLE_ROWS_MAX);
+  });
+  it("removes a row or a column, but never the last one", () => {
+    expect(tableRemoveRow(grid(3, 2), 1)).toHaveLength(2);
+    expect(tableRemoveRow(grid(1, 2), 0)).toHaveLength(1);
+    expect(tableRemoveCol(grid(2, 3), 0)[0]).toHaveLength(2);
+    expect(tableRemoveCol(grid(2, 1), 0)[0]).toHaveLength(1);
+  });
+  it("changes one cell and leaves the old table alone", () => {
+    const before = grid(2, 2);
+    const after = tableSetCell(before, 1, 1, "ô");
+    expect(after[1][1]).toBe("ô");
+    expect(before[1][1]).toBe("");
+  });
+});
+
+describe("turning a block into another kind", () => {
+  it("a paragraph becomes a heading or a quote and keeps its text and its format", () => {
+    const styled: NoteBlock = { k: "p", text: "a", i: true, c: "#c2453c" };
+    expect(convertBlock(styled, "h")).toEqual({ k: "h", text: "a", i: true, c: "#c2453c" });
+    expect(convertBlock(styled, "quote")).toEqual({ k: "quote", text: "a", i: true, c: "#c2453c" });
+  });
+  it("code keeps only the text, and going back to a paragraph does not bring a format from nowhere", () => {
+    const code = convertBlock({ k: "p", text: "x = 1", b: true }, "code");
+    expect(code).toEqual({ k: "code", text: "x = 1" });
+    expect(convertBlock(code, "p")).toEqual(p("x = 1"));
+  });
+  it("a checklist has one item for each line, at least one, and turns back into lines", () => {
+    expect(convertBlock(p("a\n\n b "), "check")).toEqual({ k: "check", items: [{ t: "a", done: false }, { t: "b", done: false }] });
+    expect(convertBlock(p(""), "check")).toEqual(emptyBlock("check"));
+    expect(convertBlock({ k: "check", items: [{ t: "a", done: true }, { t: "b", done: false }] }, "p")).toEqual(p("a\nb"));
+  });
+  it("a table and the same kind are left alone", () => {
+    const table = emptyBlock("table");
+    expect(convertBlock(table, "p")).toBe(table);
+    expect(convertBlock(p("a"), "table").k).toBe("p");
+    const h: NoteBlock = { k: "h", text: "x" };
+    expect(convertBlock(h, "h")).toBe(h);
+  });
+  it("the same button twice goes back to a paragraph", () => {
+    const h = toggledKind(p("a"), "h");
+    expect(h).toEqual({ k: "h", text: "a" });
+    expect(toggledKind(h, "h")).toEqual(p("a"));
+    expect(toggledKind(h, "quote")).toEqual({ k: "quote", text: "a" });
+  });
+});

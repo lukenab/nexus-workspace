@@ -43,6 +43,9 @@ export const deleteNoteRemote = (id: string) => apiFetch<{ ok: true }>(`/api/not
 export const lifecycleNoteRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/note/${id}/${action}`, { method: "POST" });
 
 export const createCategoryRemote = (c: { id: string; name: string; color: string }) => apiFetch<{ category: ServerCategory }>("/api/note-categories", { method: "POST", body: c });
+export const patchCategoryRemote = (id: string, patch: { name?: string; color?: string }) =>
+  apiFetch<{ category: ServerCategory }>(`/api/note-categories/${id}`, { method: "PATCH", body: patch });
+export const deleteCategoryRemote = (id: string) => apiFetch<{ ok: true }>(`/api/note-categories/${id}`, { method: "DELETE" });
 export const importCategoriesRemote = (categories: { localId: string; name: string; color: string }[]) =>
   apiFetch<{ categories: { localId: string; id: string | null }[] }>("/api/note-categories/import", { method: "POST", body: { categories } });
 export const importNotesRemote = (notes: (NoteFields & { localId: string; source: "manual" | "gmail"; archivedAt: string | null; deletedAt: string | null })[]) =>
