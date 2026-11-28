@@ -14,8 +14,11 @@ export function analyticsUrl(raw: string): string | null {
 /** Page views are counted only on Vercel (the script is served there) and can be switched off with WEB_ANALYTICS=false. */
 export const analyticsEnabled = (env: Record<string, string | undefined> = process.env): boolean => Boolean(env.VERCEL) && env.WEB_ANALYTICS?.trim().toLowerCase() !== "false";
 
-/** Does a visit count only when a page is opened (a load, a reload, a link from elsewhere), not each click inside the app? */
-export const COUNT_ROUTE_CHANGES = false;
+/**
+ * Does each click between pages inside the app count as a page view (true: so the numbers say which pages are used most), or only the
+ * page that was opened (false: a load, a reload, a link from elsewhere)?
+ */
+export const COUNT_ROUTE_CHANGES = true;
 
 /** In this browser, localStorage[ANALYTICS_OFF_KEY] is "1" (do not count what it does) or "0". Not set yet: the person has not chosen. */
 export const ANALYTICS_OFF_KEY = "nx-analytics-off";
