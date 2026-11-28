@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api/client";
 import type { AdminPerson, AdminStats } from "@/db/repos/admin";
+import type { FeedbackCategory, FeedbackStatus } from "@/config/feedback";
 import type { FeedbackItem } from "@/db/repos/feedback";
 
 export type AdminOverview = { stats: AdminStats; people: AdminPerson[]; gmailOn: boolean; ownerEmail: string };
@@ -8,6 +9,7 @@ export const fetchAdminOverview = () => apiFetch<AdminOverview>("/api/admin/over
 export const setGuestAccess = (input: { email: string; gmailBeta?: boolean; spotify?: boolean }) => apiFetch("/api/admin/guests", { method: "POST", body: input });
 
 export const fetchAdminFeedback = async () => (await apiFetch<{ items: FeedbackItem[] }>("/api/admin/feedback")).items;
+export const updateFeedback = (input: { id: string; category?: FeedbackCategory; status?: FeedbackStatus }) => apiFetch("/api/admin/feedback", { method: "PATCH", body: input });
 export const removeFeedback = (id: string) => apiFetch("/api/admin/feedback", { method: "DELETE", body: { id } });
 
 /** "28/11/2026 09:05", or "" when there is no time. */

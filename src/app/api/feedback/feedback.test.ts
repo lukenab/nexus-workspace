@@ -7,7 +7,7 @@ vi.mock("@/auth", () => ({ auth: async () => session.value }));
 vi.mock("@/db/client", () => ({ getDb: () => dbRef.db, databaseConfigured: () => true }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
-import { DELETE as removeRoute, GET as listRoute } from "@/app/api/admin/feedback/route";
+import { DELETE as removeRoute, GET as listRoute, PATCH as sortRoute } from "@/app/api/admin/feedback/route";
 import { POST as sendRoute } from "@/app/api/feedback/route";
 import { deleteAccount, exportAccount } from "@/db/repos/account";
 import { upsertUser } from "@/db/repos/users";
@@ -90,6 +90,34 @@ describe("who reads it", () => {
     expect((await removeRoute(req("DELETE", "/api/admin/feedback", { id }))).status).toBe(404);
     expect((await removeRoute(req("DELETE", "/api/admin/feedback", { id: "not-a-uuid" }))).status).toBe(422);
     expect((await json(await listRoute(req("GET", "/api/admin/feedback")))).items.length).toBe(10);
+  });
+
+  it("the owner sorts a message and says where they are with it; the rest stays as it was", async () => {
+    as(OWNER);
+    const read = async () => ((await json(await listRoute(req("GET", "/api/admin/feedback")))).items as { id: string; message: string; category: string; status: string }[]).find((i) => i.message === "Nút Lưu trữ khó thấy")!;
+    const target = await read();
+    expect(target).toMatchObject({ category: "", status: "new" }); // what a person sends starts unsorted and new
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id: target.id, category: "ui" }))).status).toBe(200);
+    expect(await read()).toMatchObject({ category: "ui", status: "new" });
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id: target.id, status: "doing" }))).status).toBe(200);
+    expect(await read()).toMatchObject({ category: "ui", status: "doing" });
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id: target.id, category: "", status: "done" }))).status).toBe(200);
+    expect(await read()).toMatchObject({ category: "", status: "done" });
+  });
+
+  it("refuses a value that is not one of the allowed ones, nothing to change, a message that is not there and a change from a member", async () => {
+    as(OWNER);
+    const id = ((await json(await listRoute(req("GET", "/api/admin/feedback")))).items as { id: string }[])[0].id;
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id, category: "spam" }))).status).toBe(422);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id, status: "finished" }))).status).toBe(422);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id }))).status).toBe(422);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id: "not-a-uuid", status: "done" }))).status).toBe(422);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id: crypto.randomUUID(), status: "done" }))).status).toBe(404);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id, status: "done" }, { origin: "https://evil.example" }))).status).toBe(403);
+    as(MEMBER);
+    expect((await sortRoute(req("PATCH", "/api/admin/feedback", { id, status: "done" }))).status).toBe(403);
+    // and the person who wrote it cannot sort it themselves, even straight in the database
+    await expect(withUser(t.db, MEMBER, (tx) => tx.execute(sql`update feedback set status = 'done'`))).rejects.toThrow();
   });
 
   it("a person's export carries their own messages and deleting the account takes them away", async () => {
