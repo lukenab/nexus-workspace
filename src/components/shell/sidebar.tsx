@@ -40,6 +40,8 @@ export function Sidebar() {
         // The width animation comes from .nx-ui (globals.css); the main column follows because it takes the rest.
         "scenic-hidden:pointer-events-none scenic-hidden:-translate-x-6 scenic-hidden:opacity-0",
         "compact:max-h-none compact:overflow-visible",
+        // On a phone the navigation is the bar at the bottom (mobile-nav.tsx).
+        "compact:hidden",
       )}
     >
       <div className="flex items-center justify-center gap-2.5 px-1 collapsed:flex-col">

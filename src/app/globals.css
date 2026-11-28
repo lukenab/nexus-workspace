@@ -159,6 +159,42 @@
   }
 }
 
+/* Height of the navigation bar at the bottom of a phone (components/shell/mobile-nav.tsx): the content leaves room for it, and what sticks to
+   the bottom of the screen sits above it. Zero where there is no such bar. */
+:root {
+  --bottom-nav-h: 0px;
+}
+@media (max-width: 760px) {
+  :root {
+    --bottom-nav-h: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Safari on an iPhone zooms the page when a field with text smaller than 16px gets the focus, and leaves it zoomed. On touch screens a text
+   field is therefore never smaller than 16px: it keeps the size it inherits when that is bigger (max(16px, 1em)), and the fields that are
+   set bigger on purpose (a title, a heading) are left alone. Not in a layer, so it wins over the size utilities (text-sm, text-[13px]). */
+@media (pointer: coarse) {
+  :is(input, textarea, select):not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="color"],
+      [class*="text-[17"],
+      [class*="text-[18"],
+      [class*="text-[19"],
+      [class*="text-[2"],
+      [class*="text-[3"],
+      [class*="text-[4"],
+      [class*="text-lg"],
+      [class*="text-xl"],
+      [class*="text-2xl"],
+      [class*="text-3xl"]
+    ) {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* Group dots read their colors from tokens via data-attributes. */
 [data-dot="over"] { background: var(--dot-overdue); }
 [data-dot="today"] { background: var(--dot-today); }

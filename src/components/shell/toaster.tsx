@@ -7,7 +7,7 @@ export function Toaster() {
   const toast = useUi((s) => s.toast);
   const dismiss = useUi((s) => s.dismissToast);
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-5">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px)_+_24px)] z-50 flex justify-center px-5">
       {toast && (
         <div
           key={toast.id}
