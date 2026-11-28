@@ -40,6 +40,7 @@ export function Topbar() {
             "Việc, thói quen, ôn tập và tập trung của bạn"
           ) : isAdmin ? (
             ADMIN_COPY.subtitle
+
           ) : isArchive ? (
             <span className="tabular-nums">{archived === null ? "…" : ARCHIVE_COPY.count(archived)}</span>
           ) : isHabit ? (

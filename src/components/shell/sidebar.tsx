@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { Icon } from "@/components/icon";
 import { FeedbackBox } from "@/components/shell/feedback-box";
 import { ICONS, LOGO_PATH } from "@/config/icons";
 import { NAV } from "@/config/navigation";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { useIsOwner } from "@/hooks/use-is-owner";
+import { excludeThisBrowser } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
@@ -17,6 +19,10 @@ import { useUi } from "@/stores/ui-store";
 export function Sidebar() {
   const page = useCurrentPage();
   const isOwner = useIsOwner();
+  // The owner's own visits are not visitors: once the owner is known to be signed in here, this browser is left out of the page view counts.
+  useEffect(() => {
+    if (isOwner) excludeThisBrowser();
+  }, [isOwner]);
   const scenic = useUi((s) => s.scenic || s.focusView) && page === "relax";
   const collapsed = useUi((s) => s.collapsed) && !scenic;
   const toggleCollapsed = useUi((s) => s.toggleCollapsed);

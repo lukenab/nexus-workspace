@@ -39,7 +39,7 @@ Vercel: add the same four variables under **Project → Settings → Environment
 
 Anybody whose Google address is **verified**. There is no invitation and no list to be on: a new person signs up by signing in (`src/lib/auth/sign-in-policy.ts`). Earlier versions had `SIGNUP_MODE` (invite or open) and `ALLOWED_EMAILS`; both are gone, so if they are still set on Vercel they are ignored and can be deleted.
 
-What the owner still decides per person is on the admin page (**Quản trị**): open the **⋯** button of a person to switch the **Gmail** trial and **Spotify** on or off. Those switches are rows of the `allowed_emails` table (`drizzle/0010`, `0028`), which the app role reaches only through database functions, and the route that changes them is owner only (`requireOwner()`).
+What the owner still decides per person is on the **Quản trị** page, tab **Người dùng**: open the **⋯** button of a person to switch the **Gmail** trial and **Spotify** on or off. Those switches are rows of the `allowed_emails` table (`drizzle/0010`, `0028`), which the app role reaches only through database functions, and the route that changes them is owner only (`requireOwner()`).
 
 ## Opening sign-in to everybody (publish the Google app)
 

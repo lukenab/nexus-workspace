@@ -277,9 +277,19 @@ export const feedback = pgTable(
     message: text("message").notNull(),
     /** The page the person was on when they sent it, e.g. "/note". */
     page: text("page").notNull().default(""),
+    /** What the owner of the project sorted it as: "" (not yet), bug, idea, ui or other (config/feedback.ts). */
+    category: text("category").notNull().default(""),
+    /** Where the owner is with it: new, doing or done. */
+    status: text("status").notNull().default("new"),
     createdAt: at("created_at"),
   },
-  (t) => [index("feedback_user_idx").on(t.userId), check("feedback_message_check", sql`char_length(${t.message}) between 1 and 2000`), check("feedback_page_check", sql`char_length(${t.page}) <= 200`)],
+  (t) => [
+    index("feedback_user_idx").on(t.userId),
+    check("feedback_message_check", sql`char_length(${t.message}) between 1 and 2000`),
+    check("feedback_page_check", sql`char_length(${t.page}) <= 200`),
+    check("feedback_category_check", sql`${t.category} in ('', 'bug', 'idea', 'ui', 'other')`),
+    check("feedback_status_check", sql`${t.status} in ('new', 'doing', 'done')`),
+  ],
 );
 
 /** The shared daily streak (chuỗi lửa): one row per person. */

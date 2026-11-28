@@ -44,3 +44,21 @@ export async function adminPeople(db: Db): Promise<AdminPerson[]> {
     lastSeenAt: iso(r.last_seen_at),
   }));
 }
+
+/** New accounts per day, the last `days` days (today last), a 0 for a day nobody joined. Through nexus_admin_signups (drizzle/0030). */
+export type AdminSignup = { day: string; n: number };
+export async function adminSignups(db: Db, days = 30): Promise<AdminSignup[]> {
+  const rows = (await db.execute(sql`select day, n from nexus_admin_signups(${days}::integer)`)).rows as { day: string | Date; n: number }[];
+  return rows.map((r) => ({ day: typeof r.day === "string" ? r.day.slice(0, 10) : new Date(r.day).toISOString().slice(0, 10), n: r.n }));
+}
+
+/**
+ * How much each feature is used over every account (drizzle/0030): `total` made (focus: minutes, review: cards), `last7d` of them in the last
+ * 7 days, `people` with any. Counts only.
+ */
+export type AdminUsageFeature = "tasks" | "notes" | "habits" | "decks" | "focus" | "review";
+export type AdminUsage = { feature: AdminUsageFeature; total: number; last7d: number; people: number };
+export async function adminUsage(db: Db): Promise<AdminUsage[]> {
+  const rows = (await db.execute(sql`select feature, total, last_7d, people from nexus_admin_usage()`)).rows as { feature: AdminUsageFeature; total: string | number; last_7d: string | number; people: number }[];
+  return rows.map((r) => ({ feature: r.feature, total: Number(r.total), last7d: Number(r.last_7d), people: r.people }));
+}
