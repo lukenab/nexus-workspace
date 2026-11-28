@@ -39,6 +39,7 @@ export default function PrivacyPage() {
           <li>Bộ thẻ học tập và tài liệu học tập do bạn tải lên.</li>
           <li>Thời lượng tập trung và các thông tin liên quan.</li>
           <li>Cài đặt và tùy chọn cá nhân trong ứng dụng.</li>
+          <li>Phản hồi bạn chủ động gửi cho Nexus qua mục Feedback Nexus (nội dung, trang bạn đang xem và thời điểm gửi).</li>
         </Ul>
         <P>Các dữ liệu này được lưu trữ riêng theo từng tài khoản trên hệ thống máy chủ của Nexus, bao gồm cơ sở dữ liệu và kho lưu trữ tệp riêng tư.</P>
 
@@ -76,7 +77,10 @@ export default function PrivacyPage() {
             email được cấp quyền truy cập nhằm phục vụ công tác quản lý.
           </li>
         </Ul>
-        <P>Người vận hành Nexus không truy cập nội dung cá nhân mà bạn tạo trong ứng dụng thông qua giao diện quản lý được sử dụng cho các mục đích nêu trên.</P>
+        <P>
+          Người vận hành Nexus không truy cập nội dung cá nhân mà bạn tạo trong ứng dụng thông qua giao diện quản lý được sử dụng cho các mục đích nêu trên. Ngoại lệ duy nhất là phản hồi bạn chủ động
+          gửi qua mục Feedback Nexus: người vận hành đọc được các phản hồi này để cải thiện sản phẩm.
+        </P>
         <P>Nexus cam kết:</P>
         <Ul>
           <li>Không bán dữ liệu cá nhân hoặc nội dung của người dùng cho bên thứ ba.</li>

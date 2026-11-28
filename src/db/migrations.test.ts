@@ -37,6 +37,9 @@ describe("schema rules", () => {
   });
 });
 
+/** RLS is enabled and has a policy here too, but is not FORCED: the admin functions of drizzle/0024 run as the table owner and read every row. */
+const NOT_FORCED = ["feedback"];
+
 describe("row level security in the database", () => {
   it("is enabled, forced and backed by a policy on every personal table", async () => {
     await t.asOwner();
@@ -49,7 +52,7 @@ describe("row level security in the database", () => {
     expect(flags).toHaveLength(names.length);
     for (const f of flags) {
       expect(f.relrowsecurity, `${f.relname} RLS enabled`).toBe(true);
-      expect(f.relforcerowsecurity, `${f.relname} RLS forced`).toBe(true);
+      expect(f.relforcerowsecurity, `${f.relname} RLS forced`).toBe(!NOT_FORCED.includes(f.relname));
       expect(policies.some((p) => p.tablename === f.relname), `${f.relname} has a policy`).toBe(true);
     }
   });

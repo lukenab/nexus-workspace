@@ -34,5 +34,5 @@ export const SAMPLE_NOTES: Note[] = [
   },
   { id: "n5", cat: "personal", title: "Từ vựng IELTS tuần 47", edited: "Hôm qua", pinned: false, draft: "", blocks: [{ k: "p", text: "reluctant, consistent, deadline-driven, prioritize." }] },
   { id: "n6", cat: "exe", title: "Tagline Gia Sư Nhà Mình", edited: "5 ngày trước", pinned: false, draft: "", blocks: [{ k: "p", text: "Ba phương án tagline để nhóm bình chọn trước buổi demo." }] },
-  { id: "n7", cat: "inbox", title: "Xem lại bài giảng OAuth", edited: "Hôm nay", pinned: false, draft: "", blocks: [{ k: "p", text: "Từ ô Ghi nhanh: xem lại phần refresh token." }] },
+  { id: "n7", cat: "inbox", title: "Xem lại bài giảng OAuth", edited: "Hôm nay", pinned: false, draft: "", blocks: [{ k: "p", text: "Xem lại phần refresh token trong bài giảng OAuth." }] },
 ];

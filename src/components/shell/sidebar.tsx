@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { FeedbackBox } from "@/components/shell/feedback-box";
 import { ICONS, LOGO_PATH } from "@/config/icons";
 import { NAV } from "@/config/navigation";
 import { useCurrentPage } from "@/hooks/use-current-page";
@@ -82,15 +83,7 @@ export function Sidebar() {
 
       {/* Fades and folds away (invisible = out of the tab order once the fade ends). */}
       <div className="mt-auto flex max-h-[220px] flex-col gap-1.5 px-1 transition-[max-height,opacity,visibility] duration-300 ease-out motion-reduce:transition-none collapsed:invisible collapsed:max-h-0 collapsed:overflow-hidden collapsed:opacity-0">
-        <label htmlFor="nx-quick-note" className="text-xs font-bold tracking-[.08em] text-muted">
-          GHI NHANH
-        </label>
-        <textarea
-          id="nx-quick-note"
-          rows={4}
-          placeholder="Đang nghĩ gì? Gõ ở đây…"
-          className="w-full resize-y rounded-nav border border-card-line bg-card px-3 py-2.5 text-sm text-ink"
-        />
+        <FeedbackBox />
       </div>
     </aside>
   );

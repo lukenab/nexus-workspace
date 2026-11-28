@@ -162,6 +162,20 @@
       "when": 1795839863492,
       "tag": "0022_admin_overview",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795853648165,
+      "tag": "0023_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795853653206,
+      "tag": "0024_feedback_rls",
+      "breakpoints": true
     }
   ]
 }

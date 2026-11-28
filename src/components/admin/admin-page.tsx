@@ -5,14 +5,16 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ADMIN_COPY } from "@/config/admin";
+import { FEEDBACK_COPY } from "@/config/feedback";
 import type { AdminPerson } from "@/db/repos/admin";
-import { dateTimeText, fetchAdminOverview, inviteGuest, removeGuest } from "@/lib/admin-api";
+import { dateTimeText, fetchAdminFeedback, fetchAdminOverview, inviteGuest, removeFeedback, removeGuest } from "@/lib/admin-api";
 import { ApiClientError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
 const FIELD = "min-h-11 w-full rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
 const QUERY_KEY = ["admin-overview"];
+const FEEDBACK_KEY = ["admin-feedback"];
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
 
@@ -30,6 +32,15 @@ export function AdminPage() {
   const notify = useUi((s) => s.notify);
   const qc = useQueryClient();
   const overview = useQuery({ queryKey: QUERY_KEY, queryFn: fetchAdminOverview, retry: false, refetchOnWindowFocus: true });
+  const feedback = useQuery({ queryKey: FEEDBACK_KEY, queryFn: fetchAdminFeedback, retry: false, refetchOnWindowFocus: true });
+  const dropFeedback = useMutation({
+    mutationFn: removeFeedback,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: FEEDBACK_KEY });
+      notify(FEEDBACK_COPY.adminRemoved);
+    },
+    onError: (e) => notify(errorText(e)),
+  });
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [gmailBeta, setGmailBeta] = useState(false);
@@ -170,6 +181,37 @@ export function AdminPage() {
                   </li>
                 );
               })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="nx-ad-feedback" className="flex flex-col gap-2 px-[22px] py-5">
+          <h2 id="nx-ad-feedback" className="m-0 text-lg font-extrabold">
+            {FEEDBACK_COPY.adminTitle} <span className="text-sm font-semibold text-muted tabular-nums">({feedback.data?.length ?? 0})</span>
+          </h2>
+          {feedback.isError ? (
+            <p role="alert" className="m-0 py-2 text-sm text-danger">
+              {errorText(feedback.error)}
+            </p>
+          ) : !feedback.data || feedback.data.length === 0 ? (
+            <p className="m-0 py-2 text-sm text-muted">{feedback.isPending ? ADMIN_COPY.loading : FEEDBACK_COPY.adminEmpty}</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0">
+              {feedback.data.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
+                  <div className="min-w-0 flex-[1_1_320px]">
+                    <p className="m-0 text-sm leading-relaxed break-words whitespace-pre-wrap">{f.message}</p>
+                    <p className="m-0 mt-1 text-[13px] text-muted">
+                      {f.name ? `${f.name} · ` : ""}
+                      {f.email} · {dateTimeText(f.createdAt)}
+                      {f.page ? ` · ${FEEDBACK_COPY.adminOn(f.page)}` : ""}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="danger" disabled={dropFeedback.isPending} aria-label={FEEDBACK_COPY.adminRemoveFor(f.email)} onClick={() => dropFeedback.mutate(f.id)}>
+                    {FEEDBACK_COPY.adminRemove}
+                  </Button>
+                </li>
+              ))}
             </ul>
           )}
         </section>

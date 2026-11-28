@@ -1,24 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import {
-  decks,
-  deckItems,
-  documents,
-  focusTally,
-  gmailConnections,
-  gmailItems,
-  habitLogs,
-  habits,
-  noteCategories,
-  notes,
-  planSubtasks,
-  planTasks,
-  reviewTally,
-  streakState,
-  subjects,
-  taskNoteLinks,
-  userSettings,
-  users,
-} from "@/db/schema";
+import { deckItems, decks, documents, feedback, focusTally, gmailConnections, gmailItems, habitLogs, habits, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskNoteLinks, users, userSettings } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 
@@ -55,6 +36,7 @@ export async function exportAccount(db: Db, userId: string) {
       documents: (await tx.select().from(documents).orderBy(asc(documents.createdAt))).map((doc) => ({ ...doc, storageKey: undefined })),
       reviewTally: await tx.select().from(reviewTally),
       focusTally: await tx.select().from(focusTally),
+      feedback: await tx.select({ message: feedback.message, page: feedback.page, createdAt: feedback.createdAt }).from(feedback).orderBy(asc(feedback.createdAt)),
       gmail: connection
         ? {
             connection: { googleEmail: connection.googleEmail, status: connection.status, lastSyncAt: connection.lastSyncAt, createdAt: connection.createdAt },

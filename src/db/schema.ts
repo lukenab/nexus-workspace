@@ -266,6 +266,20 @@ export const habitLogs = pgTable(
   ],
 );
 
+/** What a person wrote in "Feedback Nexus" (the sidebar): the owner of the project reads it on the admin page (drizzle/0024). */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: id(),
+    userId: owner(),
+    message: text("message").notNull(),
+    /** The page the person was on when they sent it, e.g. "/note". */
+    page: text("page").notNull().default(""),
+    createdAt: at("created_at"),
+  },
+  (t) => [index("feedback_user_idx").on(t.userId), check("feedback_message_check", sql`char_length(${t.message}) between 1 and 2000`), check("feedback_page_check", sql`char_length(${t.page}) <= 200`)],
+);
+
 /** The shared daily streak (chuỗi lửa): one row per person. */
 export const streakState = pgTable("streak_state", {
   userId: owner().primaryKey(),
@@ -441,7 +455,7 @@ export const gmailItems = pgTable(
   ],
 );
 
-/** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this). */
+/** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
   subjects,
@@ -460,4 +474,5 @@ export const USER_TABLES = [
   focusTally,
   gmailConnections,
   gmailItems,
+  feedback,
 ] as const;
