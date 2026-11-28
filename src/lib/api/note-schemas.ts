@@ -1,7 +1,14 @@
 import { z } from "zod";
 
 const item = z.object({ t: z.string().max(300), done: z.boolean() });
-const block = z.union([z.object({ k: z.enum(["h", "p", "quote", "code"]), text: z.string().max(20_000) }), z.object({ k: z.literal("check"), items: z.array(item).max(200) })]);
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const format = { b: z.boolean().optional(), i: z.boolean().optional(), u: z.boolean().optional(), c: hex.optional(), a: z.enum(["left", "center", "right", "justify"]).optional() };
+const block = z.union([
+  z.object({ k: z.enum(["h", "p", "quote"]), text: z.string().max(20_000), ...format }),
+  z.object({ k: z.literal("code"), text: z.string().max(20_000) }),
+  z.object({ k: z.literal("check"), items: z.array(item).max(200) }),
+  z.object({ k: z.literal("table"), rows: z.array(z.array(z.string().max(500)).min(1).max(8)).min(1).max(30) }),
+]);
 const iso = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), { message: "Thời gian không hợp lệ." });
 
 /** The fields of a note the browser may send (the category is its uuid, or null for Hộp thư). */

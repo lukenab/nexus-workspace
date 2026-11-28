@@ -174,6 +174,20 @@ describe("create", () => {
   it("keeps the source of an email saved from the mailbox", async () => {
     expect((await make(A, { source: "gmail", title: "Mail" })).source).toBe("gmail");
   });
+  it("keeps the format of a block of text and a table, and refuses a color that is not hex, a bad alignment and a table that is too big", async () => {
+    const blocks = [{ k: "p", text: "Đậm giữa", b: true, i: true, u: true, c: "#c2453c", a: "center" }, { k: "table", rows: [["Tên", "Điểm"], ["An", "9"]] }];
+    const note = await make(A, { blocks });
+    expect(note.blocks).toEqual(blocks);
+    expect((await listAll(A)).find((n) => n.id === note.id)?.blocks).toEqual(blocks);
+    as(A);
+    const bad = (b: unknown) => POST(req("POST", { title: "x", blocks: [b] }));
+    expect((await bad({ k: "p", text: "x", c: "red" })).status).toBe(422);
+    expect((await bad({ k: "p", text: "x", a: "middle" })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [] })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["a"]].concat(Array.from({ length: 30 }, () => ["a"])) })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [Array.from({ length: 9 }, () => "a")] })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["x".repeat(501)]] })).status).toBe(422);
+  });
   it("refuses what does not fit, naming the field", async () => {
     as(A);
     const field = async (body: unknown) => Object.keys((await json(await POST(req("POST", body)))).error.fields ?? {}).map((k) => k.split(".")[0]);

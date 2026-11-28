@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import Link from "next/link";
+import { AttachedFiles } from "@/components/files/attached-files";
 import { Icon } from "@/components/icon";
-import { BlockEditor } from "@/components/notes/block-editor";
+import { BlockEditor, useNoteBlocks } from "@/components/notes/block-editor";
 import { catStyle } from "@/components/notes/category-nav";
+import { NoteToolbar } from "@/components/notes/note-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
-import { EDITOR_COPY, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
+import { EDITOR_COPY, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { live } from "@/lib/archive";
@@ -32,6 +35,8 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
   const tasks = useMemo(() => live(allTasks), [allTasks]);
   const cat = categoryOf(categories, note.cat);
   const linkedTasks = tasks.filter((t) => t.links.includes(note.id));
+  const openPicker = useRef<(() => void) | null>(null);
+  const editing = useNoteBlocks(note);
 
   return (
     <>
@@ -44,34 +49,39 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           Ghi chú / {cat.name} / {note.title || NOTE_MESSAGES.untitled}
         </span>
         <div className="flex-auto" />
-        <Button
-          size="sm"
-          onClick={() => {
-            if (archiveWithUndo("note", note.id)) onBack();
-          }}
-          className="gap-1.5"
-        >
-          <Icon d={NOTE_ICONS.archive} size={15} />
-          {ARCHIVE_COPY.action}
-        </Button>
         <Button variant="segment" size="sm" aria-pressed={note.pinned} onClick={() => updateNote(note.id, { pinned: !note.pinned })} className="gap-1.5">
           <Icon d={NOTE_ICONS.pin} size={15} />
           Ghim
         </Button>
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => {
-            if (deleteWithUndo("note", note.id)) onBack();
-          }}
-          className="gap-1.5"
-        >
-          <Icon d={NOTE_ICONS.trash} size={15} />
-          {EDITOR_COPY.deleteNote}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label={TOOLBAR_COPY.moreActions} title={TOOLBAR_COPY.moreActions} className="grid size-10 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
+            <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={TOOLBAR_COPY.noteMenu} align="end">
+            <DropdownMenuItem
+              onClick={() => {
+                if (archiveWithUndo("note", note.id)) onBack();
+              }}
+            >
+              {ARCHIVE_COPY.action}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="danger"
+              onClick={() => {
+                if (deleteWithUndo("note", note.id)) onBack();
+              }}
+            >
+              {TOOLBAR_COPY.deleteNote}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <div className="grid gap-x-8 gap-y-6 px-6 pt-6 pb-10 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="sticky top-0 z-[3] px-6 pt-3">
+        <NoteToolbar active={editing.current} onInsert={editing.add} onFormat={editing.format} onAttach={() => openPicker.current?.()} />
+      </div>
+
+      <div className="grid gap-x-8 gap-y-6 px-6 pt-5 pb-10 lg:grid-cols-[minmax(0,1fr)_260px]">
         <article className="min-w-0">
           <label htmlFor="nx-ed-title" className="sr-only">
             Tiêu đề ghi chú
@@ -84,7 +94,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             onChange={(e) => updateNote(note.id, { title: e.target.value })}
             className="mb-3 w-full border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
           />
-          <BlockEditor note={note} />
+          <BlockEditor note={note} editing={editing} />
         </article>
 
         <aside aria-label="Thông tin ghi chú" className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-card-line lg:pl-6">
@@ -126,6 +136,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             ))}
             {linkedTasks.length === 0 && <span className="text-[13px] leading-snug text-muted">{NOTE_MESSAGES.noLinkedTasks}</span>}
           </div>
+          <AttachedFiles owner={{ noteId: note.id }} pickerRef={openPicker} />
         </aside>
       </div>
     </>

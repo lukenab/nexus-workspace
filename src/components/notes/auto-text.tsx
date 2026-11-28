@@ -23,5 +23,5 @@ export function AutoText({ value, className, autoFocus, ...rest }: ComponentProp
   useEffect(() => {
     if (autoFocus) ref.current?.focus();
   }, [autoFocus]);
-  return <textarea ref={ref} rows={1} value={value} {...rest} className={cn("block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none focus-visible:outline-none", className)} />;
+  return <textarea ref={ref} rows={1} value={value} spellCheck={false} {...rest} className={cn("block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none focus-visible:outline-none", className)} />;
 }

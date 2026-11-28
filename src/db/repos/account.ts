@@ -36,7 +36,7 @@ export async function exportAccount(db: Db, userId: string) {
       documents: (await tx.select().from(documents).orderBy(asc(documents.createdAt))).map((doc) => ({ ...doc, storageKey: undefined })),
       reviewTally: await tx.select().from(reviewTally),
       focusTally: await tx.select().from(focusTally),
-      taskFiles: await tx.select({ id: taskFiles.id, taskId: taskFiles.taskId, name: taskFiles.name, ext: taskFiles.ext, sizeBytes: taskFiles.sizeBytes, createdAt: taskFiles.createdAt }).from(taskFiles).where(eq(taskFiles.status, "ready")).orderBy(asc(taskFiles.createdAt)),
+      taskFiles: await tx.select({ id: taskFiles.id, taskId: taskFiles.taskId, noteId: taskFiles.noteId, name: taskFiles.name, ext: taskFiles.ext, sizeBytes: taskFiles.sizeBytes, createdAt: taskFiles.createdAt }).from(taskFiles).where(eq(taskFiles.status, "ready")).orderBy(asc(taskFiles.createdAt)),
       feedback: await tx.select({ message: feedback.message, page: feedback.page, createdAt: feedback.createdAt }).from(feedback).orderBy(asc(feedback.createdAt)),
       gmail: connection
         ? {

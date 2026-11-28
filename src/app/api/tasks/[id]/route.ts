@@ -25,7 +25,7 @@ export function DELETE(req: Request, { params }: Ctx) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
     const id = parseId((await params).id);
     const db = dbOrUnavailable();
-    const keys = await taskFileKeys(db, userId, [id]); // the rows go with the task; the files in the bucket go here
+    const keys = await taskFileKeys(db, userId, { taskIds: [id] }); // the rows go with the task; the files in the bucket go here
     if (!(await deleteTask(db, userId, id))) throw new ApiError("not_found");
     await removeFilesQuietly(keys);
     return { ok: true };

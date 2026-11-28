@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MutableRefObject } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { PLAN_ICONS } from "@/config/plan";
@@ -9,31 +9,39 @@ import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useTaskFiles } from "@/hooks/use-task-files";
 import { ApiClientError } from "@/lib/api/client";
 import { fileSizeText } from "@/lib/file-size";
-import { openTaskFile, removeTaskFile, uploadTaskFile, type TaskFile } from "@/lib/task-files-api";
+import { openTaskFile, removeTaskFile, uploadTaskFile, type FileOwner, type TaskFile } from "@/lib/task-files-api";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : TASK_FILE_COPY.failed);
 
 /**
- * "Tệp đính kèm" of the task dialog: the files of the task (open one, remove one), and a drop zone: drag files on it, or "Thêm tệp".
- * The files go straight to the private bucket (lib/task-files-api.ts). Without a server there is nowhere to keep them, and it says so.
+ * "Tệp đính kèm" of a task (the task dialog) or of a note (the note editor): the files (open one, remove one), and a drop zone: drag
+ * files on it, or "Thêm tệp". The files go straight to the private bucket (lib/task-files-api.ts). Without a server there is nowhere to
+ * keep them, and it says so. `pickerRef` is given a function that opens the file picker (the paperclip of the note toolbar uses it).
  */
-export function TaskFiles({ taskId }: { taskId: string }) {
+export function AttachedFiles({ owner, pickerRef }: { owner: FileOwner; pickerRef?: MutableRefObject<(() => void) | null> }) {
   const hasServer = useDatabaseOn();
   const notify = useUi((s) => s.notify);
-  const { files, loading, error, refresh } = useTaskFiles(taskId);
+  const { files, loading, error, refresh } = useTaskFiles(owner);
+  const what = "taskId" in owner ? "việc" : "ghi chú";
   const [sending, setSending] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const depth = useRef(0);
 
+  useEffect(() => {
+    if (!pickerRef) return;
+    pickerRef.current = () => (hasServer ? picker.current?.click() : notify(TASK_FILE_COPY.signIn));
+    return () => void (pickerRef.current = null);
+  }, [pickerRef, hasServer, notify]);
+
   const add = async (list: File[]) => {
     let count = files.length;
     for (const file of list) {
       if (count >= TASK_FILES_MAX) {
-        notify(TASK_FILE_COPY.full);
+        notify(TASK_FILE_COPY.full(what));
         break;
       }
       if (file.size > TASK_FILE_MAX_BYTES) {
@@ -42,7 +50,7 @@ export function TaskFiles({ taskId }: { taskId: string }) {
       }
       setSending((s) => [...s, file.name]);
       try {
-        await uploadTaskFile(file, taskId);
+        await uploadTaskFile(file, owner);
         count++;
         notify(TASK_FILE_COPY.added(file.name));
         await refresh();
@@ -108,8 +116,8 @@ export function TaskFiles({ taskId }: { taskId: string }) {
       onDrop={onDrop}
       className={cn("flex flex-col gap-2 rounded-xl border border-dashed px-3.5 py-3 transition-colors motion-reduce:transition-none", dragging ? "border-accent bg-hover" : "border-card-line")}
     >
-      <div className="flex items-center gap-2">
-        <h3 className="m-0 flex min-w-0 flex-auto items-center gap-1.5 text-sm font-extrabold">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <h3 className="m-0 flex min-w-0 flex-auto items-center gap-1.5 text-sm font-extrabold whitespace-nowrap">
           <Icon d={PLAN_ICONS.clip} size={15} className="shrink-0" />
           {TASK_FILE_COPY.title}
           <span className="font-semibold text-muted tabular-nums">{files.length}</span>

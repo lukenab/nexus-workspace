@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode, type RefObject, useMemo } from "react";
 import { Icon } from "@/components/icon";
 import { NoteLinkPicker } from "@/components/plan-table/note-link-picker";
-import { TaskFiles } from "@/components/plan-table/task-files";
+import { AttachedFiles } from "@/components/files/attached-files";
 import { TaskHeader } from "@/components/plan-table/task-header";
 import { TaskProperties } from "@/components/plan-table/task-properties";
 import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
@@ -117,7 +117,7 @@ function TaskForm({
         </div>
       </Section>
 
-      <TaskFiles taskId={task.id} />
+      <AttachedFiles owner={{ taskId: task.id }} />
     </div>
   );
 }

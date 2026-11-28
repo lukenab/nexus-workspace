@@ -1,30 +1,60 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { AutoText } from "@/components/notes/auto-text";
 import { Icon } from "@/components/icon";
+import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY, NOTE_ICONS } from "@/config/notes";
 import { ICONS } from "@/config/icons";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, emptyBlock, insertBlock, isEmptyBlock, moveBlock, removeBlock, replaceBlock, type BlockKind } from "@/lib/note-blocks";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, emptyBlock, insertBlock, isEmptyBlock, isFormattable, moveBlock, removeBlock, replaceBlock, withFormat, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
-import type { Note, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, Note, NoteBlock } from "@/types/nexus";
 
-const KINDS: BlockKind[] = ["p", "h", "check", "quote", "code"];
 const TOOL = "grid size-7 place-items-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink disabled:opacity-30";
 
-/** The text of a note, block by block, each one editable in place. The block being edited is shown by its own background, not by a frame. */
-export function BlockEditor({ note }: { note: Note }) {
+/** The look of a block of text that was formatted (the whole block: bold, italic, underline, color, alignment). */
+const formatStyle = (b: BlockFormat): CSSProperties => ({
+  fontWeight: b.b ? 700 : undefined,
+  fontStyle: b.i ? "italic" : undefined,
+  textDecoration: b.u ? "underline" : undefined,
+  color: b.c,
+  textAlign: b.a,
+});
+
+/**
+ * What the person is doing in the text of a note: the block being edited (the toolbar formats it, and a new block goes right after
+ * it), the block that was just added (it takes the focus), and the things the toolbar does. The toolbar itself sits above the whole
+ * editor (note-editor.tsx), the blocks below it (BlockEditor), so the two share this.
+ */
+export function useNoteBlocks(note: Note) {
   const updateNote = useNotes((s) => s.updateNote);
-  const { blocks, draft } = note;
+  const { blocks } = note;
   const [fresh, setFresh] = useState<number | null>(null);
+  const [active, setActive] = useState<number | null>(null);
   const setBlocks = (next: NoteBlock[]) => updateNote(note.id, { blocks: next });
+  const current = active !== null ? blocks[active] : undefined;
 
   const add = (kind: BlockKind) => {
     if (blocks.length >= BLOCKS_MAX) return;
-    setBlocks(insertBlock(blocks, blocks.length, emptyBlock(kind)));
-    setFresh(blocks.length);
+    const at = active !== null && active < blocks.length ? active + 1 : blocks.length;
+    setBlocks(insertBlock(blocks, at, emptyBlock(kind)));
+    setFresh(at);
+    setActive(at);
   };
+  const format = (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => {
+    if (active === null || !isFormattable(blocks[active])) return;
+    setBlocks(replaceBlock(blocks, active, withFormat(blocks[active], key, value as never)));
+  };
+  return { fresh, active, setActive, current, add, format, setBlocks };
+}
+
+/** The text of a note, block by block, each one editable in place. The block being edited is shown by its own background, not by a frame. */
+export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType<typeof useNoteBlocks> }) {
+  const updateNote = useNotes((s) => s.updateNote);
+  const { blocks, draft } = note;
+  const { fresh, setActive, setBlocks } = editing;
+
   const commitDraft = () => {
     const block = blockFromText(draft);
     if (!block) {
@@ -43,11 +73,20 @@ export function BlockEditor({ note }: { note: Note }) {
           label={EDITOR_COPY.blockLabel[block.k]}
           first={i === 0}
           last={i === blocks.length - 1}
-          onMove={(step) => setBlocks(moveBlock(blocks, i, step))}
-          onRemove={() => setBlocks(removeBlock(blocks, i))}
+          onFocus={() => setActive(i)}
+          onMove={(step) => {
+            setBlocks(moveBlock(blocks, i, step));
+            setActive(i + step);
+          }}
+          onRemove={() => {
+            setBlocks(removeBlock(blocks, i));
+            setActive(null);
+          }}
         >
           {block.k === "check" ? (
             <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onEmpty={() => setBlocks(removeBlock(blocks, i))} focusFirst={fresh === i} />
+          ) : block.k === "table" ? (
+            <TableBlock rows={block.rows} onChange={(rows) => setBlocks(replaceBlock(blocks, i, { k: "table", rows }))} focusFirst={fresh === i} />
           ) : (
             <AutoText
               value={block.text}
@@ -56,6 +95,7 @@ export function BlockEditor({ note }: { note: Note }) {
               aria-label={EDITOR_COPY.blockLabel[block.k]}
               onChange={(e) => setBlocks(replaceBlock(blocks, i, { ...block, text: e.target.value }))}
               onBlur={() => isEmptyBlock(block) && setBlocks(removeBlock(blocks, i))}
+              style={block.k === "code" ? undefined : formatStyle(block)}
               className={cn(
                 block.k === "h" && "mt-1.5 text-[21px] leading-snug font-extrabold",
                 block.k === "quote" && "border-l-[3px] border-accent py-1 pl-4 text-muted",
@@ -66,7 +106,7 @@ export function BlockEditor({ note }: { note: Note }) {
         </Shell>
       ))}
 
-      <div className="-mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover">
+      <div className="-mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover" onFocusCapture={() => setActive(null)}>
         <label htmlFor="nx-ed-draft" className="sr-only">
           {EDITOR_COPY.draftLabel}
         </label>
@@ -85,29 +125,14 @@ export function BlockEditor({ note }: { note: Note }) {
           className="min-h-[3.2rem]"
         />
       </div>
-
-      <div role="group" aria-label={EDITOR_COPY.addLabel} className="mt-2 flex flex-wrap items-center gap-1.5">
-        {KINDS.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            disabled={blocks.length >= BLOCKS_MAX}
-            onClick={() => add(kind)}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-card-line bg-card px-3 text-[13px] font-semibold text-ink hover:bg-hover disabled:opacity-50"
-          >
-            <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
-            {EDITOR_COPY.add[kind]}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
 
 /** One block with its little toolbar (move up, move down, remove), shown while the pointer is over it or it is being edited. */
-function Shell({ children, label, first, last, onMove, onRemove }: { children: ReactNode; label: string; first: boolean; last: boolean; onMove: (step: -1 | 1) => void; onRemove: () => void }) {
+function Shell({ children, label, first, last, onFocus, onMove, onRemove }: { children: ReactNode; label: string; first: boolean; last: boolean; onFocus: () => void; onMove: (step: -1 | 1) => void; onRemove: () => void }) {
   return (
-    <div className="group relative -mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover">
+    <div className="group relative -mx-2.5 rounded-xl px-2.5 py-1 focus-within:bg-hover" onFocusCapture={onFocus}>
       {children}
       <div
         role="toolbar"

@@ -1,8 +1,12 @@
 import { ApiClientError, apiFetch } from "@/lib/api/client";
+import { settleNotes } from "@/lib/notes-sync-run";
 import { settleTasks } from "@/lib/tasks-sync-run";
 
-/** A file attached to a task, as /api/task-files sends it. */
-export type TaskFile = { id: string; taskId: string; name: string; ext: string; sizeBytes: number; status: "uploading" | "ready"; createdAt: string };
+/** What a file is attached to: a task of Kế hoạch or a note of Ghi chú. */
+export type FileOwner = { taskId: string } | { noteId: string };
+
+/** A file attached to a task or a note, as /api/task-files sends it. */
+export type TaskFile = { id: string; taskId: string | null; noteId: string | null; name: string; ext: string; sizeBytes: number; status: "uploading" | "ready"; createdAt: string };
 
 export const fetchTaskFiles = async () => (await apiFetch<{ files: TaskFile[] }>("/api/task-files")).files;
 
@@ -11,12 +15,12 @@ type Ticket = { file: TaskFile; upload: { url: string; method: string; headers: 
 /**
  * Attaches a file to a task: the server checks the name, type and size and answers with a short-lived address of the private bucket,
  * the file goes straight there from the browser, and the server is told it arrived (it looks for the file before it counts).
- * A task that was only just made is waited for first, so that the server has it. Throws an ApiClientError whose message can be shown.
+ * A task or note that was only just made is waited for first, so that the server has it. Throws an ApiClientError whose message can be shown.
  */
-export async function uploadTaskFile(file: File, taskId: string): Promise<TaskFile> {
-  await settleTasks();
+export async function uploadTaskFile(file: File, owner: FileOwner): Promise<TaskFile> {
+  await ("taskId" in owner ? settleTasks() : settleNotes());
   const id = crypto.randomUUID();
-  const ticket = await apiFetch<Ticket>("/api/task-files", { method: "POST", body: { id, taskId, name: file.name, size: file.size, type: file.type } });
+  const ticket = await apiFetch<Ticket>("/api/task-files", { method: "POST", body: { id, ...owner, name: file.name, size: file.size, type: file.type } });
   let sent: Response;
   try {
     sent = await fetch(ticket.upload.url, { method: ticket.upload.method, headers: ticket.upload.headers, body: file });

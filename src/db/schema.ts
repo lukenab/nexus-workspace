@@ -376,13 +376,17 @@ export const documents = pgTable(
   ],
 );
 
-/** A file attached to a task in Kế hoạch (the file itself is in R2 under `storageKey`, like a document of Học tập). Goes with its task. */
+/**
+ * A file attached to a task in Kế hoạch or to a note in Ghi chú (exactly one of `taskId` and `noteId`; the file itself is in R2 under
+ * `storageKey`, like a document of Học tập). Goes with its task or note. The name says "task" because tasks came first.
+ */
 export const taskFiles = pgTable(
   "task_files",
   {
     id: id(),
     userId: owner(),
-    taskId: uuid("task_id").notNull(),
+    taskId: uuid("task_id"),
+    noteId: uuid("note_id"),
     name: text("name").notNull(),
     /** "PDF", "PPTX", "DOCX", "XLSX", "TXT" or "ẢNH". */
     ext: text("ext").notNull(),
@@ -395,9 +399,12 @@ export const taskFiles = pgTable(
   (t) => [
     unique("task_files_user_id_key").on(t.userId, t.id),
     foreignKey({ columns: [t.userId, t.taskId], foreignColumns: [planTasks.userId, planTasks.id], name: "task_files_task_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.userId, t.noteId], foreignColumns: [notes.userId, notes.id], name: "task_files_note_fk" }).onDelete("cascade"),
     index("task_files_user_idx").on(t.userId),
     index("task_files_user_task_idx").on(t.userId, t.taskId),
+    index("task_files_user_note_idx").on(t.userId, t.noteId),
     check("task_files_status_check", sql`${t.status} in ('uploading', 'ready')`),
+    check("task_files_owner_check", sql`(${t.taskId} is null) <> (${t.noteId} is null)`),
   ],
 );
 

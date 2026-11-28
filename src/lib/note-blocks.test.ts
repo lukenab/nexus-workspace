@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockFromText, emptyBlock, insertBlock, isEmptyBlock, moveBlock, removeBlock, replaceBlock } from "@/lib/note-blocks";
+import { TABLE_COLS_MAX, TABLE_ROWS_MAX, blockFromText, emptyBlock, insertBlock, isEmptyBlock, isFormattable, moveBlock, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -43,5 +43,55 @@ describe("blocks", () => {
     expect(moveBlock(list, 0, -1)).toBe(list);
     expect(moveBlock(list, 2, 1)).toBe(list);
     expect(list.length).toBe(3);
+  });
+});
+
+describe("formatting a block of text", () => {
+  it("only a paragraph, a heading or a quote can be formatted", () => {
+    expect([p("x"), { k: "h", text: "x" }, { k: "quote", text: "x" }].every((b) => isFormattable(b as NoteBlock))).toBe(true);
+    expect([{ k: "code", text: "x" }, emptyBlock("check"), emptyBlock("table")].some((b) => isFormattable(b as NoteBlock))).toBe(false);
+    expect(isFormattable(undefined)).toBe(false);
+  });
+  it("turns bold, italic and underline on and off, and a block that is plain again is stored plain", () => {
+    const bold = toggledFormat(p("a"), "b");
+    expect(bold).toEqual({ k: "p", text: "a", b: true });
+    expect(toggledFormat(bold, "b")).toEqual(p("a"));
+    expect(toggledFormat(toggledFormat(p("a"), "i"), "u")).toEqual({ k: "p", text: "a", i: true, u: true });
+  });
+  it("sets a color and an alignment, and taking them off (or aligning left) leaves nothing behind", () => {
+    const styled = withFormat(withFormat(p("a"), "c", "#c2453c"), "a", "center");
+    expect(styled).toEqual({ k: "p", text: "a", c: "#c2453c", a: "center" });
+    expect(withFormat(styled, "a", "left")).toEqual({ k: "p", text: "a", c: "#c2453c" });
+    expect(withFormat(withFormat(styled, "a", undefined), "c", undefined)).toEqual(p("a"));
+    expect(withFormat({ k: "code", text: "x" }, "b", true)).toEqual({ k: "code", text: "x" });
+  });
+});
+
+describe("a table", () => {
+  const grid = (rows: number, cols: number) => Array.from({ length: rows }, () => Array.from({ length: cols }, () => ""));
+  it("starts as three by three and is empty until a cell has text", () => {
+    const table = emptyBlock("table");
+    expect(table).toEqual({ k: "table", rows: grid(3, 3) });
+    expect(isEmptyBlock(table)).toBe(true);
+    expect(isEmptyBlock({ k: "table", rows: tableSetCell(grid(2, 2), 1, 0, "x") })).toBe(false);
+  });
+  it("adds a row or a column after a place, and keeps within the limits", () => {
+    expect(tableAddRow(grid(2, 3))).toHaveLength(3);
+    expect(tableAddRow(tableSetCell(grid(2, 2), 0, 0, "a"), 0).map((r) => r[0])).toEqual(["a", "", ""]);
+    expect(tableAddCol(grid(2, 2))[0]).toHaveLength(3);
+    expect(tableAddCol(grid(1, TABLE_COLS_MAX))[0]).toHaveLength(TABLE_COLS_MAX);
+    expect(tableAddRow(grid(TABLE_ROWS_MAX, 2))).toHaveLength(TABLE_ROWS_MAX);
+  });
+  it("removes a row or a column, but never the last one", () => {
+    expect(tableRemoveRow(grid(3, 2), 1)).toHaveLength(2);
+    expect(tableRemoveRow(grid(1, 2), 0)).toHaveLength(1);
+    expect(tableRemoveCol(grid(2, 3), 0)[0]).toHaveLength(2);
+    expect(tableRemoveCol(grid(2, 1), 0)[0]).toHaveLength(1);
+  });
+  it("changes one cell and leaves the old table alone", () => {
+    const before = grid(2, 2);
+    const after = tableSetCell(before, 1, 1, "ô");
+    expect(after[1][1]).toBe("ô");
+    expect(before[1][1]).toBe("");
   });
 });

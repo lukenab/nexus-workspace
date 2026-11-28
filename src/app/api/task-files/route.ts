@@ -6,27 +6,31 @@ import { apiRoute } from "@/lib/api/route";
 import { parseBody } from "@/lib/api/schemas";
 import { DOCUMENT_MAX_BYTES, TASK_FILE_TYPES, documentKey, getObjectStore } from "@/lib/object-store";
 
-const createBody = z.object({
-  id: z.uuid().optional(),
-  taskId: z.uuid(),
-  name: z.string().trim().min(1).max(200),
-  /** The size in bytes of the file about to be sent, and its type as the browser reports it. */
-  size: z.number().int().min(1),
-  type: z.string().max(120).default(""),
-});
+const createBody = z
+  .object({
+    id: z.uuid().optional(),
+    /** Exactly one of the two: the task or the note the file is for. */
+    taskId: z.uuid().optional(),
+    noteId: z.uuid().optional(),
+    name: z.string().trim().min(1).max(200),
+    /** The size in bytes of the file about to be sent, and its type as the browser reports it. */
+    size: z.number().int().min(1),
+    type: z.string().max(120).default(""),
+  })
+  .refine((b) => (b.taskId === undefined) !== (b.noteId === undefined), { message: "Dùng taskId hoặc noteId, không dùng cả hai." });
 
-/** The files attached to the person's tasks that are ready (of one task with `?taskId=`). */
+/** The files attached to the person's tasks and notes that are ready (of one task with `?taskId=`, of one note with `?noteId=`). */
 export function GET(req: Request) {
   return apiRoute(req, {}, async ({ userId }) => {
-    const taskId = new URL(req.url).searchParams.get("taskId") ?? undefined;
-    return { files: await listTaskFiles(dbOrUnavailable(), userId, taskId) };
+    const params = new URL(req.url).searchParams;
+    return { files: await listTaskFiles(dbOrUnavailable(), userId, { taskId: params.get("taskId") ?? undefined, noteId: params.get("noteId") ?? undefined }) };
   });
 }
 
 /**
- * Starts attaching a file to a task: checks the name, the type and the size (at most 20 MB; PDF, Word, PowerPoint, Excel, text or an
+ * Starts attaching a file to a task or a note: checks the name, the type and the size (at most 20 MB; PDF, Word, PowerPoint, Excel, text or an
  * image), makes the row (status "uploading") and answers with a signed address the browser sends the file to. Then the browser calls
- * `/complete`. 404 for a task that is not the person's, 422 past 10 files a task, 503 while the file storage is not set up.
+ * `/complete`. 404 for a task or note that is not the person's, 422 past 10 files a task, 503 while the file storage is not set up.
  */
 export function POST(req: Request) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
@@ -38,7 +42,7 @@ export function POST(req: Request) {
     const store = getObjectStore();
     const id = body.id ?? crypto.randomUUID();
     const key = documentKey(userId, id, body.name);
-    const file = await createTaskFile(dbOrUnavailable(), userId, { id, taskId: body.taskId, name: body.name, ext: kind.ext, sizeBytes: body.size, storageKey: key });
+    const file = await createTaskFile(dbOrUnavailable(), userId, { id, taskId: body.taskId, noteId: body.noteId, name: body.name, ext: kind.ext, sizeBytes: body.size, storageKey: key });
     const url = await store.presignUpload(key, { contentType, size: body.size });
     return Response.json({ file, upload: { url, method: "PUT", headers: { "Content-Type": contentType } } }, { status: 201 });
   });

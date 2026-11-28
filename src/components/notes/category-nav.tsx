@@ -3,7 +3,8 @@
 import { live } from "@/lib/archive";
 import { useState, type CSSProperties, useMemo } from "react";
 import { Icon } from "@/components/icon";
-import { ALL_NOTES, CATEGORY_COPY, INBOX_ID, NOTE_ICONS } from "@/config/notes";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ALL_NOTES, CATEGORY_COPY, INBOX_ID, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
@@ -111,14 +112,17 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
                 <span className="text-xs tabular-nums opacity-70">{c.count}</span>
               </button>
               {editable && selected === c.id && (
-                <>
-                  <button type="button" onClick={() => startRename(c.id, c.name)} aria-label={CATEGORY_COPY.rename(c.name)} title={CATEGORY_COPY.rename(c.name)} className={TOOL}>
-                    <Icon d={NOTE_ICONS.edit} size={15} />
-                  </button>
-                  <button type="button" onClick={() => remove(c.id, c.name)} aria-label={CATEGORY_COPY.remove(c.name)} title={CATEGORY_COPY.remove(c.name)} className={cn(TOOL, "mr-1")}>
-                    <Icon d={NOTE_ICONS.trash} size={15} />
-                  </button>
-                </>
+                <DropdownMenu>
+                  <DropdownMenuTrigger aria-label={TOOLBAR_COPY.categoryMenu(c.name)} title={TOOLBAR_COPY.moreActions} className={cn(TOOL, "mr-1")}>
+                    <Icon d={NOTE_ICONS.more} size={17} strokeWidth={3} />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent aria-label={TOOLBAR_COPY.categoryMenu(c.name)} align="end" className="min-w-[180px]">
+                    <DropdownMenuItem onClick={() => startRename(c.id, c.name)}>{CATEGORY_COPY.renameItem}</DropdownMenuItem>
+                    <DropdownMenuItem variant="danger" onClick={() => remove(c.id, c.name)}>
+                      {CATEGORY_COPY.removeItem}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           );

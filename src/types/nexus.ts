@@ -69,7 +69,13 @@ export type PlanTask = {
 export type Quote = { text: string };
 
 /* ===== Ghi chú ===== */
-export type NoteBlock = { k: "h" | "p" | "quote" | "code"; text: string } | { k: "check"; items: SubTask[] };
+/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify). */
+export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify" };
+export type NoteBlock =
+  | ({ k: "h" | "p" | "quote"; text: string } & BlockFormat)
+  | { k: "code"; text: string }
+  | { k: "check"; items: SubTask[] }
+  | { k: "table"; rows: string[][] };
 export type NoteCategory = { id: string; name: string; color: string };
 export type Note = {
   id: string;

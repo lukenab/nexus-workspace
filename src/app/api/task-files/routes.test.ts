@@ -12,6 +12,8 @@ import { POST as completeRoute } from "@/app/api/task-files/[id]/complete/route"
 import { DELETE as removeRoute } from "@/app/api/task-files/[id]/route";
 import { GET as urlRoute } from "@/app/api/task-files/[id]/url/route";
 import { GET, POST } from "@/app/api/task-files/route";
+import { DELETE as deleteNoteRoute } from "@/app/api/notes/[id]/route";
+import { POST as createNoteRoute } from "@/app/api/notes/route";
 import { DELETE as deleteTaskRoute } from "@/app/api/tasks/[id]/route";
 import { POST as createTaskRoute } from "@/app/api/tasks/route";
 import { deleteAccount, exportAccount } from "@/db/repos/account";
@@ -65,6 +67,12 @@ const makeTask = async (who: string) => {
   const res = await createTaskRoute(req("POST", { title: "Việc có tệp" }, "https://nexus.test/api/tasks"));
   expect(res.status).toBe(201);
   return (await json(res)).task.id as string;
+};
+const makeNote = async (who: string) => {
+  as(who);
+  const res = await createNoteRoute(req("POST", { title: "Ghi chú có tệp" }, "https://nexus.test/api/notes"));
+  expect(res.status).toBe(201);
+  return (await json(res)).note.id as string;
 };
 const start = (who: string, taskId: string, over: Record<string, unknown> = {}) => (as(who), POST(req("POST", { taskId, name: "bai-tap.pdf", size: 2048, type: "application/pdf", ...over })));
 const keyOf = (ticket: { upload: { url: string } }): string => new URL(ticket.upload.url).pathname.replace("/put/", "");
@@ -254,5 +262,80 @@ describe("what happens to the files when things are deleted", () => {
     expect(gone.fileKeys.some((k) => k.includes(file.id))).toBe(true);
     const rows = await withUser(t.db, A, (tx) => tx.execute(sql`select count(*)::int as n from task_files`));
     expect((rows.rows[0] as { n: number }).n).toBeGreaterThan(0); // the others' files are untouched
+  });
+});
+
+describe("files attached to a note", () => {
+  it("go through the same flow, are listed by note, and a note and a task each have their own ten", async () => {
+    const note = await makeNote(A);
+    const task = await makeTask(A);
+    as(A);
+    const res = await POST(req("POST", { noteId: note, name: "tham-khao.pdf", size: 4096, type: "application/pdf" }));
+    expect(res.status).toBe(201);
+    const ticket = await json(res);
+    expect(ticket.file).toMatchObject({ noteId: note, taskId: null, status: "uploading" });
+    files.set(keyOf(ticket as { upload: { url: string } }), 4096);
+    expect((await completeRoute(req("POST"), ctx(ticket.file.id))).status).toBe(200);
+    const byNote = (await json(await GET(req("GET", undefined, `https://nexus.test/api/task-files?noteId=${note}`)))).files;
+    expect(byNote.map((f: { id: string }) => f.id)).toEqual([ticket.file.id]);
+    expect((await json(await GET(req("GET", undefined, `https://nexus.test/api/task-files?taskId=${task}`)))).files).toEqual([]);
+    for (let i = 0; i < 9; i++) {
+      const r = await json(await POST(req("POST", { noteId: note, name: `n${i}.pdf`, size: 10, type: "" })));
+      files.set(keyOf(r as { upload: { url: string } }), 10);
+      await completeRoute(req("POST"), ctx(r.file.id));
+    }
+    const full = await POST(req("POST", { noteId: note, name: "mot-nua.pdf", size: 10 }));
+    expect(full.status).toBe(422);
+    expect((await json(full)).error.message).toContain("ghi chú");
+    expect((await start(A, task)).status).toBe(201); // the task still has room
+  });
+
+  it("needs exactly one of taskId and noteId, and a note that is the person's", async () => {
+    const note = await makeNote(A);
+    const task = await makeTask(A);
+    as(A);
+    expect((await POST(req("POST", { name: "a.pdf", size: 1 }))).status).toBe(422);
+    expect((await POST(req("POST", { taskId: task, noteId: note, name: "a.pdf", size: 1 }))).status).toBe(422);
+    as(B);
+    expect((await POST(req("POST", { noteId: note, name: "a.pdf", size: 1 }))).status).toBe(404);
+    expect((await POST(req("POST", { noteId: crypto.randomUUID(), name: "a.pdf", size: 1 }))).status).toBe(404);
+  });
+
+  it("are removed from the bucket when the note is deleted, and the daily purge removes those of a note deleted long ago", async () => {
+    const gone = await makeNote(A);
+    as(A);
+    const r = await json(await POST(req("POST", { noteId: gone, name: "se-mat.pdf", size: 100 })));
+    files.set(keyOf(r as { upload: { url: string } }), 100);
+    await completeRoute(req("POST"), ctx(r.file.id));
+    removed.length = 0;
+    expect((await deleteNoteRoute(req("DELETE", undefined, `https://nexus.test/api/notes/${gone}`), ctx(gone))).status).toBe(200);
+    expect(removed.some((k) => k.includes(r.file.id))).toBe(true);
+
+    process.env.CRON_SECRET = "s3cret";
+    const old = await makeNote(A);
+    as(A);
+    const o = await json(await POST(req("POST", { noteId: old, name: "cu.pdf", size: 100 })));
+    files.set(keyOf(o as { upload: { url: string } }), 100);
+    await completeRoute(req("POST"), ctx(o.file.id));
+    await t.asOwner();
+    await t.raw.execute(sql`update notes set archived_at = now() - interval '3 days', deleted_at = now() - interval '30 hours' where id = ${old}`);
+    await t.asApp();
+    removed.length = 0;
+    const res = await purgeCron(new Request("https://nexus.test/api/cron/purge-deleted", { headers: { authorization: "Bearer s3cret" } }));
+    expect(res.status).toBe(200);
+    expect(removed.some((k) => k.includes(o.file.id))).toBe(true);
+    delete process.env.CRON_SECRET;
+  });
+
+  it("the export lists them with their note", async () => {
+    const C = await upsertUser(t.db, { email: "fd@example.com", name: "D" });
+    EMAIL[C] = "fd@example.com";
+    const note = await makeNote(C);
+    as(C);
+    const r = await json(await POST(req("POST", { noteId: note, name: "ghi-chu.txt", size: 50 })));
+    files.set(keyOf(r as { upload: { url: string } }), 50);
+    await completeRoute(req("POST"), ctx(r.file.id));
+    const doc = await exportAccount(t.db, C);
+    expect(doc.taskFiles).toEqual([expect.objectContaining({ id: r.file.id, noteId: note, taskId: null, name: "ghi-chu.txt" })]);
   });
 });
