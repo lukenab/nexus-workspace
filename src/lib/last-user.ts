@@ -2,6 +2,16 @@
 export type LastUser = { name: string; email: string; image: string };
 
 export const LAST_USER_KEY = "nx-last-user";
+/** Fired on window when this tab saves the person (the "storage" event only reaches other tabs). */
+export const LAST_USER_EVENT = "nx-last-user-saved";
+
+/** What the avatar and the account page show: the name (or the start of the email), its first letter, and the sign-in line. */
+export function profileOf(user: LastUser | null, fallback: { name: string; initial: string }): { name: string; initial: string } {
+  if (!user) return fallback;
+  const name = user.name.trim() || user.email.split("@")[0];
+  const first = Array.from(name)[0];
+  return { name, initial: first ? first.toLocaleUpperCase("vi") : fallback.initial };
+}
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -39,6 +49,7 @@ export function saveLastUser(user: { name?: string | null; email?: string | null
   try {
     const value: LastUser = { name: user.name ?? "", email: user.email, image: user.image ?? "" };
     window.localStorage.setItem(LAST_USER_KEY, JSON.stringify(value));
+    window.dispatchEvent(new Event(LAST_USER_EVENT)); // the avatar in this tab shows the name at once
   } catch {
     /* storage unavailable: the login screen just stays in its first-visit form */
   }
