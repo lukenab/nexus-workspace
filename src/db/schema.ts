@@ -47,7 +47,7 @@ export const users = pgTable("users", {
 const owner = () => userId().references(() => users.id, { onDelete: "cascade" });
 
 /**
- * Who may sign in while SIGNUP_MODE is "invite", and who may use the Gmail trial. Not personal data (no `user_id`): it is the
+ * Who may sign in while SIGNUP_MODE is "invite", who may use the Gmail trial and who may use Spotify. Not personal data (no `user_id`): it is the
  * guest list the owner keeps. The app role has no direct access: it reads and changes it only through the SECURITY DEFINER
  * functions nexus_allowed_email(), nexus_allow_email(), nexus_disallow_email() and nexus_list_allowed_emails() (drizzle/0010).
  */
@@ -57,6 +57,8 @@ export const allowedEmails = pgTable(
     email: text("email").primaryKey(),
     role: text("role").notNull().default("member"),
     gmailBeta: boolean("gmail_beta").notNull().default(false),
+    /** May use Spotify in Nexus (the owner of the project always may). */
+    spotify: boolean("spotify").notNull().default(false),
     note: text("note").notNull().default(""),
     invitedAt: at("invited_at"),
   },

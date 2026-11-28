@@ -15,7 +15,7 @@ import { parseAllowlist } from "@/lib/auth-allowlist";
 /** The variables it reads: OWNER_EMAIL, SIGNUP_MODE and ALLOWED_EMAILS (process.env fits). */
 export type SignInEnv = Record<string, string | undefined>;
 export type SignInReason = "unverified" | "owner" | "open" | "listed" | "legacy-list" | "not-invited" | "lookup-failed";
-export type Lookup = (email: string) => Promise<{ role: "owner" | "member"; gmailBeta: boolean } | null>;
+export type Lookup = (email: string) => Promise<{ role: "owner" | "member"; gmailBeta: boolean; spotify: boolean } | null>;
 
 export const signupMode = (env: SignInEnv): "invite" | "open" => (env.SIGNUP_MODE?.trim().toLowerCase() === "open" ? "open" : "invite");
 

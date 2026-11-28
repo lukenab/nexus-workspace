@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SPOTIFY_SCOPES } from "@/config/music";
+import { spotifyAccess } from "@/lib/spotify/access";
 import { appUrl, createPkce, setPkceCookie, SPOTIFY_ACCOUNTS, spotifyEnv } from "@/lib/spotify/server";
 
 /** Starts the PKCE flow: stores verifier + state in a sealed cookie, then redirects to Spotify. */
-export function GET(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const env = spotifyEnv();
   if (!env) return NextResponse.redirect(appUrl(req, "/relax?spotify=unconfigured", null));
 
@@ -12,6 +13,9 @@ export function GET(req: NextRequest) {
   if (req.headers.get("host") !== new URL(env.redirectUri).host) {
     return NextResponse.redirect(appUrl(req, "/api/spotify/login", env));
   }
+
+  // Not on the list of people the owner allowed: say so instead of starting a login that would end in a token nobody gets.
+  if ((await spotifyAccess()) === "forbidden") return NextResponse.redirect(appUrl(req, "/relax?spotify=forbidden", env));
 
   const { verifier, challenge, state } = createPkce();
   const url = new URL(`${SPOTIFY_ACCOUNTS}/authorize`);

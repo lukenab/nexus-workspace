@@ -5,7 +5,7 @@ import type { FeedbackItem } from "@/db/repos/feedback";
 export type AdminOverview = { stats: AdminStats; people: AdminPerson[]; signupMode: "invite" | "open"; gmailOn: boolean; ownerEmail: string };
 
 export const fetchAdminOverview = () => apiFetch<AdminOverview>("/api/admin/overview");
-export const inviteGuest = (input: { email: string; gmailBeta?: boolean; note?: string }) => apiFetch("/api/admin/guests", { method: "POST", body: input });
+export const inviteGuest = (input: { email: string; gmailBeta?: boolean; spotify?: boolean; note?: string }) => apiFetch("/api/admin/guests", { method: "POST", body: input });
 export const removeGuest = (email: string) => apiFetch("/api/admin/guests", { method: "DELETE", body: { email } });
 
 export const fetchAdminFeedback = async () => (await apiFetch<{ items: FeedbackItem[] }>("/api/admin/feedback")).items;

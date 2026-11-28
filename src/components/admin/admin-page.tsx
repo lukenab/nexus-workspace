@@ -2,9 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ADMIN_COPY } from "@/config/admin";
+import { NOTE_ICONS } from "@/config/notes";
 import { FEEDBACK_COPY } from "@/config/feedback";
 import type { AdminPerson } from "@/db/repos/admin";
 import { dateTimeText, fetchAdminFeedback, fetchAdminOverview, inviteGuest, removeFeedback, removeGuest } from "@/lib/admin-api";
@@ -44,6 +47,7 @@ export function AdminPage() {
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [gmailBeta, setGmailBeta] = useState(false);
+  const [spotify, setSpotify] = useState(false);
   const [formError, setFormError] = useState("");
 
   const refresh = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
@@ -68,9 +72,9 @@ export function AdminPage() {
     e.preventDefault();
     setFormError("");
     invite.mutate(
-      { email, gmailBeta, note: note.trim() },
+      { email, gmailBeta, spotify, note: note.trim() },
       {
-        onSuccess: () => (setEmail(""), setNote(""), setGmailBeta(false)),
+        onSuccess: () => (setEmail(""), setNote(""), setGmailBeta(false), setSpotify(false)),
         onError: (err) => setFormError(errorText(err)),
       },
     );
@@ -118,6 +122,9 @@ export function AdminPage() {
             <Switch checked={gmailBeta} onCheckedChange={setGmailBeta} className="gap-2.5">
               <span className="text-sm font-semibold">{ADMIN_COPY.inviteGmail}</span>
             </Switch>
+            <Switch checked={spotify} onCheckedChange={setSpotify} className="gap-2.5">
+              <span className="text-sm font-semibold">{ADMIN_COPY.inviteSpotify}</span>
+            </Switch>
             <Button type="submit" variant="primary" disabled={invite.isPending || email.trim() === ""}>
               {ADMIN_COPY.inviteButton}
             </Button>
@@ -155,28 +162,43 @@ export function AdminPage() {
                         {ADMIN_COPY.columns.seen}: {p.lastSeenAt ? dateTimeText(p.lastSeenAt) : ADMIN_COPY.never}
                       </div>
                     </div>
-                    <div className="ml-auto flex max-w-full flex-[0_1_300px] items-center justify-end gap-3">
-                    {p.listed ? (
-                      <>
-                        <Switch
-                          checked={p.gmailBeta}
-                          onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })}
-                          aria-label={ADMIN_COPY.gmailToggle(p.email)}
-                          className="gap-2"
-                        >
-                          <span className="text-[13px] font-semibold">{ADMIN_COPY.columns.gmail}</span>
-                        </Switch>
-                        {!isOwner && (
-                          <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)}>
-                            {ADMIN_COPY.remove}
-                          </Button>
-                        )}
-                      </>
-                    ) : isOwner ? null : (
-                      <Button size="sm" disabled={invite.isPending} aria-label={ADMIN_COPY.addFor(p.email)} onClick={() => invite.mutate({ email: p.email })}>
-                        {ADMIN_COPY.addToList}
-                      </Button>
-                    )}
+                    <div className="ml-auto flex items-center justify-end gap-2">
+                      {p.listed && (p.gmailBeta || p.spotify) && (
+                        <span className="flex flex-wrap justify-end gap-1.5">
+                          {p.gmailBeta && <span className="rounded-pill bg-track px-2 py-0.5 text-[11px] font-bold">{ADMIN_COPY.badges.gmail}</span>}
+                          {p.spotify && <span className="rounded-pill bg-track px-2 py-0.5 text-[11px] font-bold">{ADMIN_COPY.badges.spotify}</span>}
+                        </span>
+                      )}
+                      {p.listed || isOwner ? (
+                        <Popover>
+                          <PopoverTrigger aria-label={ADMIN_COPY.more(p.email)} title={ADMIN_COPY.more(p.email)} className="grid size-10 shrink-0 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
+                            <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
+                          </PopoverTrigger>
+                          <PopoverContent aria-label={ADMIN_COPY.more(p.email)} align="end" className="w-[260px] gap-1 p-2">
+                            {p.listed && (
+                              <Switch checked={p.gmailBeta} onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })} aria-label={ADMIN_COPY.gmailToggle(p.email)} className="w-full justify-between gap-2 px-2">
+                                <span className="text-sm font-semibold">{ADMIN_COPY.columns.gmail}</span>
+                              </Switch>
+                            )}
+                            {isOwner ? (
+                              <p className="m-0 px-2 py-2 text-[13px] text-muted">{ADMIN_COPY.ownerAlways}</p>
+                            ) : (
+                              <Switch checked={p.spotify} onCheckedChange={(v) => invite.mutate({ email: p.email, spotify: v })} aria-label={ADMIN_COPY.spotifyToggle(p.email)} className="w-full justify-between gap-2 px-2">
+                                <span className="text-sm font-semibold">{ADMIN_COPY.columns.spotify}</span>
+                              </Switch>
+                            )}
+                            {!isOwner && (
+                              <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)} className="mt-1 justify-start">
+                                {ADMIN_COPY.remove}
+                              </Button>
+                            )}
+                          </PopoverContent>
+                        </Popover>
+                      ) : (
+                        <Button size="sm" disabled={invite.isPending} aria-label={ADMIN_COPY.addFor(p.email)} onClick={() => invite.mutate({ email: p.email })}>
+                          {ADMIN_COPY.addToList}
+                        </Button>
+                      )}
                     </div>
                   </li>
                 );

@@ -40,6 +40,8 @@ export const MUSIC_MESSAGES = {
   denied: "Bạn đã hủy kết nối Spotify.",
   connectFailed: "Không kết nối được Spotify. Thử lại nhé.",
   unconfigured: "Spotify chưa được cấu hình trên máy chủ.",
+  forbidden: "Tài khoản này chưa được cấp quyền dùng Spotify.",
+  notAllowedHint: "Chủ Nexus chưa mở Spotify cho tài khoản này. Hãy nhờ họ cấp quyền, rồi tải lại trang.",
   queueForbidden: "Spotify chỉ cho xem danh sách bài của playlist do bạn tạo hoặc cộng tác. Bạn vẫn có thể bấm Phát playlist này.",
   queueFailed: "Không tải được danh sách bài. Thử lại sau nhé.",
   idle: "Chọn một playlist hoặc bấm Phát để nghe trên Nexus.",

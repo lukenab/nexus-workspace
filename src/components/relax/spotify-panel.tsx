@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
 import { MusicPicker } from "@/components/relax/music-picker";
@@ -8,6 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { MUSIC_ICONS, MUSIC_MESSAGES } from "@/config/music";
 import { TIMER_ICONS } from "@/config/pomodoro";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { apiFetch } from "@/lib/api/client";
 import { useSecond } from "@/hooks/use-second";
 import { getMusicPlayer } from "@/lib/music";
 import { currentPositionMs, type MusicCover } from "@/lib/music/player";
@@ -30,10 +32,26 @@ export function SpotifyPanel() {
   const state = useMusic((s) => s.player);
   const connect = useMusic((s) => s.connect);
 
+  const preview = hydrated ? getMusicPlayer().kind === "mock" : true;
+  // Whether the owner opened Spotify for this person (only asked when Spotify is set up on the server and they are not connected yet).
+  const access = useQuery({
+    queryKey: ["spotify-access"],
+    queryFn: () => apiFetch<{ allowed: boolean }>("/api/spotify/access"),
+    enabled: hydrated && !preview && (state.status === "disconnected" || state.status === "connecting"),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   if (!hydrated) return null;
-  const preview = getMusicPlayer().kind === "mock";
 
   if (state.status === "disconnected" || state.status === "connecting") {
+    if (!preview && access.data?.allowed === false) {
+      return (
+        <p role="status" className="m-0 text-sm leading-normal text-muted">
+          {MUSIC_MESSAGES.notAllowedHint}
+        </p>
+      );
+    }
     return (
       <>
         <p className="m-0 text-sm leading-normal text-muted">

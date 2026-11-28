@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { decideSignIn, isOwnerEmail, signupMode, type Lookup } from "@/lib/auth/sign-in-policy";
 
-const listed: Lookup = async (email) => (email === "friend@example.com" ? { role: "member", gmailBeta: false } : null);
+const listed: Lookup = async (email) => (email === "friend@example.com" ? { role: "member", gmailBeta: false, spotify: false } : null);
 const ENV = { OWNER_EMAIL: "Owner@Example.com" };
 const verified = (email: string | null | undefined) => ({ email, verified: true });
 

@@ -77,6 +77,16 @@ describe("the guest list", () => {
     expect(await listAllowedEmails(t.db)).toEqual([]);
     expect((await removeRoute(req("DELETE", "/api/admin/guests", { email: "friend@example.com" }))).status).toBe(404);
   });
+  it("switches Spotify on and off for an address without touching its Gmail access or note", async () => {
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", gmailBeta: true, note: "bạn" }));
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: true }));
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ email: "music@example.com", gmailBeta: true, spotify: true, note: "bạn" }]);
+    expect((await adminPeople(t.db)).find((p) => p.email === "music@example.com")).toMatchObject({ gmailBeta: true, spotify: true });
+    await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: false }));
+    expect(await listAllowedEmails(t.db)).toMatchObject([{ gmailBeta: true, spotify: false }]);
+    expect((await addRoute(req("POST", "/api/admin/guests", { email: "music@example.com", spotify: "yes" }))).status).toBe(422);
+    await removeRoute(req("DELETE", "/api/admin/guests", { email: "music@example.com" }));
+  });
   it("refuses what is not an address, and never takes the owner off", async () => {
     expect((await addRoute(req("POST", "/api/admin/guests", { email: "no-at-sign" }))).status).toBe(422);
     expect((await addRoute(req("POST", "/api/admin/guests", { email: "ok@example.com", note: "x".repeat(300) }))).status).toBe(422);
