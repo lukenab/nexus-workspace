@@ -17,11 +17,13 @@ const FEEDBACK_KEY = ["admin-feedback"];
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
 
-function Tile({ label, value }: { label: string; value: number }) {
+/** One number on its own card (like the numbers of Nhìn lại): the label, the number, and a smaller line with what goes with it. */
+function Tile({ label, value, sub }: { label: string; value: number; sub: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[13px] font-semibold text-muted">{label}</span>
-      <span className="text-[30px] leading-none font-extrabold tabular-nums">{value}</span>
+    <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-card border border-card-line bg-card p-3.5">
+      <span className="text-[13px] font-bold text-muted">{label}</span>
+      <span className="text-[26px] leading-tight font-extrabold tabular-nums">{value}</span>
+      <span className="text-[12.5px] leading-snug text-muted">{sub}</span>
     </div>
   );
 }
@@ -63,18 +65,14 @@ export function AdminPage() {
   const { stats, people, ownerEmail } = overview.data;
 
   return (
-    <div className="nx-scroll flex min-h-0 flex-col overflow-y-auto">
-      <div className="glass flex flex-col divide-y divide-card-line">
-        <section aria-label="Số liệu" className="px-[22px] py-5">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-4">
-            <Tile label={ADMIN_COPY.tiles.total} value={stats.total} />
-            <Tile label={ADMIN_COPY.tiles.joined7d} value={stats.joined7d} />
-            <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} />
-            <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} />
-            <Tile label={ADMIN_COPY.tiles.active30d} value={stats.active30d} />
-          </div>
-        </section>
+    <div className="nx-scroll flex min-h-0 flex-col gap-3 overflow-y-auto">
+      <section aria-label="Số liệu" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Tile label={ADMIN_COPY.tiles.total} value={stats.total} sub={ADMIN_COPY.tiles.totalSub(stats.joined7d)} />
+        <Tile label={ADMIN_COPY.tiles.active1d} value={stats.active1d} sub={ADMIN_COPY.tiles.active1dSub(stats.active1d, stats.total)} />
+        <Tile label={ADMIN_COPY.tiles.active7d} value={stats.active7d} sub={ADMIN_COPY.tiles.active7dSub(stats.active30d)} />
+      </section>
 
+      <div className="glass flex flex-col divide-y divide-card-line">
         <section aria-labelledby="nx-ad-people" className="flex flex-col gap-2 px-[22px] py-5">
           <h2 id="nx-ad-people" className="m-0 text-lg font-extrabold">
             {ADMIN_COPY.peopleTitle} <span className="text-sm font-semibold text-muted tabular-nums">({people.length})</span>
@@ -94,7 +92,7 @@ export function AdminPage() {
                       </div>
                       {p.note && <div className="mt-0.5 truncate text-[13px] text-muted">{p.note}</div>}
                     </div>
-                    <div className="flex-[0_0_200px] text-[13px]">
+                    <div className="text-[13px] whitespace-nowrap">
                       {!p.joinedAt && <div className="font-semibold text-muted">{ADMIN_COPY.status.waiting}</div>}
                       <div className="text-muted tabular-nums">
                         {ADMIN_COPY.columns.seen}: {p.lastSeenAt ? dateTimeText(p.lastSeenAt) : ADMIN_COPY.never}
@@ -107,7 +105,9 @@ export function AdminPage() {
                           {p.spotify && <span className="rounded-pill bg-track px-2 py-0.5 text-[11px] font-bold">{ADMIN_COPY.badges.spotify}</span>}
                         </span>
                       )}
-                      {!isOwner && (
+                      {isOwner ? (
+                        <span aria-hidden="true" className="size-10 shrink-0" />
+                      ) : (
                         <Popover>
                           <PopoverTrigger aria-label={ADMIN_COPY.more(p.email)} title={ADMIN_COPY.more(p.email)} className="grid size-10 shrink-0 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
                             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
