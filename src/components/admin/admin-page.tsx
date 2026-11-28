@@ -9,10 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { ADMIN_COPY } from "@/config/admin";
 import { NOTE_ICONS } from "@/config/notes";
 import { FEEDBACK_COPY } from "@/config/feedback";
-import type { AdminPerson } from "@/db/repos/admin";
 import { dateTimeText, fetchAdminFeedback, fetchAdminOverview, inviteGuest, removeFeedback, removeGuest } from "@/lib/admin-api";
 import { ApiClientError } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
 const FIELD = "min-h-11 w-full rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
@@ -91,7 +89,6 @@ export function AdminPage() {
   }
 
   const { stats, people, ownerEmail } = overview.data;
-  const statusOf = (p: AdminPerson) => (p.joinedAt ? ADMIN_COPY.status.here : ADMIN_COPY.status.waiting);
 
   return (
     <div className="nx-scroll flex min-h-0 flex-col overflow-y-auto">
@@ -156,7 +153,7 @@ export function AdminPage() {
                       {p.note && <div className="mt-0.5 truncate text-[13px] text-muted">{p.note}</div>}
                     </div>
                     <div className="flex-[0_0_200px] text-[13px]">
-                      <div className={cn("font-semibold", p.joinedAt ? "text-ink" : "text-muted")}>{statusOf(p)}</div>
+                      {!p.joinedAt && <div className="font-semibold text-muted">{ADMIN_COPY.status.waiting}</div>}
                       {!p.listed && !isOwner && <div className="text-muted">{ADMIN_COPY.status.unlisted}</div>}
                       <div className="text-muted tabular-nums">
                         {ADMIN_COPY.columns.seen}: {p.lastSeenAt ? dateTimeText(p.lastSeenAt) : ADMIN_COPY.never}
@@ -169,29 +166,21 @@ export function AdminPage() {
                           {p.spotify && <span className="rounded-pill bg-track px-2 py-0.5 text-[11px] font-bold">{ADMIN_COPY.badges.spotify}</span>}
                         </span>
                       )}
-                      {p.listed || isOwner ? (
+                      {isOwner ? null : p.listed ? (
                         <Popover>
                           <PopoverTrigger aria-label={ADMIN_COPY.more(p.email)} title={ADMIN_COPY.more(p.email)} className="grid size-10 shrink-0 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
                             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
                           </PopoverTrigger>
                           <PopoverContent aria-label={ADMIN_COPY.more(p.email)} align="end" className="w-[260px] gap-1 p-2">
-                            {p.listed && (
-                              <Switch checked={p.gmailBeta} onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })} aria-label={ADMIN_COPY.gmailToggle(p.email)} className="w-full justify-between gap-2 px-2">
-                                <span className="text-sm font-semibold">{ADMIN_COPY.columns.gmail}</span>
-                              </Switch>
-                            )}
-                            {isOwner ? (
-                              <p className="m-0 px-2 py-2 text-[13px] text-muted">{ADMIN_COPY.ownerAlways}</p>
-                            ) : (
-                              <Switch checked={p.spotify} onCheckedChange={(v) => invite.mutate({ email: p.email, spotify: v })} aria-label={ADMIN_COPY.spotifyToggle(p.email)} className="w-full justify-between gap-2 px-2">
-                                <span className="text-sm font-semibold">{ADMIN_COPY.columns.spotify}</span>
-                              </Switch>
-                            )}
-                            {!isOwner && (
-                              <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)} className="mt-1 justify-start">
-                                {ADMIN_COPY.remove}
-                              </Button>
-                            )}
+                            <Switch checked={p.gmailBeta} onCheckedChange={(v) => invite.mutate({ email: p.email, gmailBeta: v })} aria-label={ADMIN_COPY.gmailToggle(p.email)} className="w-full justify-between gap-2 px-2">
+                              <span className="text-sm font-semibold">{ADMIN_COPY.columns.gmail}</span>
+                            </Switch>
+                            <Switch checked={p.spotify} onCheckedChange={(v) => invite.mutate({ email: p.email, spotify: v })} aria-label={ADMIN_COPY.spotifyToggle(p.email)} className="w-full justify-between gap-2 px-2">
+                              <span className="text-sm font-semibold">{ADMIN_COPY.columns.spotify}</span>
+                            </Switch>
+                            <Button size="sm" variant="danger" disabled={remove.isPending} aria-label={ADMIN_COPY.removeFor(p.email)} onClick={() => remove.mutate(p.email)} className="mt-1 justify-start">
+                              {ADMIN_COPY.remove}
+                            </Button>
                           </PopoverContent>
                         </Popover>
                       ) : (
