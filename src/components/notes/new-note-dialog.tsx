@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { MenuSelect } from "@/components/ui/menu-select";
 import { ALL_NOTES, INBOX_ID, NOTE_MESSAGES, NOTE_TEMPLATE_ORDER, NOTE_TEMPLATES, TOOLBAR_COPY } from "@/config/notes";
 import { categoryOf } from "@/lib/notes";
 import { useNotes } from "@/stores/notes-store";
@@ -50,16 +51,8 @@ function NewNoteForm({ onCreated, onCancel }: { onCreated: (id: string) => void;
       </DialogTitle>
       {inAll ? (
         <>
-          <label htmlFor="nx-nn-cat" className="text-sm font-bold">
-            Mục
-          </label>
-          <select id="nx-nn-cat" value={cat} onChange={(e) => setCat(e.target.value)} className={fieldClass}>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <span className="text-sm font-bold">Mục</span>
+          <MenuSelect label="Mục" value={cat} options={categories.map((c) => ({ id: c.id, label: c.name }))} onChange={setCat} className="min-h-11 w-full rounded-xl text-sm" />
         </>
       ) : (
         <p className="m-0 text-[13px] text-muted">{TOOLBAR_COPY.inCategory(categoryOf(categories, cat).name)}</p>

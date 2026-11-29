@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { ImportPanel } from "@/components/learn/import-panel";
+import { SubjectField } from "@/components/learn/subject-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
-import { SUBJECT_COPY } from "@/config/subjects";
+import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjectList } from "@/hooks/use-subjects";
 import { blankRow, buildItems, MAX_OPTIONS, MIN_OPTIONS, rowFromDraft, rowFromItem, rowIsEmpty, type EditRow, type Problem } from "@/lib/deck-edit";
 import type { DraftItem, ItemKind } from "@/lib/deck-items";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
+import { useSubjects } from "@/stores/subjects-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck } from "@/types/learn";
 
@@ -134,17 +136,20 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                 <input value={title} maxLength={200} autoFocus={!existing} aria-invalid={titleError} onChange={(e) => (setTitle(e.target.value), setTitleError(false))} placeholder={EDIT_COPY.namePlaceholder} className={cn(FIELD, titleError && "border-danger")} />
                 {titleError && <span role="alert" className="text-[13px] font-normal text-danger">{EDIT_COPY.nameMissing}</span>}
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+              <div className="flex flex-col gap-1.5 text-[13px] font-bold">
                 {LEARN_COPY.subject}
-                <select value={subjectId ?? ""} onChange={(e) => setSubjectId(e.target.value || null)} className={FIELD}>
-                  <option value="">{SUBJECT_COPY.noSubject}</option>
-                  {[...active, ...(subjectId && !active.some((s) => s.id === subjectId) && byId(subjectId) ? [byId(subjectId)!] : [])].map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <SubjectField
+                  label={LEARN_COPY.subject}
+                  value={subjectId}
+                  subjects={[...active, ...(subjectId && !active.some((s) => s.id === subjectId) && byId(subjectId) ? [byId(subjectId)!] : [])]}
+                  onChange={setSubjectId}
+                  onCreate={(name) => {
+                    const made = useSubjects.getState().create(name);
+                    if (made.ok) notify(SUBJECT_MESSAGES.created(made.subject.name));
+                    return made;
+                  }}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">

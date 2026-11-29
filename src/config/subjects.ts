@@ -39,6 +39,7 @@ export const SUBJECT_COPY = {
   newInMenu: "+ Môn mới",
   create: "Tạo",
   namePlaceholder: "Tên môn",
+  addHint: "Nhấn Enter để tạo.",
   noData: "Chưa có dữ liệu",
   usage: (decks: number, docs: number, tasks: number) => `${decks} bộ thẻ · ${docs} tài liệu · ${tasks} việc`,
 } as const;
