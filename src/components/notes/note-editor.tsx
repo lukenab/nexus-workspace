@@ -130,7 +130,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             placeholder={NOTE_MESSAGES.untitled}
             onChange={(e) => updateNote(note.id, { title: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              if ((e.key !== "Enter" && e.key !== "ArrowDown") || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
               e.preventDefault();
               editing.focusAt(note.blocks.length > 0 ? 0 : -1);
             }}

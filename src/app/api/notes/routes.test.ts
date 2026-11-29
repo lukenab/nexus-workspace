@@ -191,7 +191,7 @@ describe("create", () => {
   it("keeps the formatting of part of a text (marks) and the widths of the columns of a table, and refuses ones that do not fit", async () => {
     const blocks = [
       { k: "p", text: "Project Charter", marks: [{ s: 0, e: 7, b: true }, { s: 8, e: 15, i: true, c: "#3a73b8" }] },
-      { k: "table", rows: [["Tên", "Điểm"], ["An", "9"]], widths: [180, 90] },
+      { k: "table", rows: [["Tên", "Điểm"], ["An", "9"]], widths: [180, 90], marks: [[[{ s: 0, e: 3, b: true }], []], [[], [{ s: 0, e: 1, h: "#f2c94c" }]]] },
     ];
     const note = await make(A, { blocks });
     expect(note.blocks).toEqual(blocks);
@@ -202,6 +202,8 @@ describe("create", () => {
     expect((await bad({ k: "p", text: "x", marks: [{ s: -1, e: 1, b: true }] })).status).toBe(422);
     expect((await bad({ k: "p", text: "x", marks: [{ s: 0, e: 1, b: false }] })).status).toBe(422);
     expect((await bad({ k: "p", text: "x", marks: Array.from({ length: 1001 }, () => ({ s: 0, e: 1, b: true })) })).status).toBe(422);
+    expect((await bad({ k: "p", text: "x", marks: [{ s: 0, e: 1, h: "yellow" }] })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["a"]], marks: [[[{ s: 0, e: 1, c: "red" }]]] })).status).toBe(422);
     expect((await bad({ k: "table", rows: [["a"]], widths: [10] })).status).toBe(422);
     expect((await bad({ k: "table", rows: [["a"]], widths: [5000] })).status).toBe(422);
     expect((await bad({ k: "table", rows: [["a"]], widths: Array.from({ length: 9 }, () => 100) })).status).toBe(422);

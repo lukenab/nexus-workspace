@@ -1,4 +1,4 @@
-import type { BlockFormat, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, NoteBlock, TextMark } from "@/types/nexus";
 
 /** The kinds of block a person can add to a note. */
 export type BlockKind = NoteBlock["k"];
@@ -62,6 +62,10 @@ export const toggledKind = (block: NoteBlock, kind: BlockKind): NoteBlock => con
 /** The colors of the palette (the first is "no color": the text color of the theme). Stored as hex, so they read the same on every device. */
 export const TEXT_COLORS = ["#c2453c", "#d9822b", "#3a8a5a", "#3a73b8", "#7a56c4", "#8a6a3c"] as const;
 
+/** The colors of the highlighter, stored as hex and drawn as a see-through tint, so the text stays readable in the dark theme too. */
+export const HIGHLIGHT_COLORS = ["#f2c94c", "#f2994a", "#6fcf97", "#56ccf2", "#bb6bd9", "#eb5757"] as const;
+export const highlightCss = (hex: string) => `color-mix(in srgb, ${hex} 38%, transparent)`;
+
 export type FormatKey = keyof BlockFormat;
 
 /** The same block with one format changed: `undefined` (or false) takes it off, so a block that is plain again is stored plain. */
@@ -99,6 +103,20 @@ export const widthsRemoveCol = (widths: number[] | undefined, index: number): nu
 export function widthsSet(widths: number[], index: number, width: number): number[] {
   return widths.map((w, i) => (i === index ? clampWidth(width) : w));
 }
+/**
+ * Formatting of the text inside the cells of a table: `marks[row][col]` is the marks (lib/note-marks.ts) of that cell, in a grid the
+ * same size as the rows; a table with nothing formatted has none (`undefined`). Every change to the rows has its twin here.
+ */
+export type CellMarks = TextMark[][][] | undefined;
+const noMarks = (marks: TextMark[][][]): CellMarks => (marks.some((row) => row.some((cell) => cell.length > 0)) ? marks : undefined);
+export const cellMarks = (marks: CellMarks, r: number, c: number): TextMark[] => marks?.[r]?.[c] ?? [];
+export const marksAddRow = (marks: CellMarks, after: number): CellMarks => (marks ? [...marks.slice(0, after + 1), (marks[0] ?? []).map(() => []), ...marks.slice(after + 1)] : undefined);
+export const marksAddCol = (marks: CellMarks, after: number): CellMarks => marks?.map((row) => [...row.slice(0, after + 1), [], ...row.slice(after + 1)]);
+export const marksRemoveRow = (marks: CellMarks, index: number): CellMarks => (marks ? noMarks(marks.filter((_, i) => i !== index)) : undefined);
+export const marksRemoveCol = (marks: CellMarks, index: number): CellMarks => (marks ? noMarks(marks.map((row) => row.filter((_, i) => i !== index))) : undefined);
+/** The grid with the marks of one cell replaced (the grid is made to the size of `rows`). */
+export const marksSetCell = (marks: CellMarks, rows: string[][], r: number, c: number, cell: TextMark[]): CellMarks =>
+  noMarks(rows.map((row, ri) => row.map((_, ci) => (ri === r && ci === c ? cell : (marks?.[ri]?.[ci] ?? [])))));
 export const tableSetCell = (rows: string[][], r: number, c: number, text: string): string[][] => rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row));
 
 const ITEM = /^\s*(?:-\s*)?\[( |x|X)?\]\s?(.*)$/;

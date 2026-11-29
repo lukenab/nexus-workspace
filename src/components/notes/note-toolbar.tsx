@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { HIGHLIGHT_COLORS, highlightCss, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
@@ -49,9 +49,9 @@ type Props = {
   /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
-  style: { b: boolean; i: boolean; u: boolean; c: string | undefined };
+  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined };
   /** Sets one format of the selected text (`undefined` takes it off). */
-  onFormat: (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => void;
+  onFormat: (key: keyof BlockFormat | "h", value: BlockFormat[keyof BlockFormat] | undefined) => void;
   onAttach: () => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -111,6 +111,36 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
                 className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
               >
                 <span aria-hidden="true" className="size-4 rounded-full" style={{ background: color }} />
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.highlight} title={TOOLBAR_COPY.highlight} className={cn(BTN, "relative")} {...keepFocus}>
+            <Icon d={NOTE_ICONS.highlight} size={17} strokeWidth={2} />
+            <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: style.h ?? "transparent" }} />
+          </PopoverTrigger>
+          <PopoverContent aria-label={TOOLBAR_COPY.highlight} className="w-[188px] flex-row flex-wrap gap-1 p-2">
+            <button
+              type="button"
+              aria-label={TOOLBAR_COPY.noHighlight}
+              title={TOOLBAR_COPY.noHighlight}
+              aria-pressed={!style.h}
+              onClick={() => onFormat("h", undefined)}
+              className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 text-muted aria-pressed:ring-2 aria-pressed:ring-focus"
+            >
+              <span aria-hidden="true" className="h-0.5 w-4 rotate-45 rounded-full bg-current" />
+            </button>
+            {HIGHLIGHT_COLORS.map((color, i) => (
+              <button
+                key={color}
+                type="button"
+                aria-label={TOOLBAR_COPY.highlightName(i)}
+                aria-pressed={style.h === color}
+                onClick={() => onFormat("h", color)}
+                className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
+              >
+                <span aria-hidden="true" className="size-4 rounded-full" style={{ background: highlightCss(color) }} />
               </button>
             ))}
           </PopoverContent>

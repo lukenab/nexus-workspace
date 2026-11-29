@@ -74,6 +74,9 @@ export const TOOLBAR_COPY = {
   underline: "Gạch chân",
   color: "Màu chữ",
   noColor: "Màu mặc định",
+  highlight: "Tô nền chữ",
+  noHighlight: "Bỏ tô nền",
+  highlightName: (i: number) => `Tô nền ${i + 1}`,
   colorName: (i: number) => `Màu ${i + 1}`,
   left: "Căn trái",
   center: "Căn giữa",
@@ -140,6 +143,7 @@ export const NOTE_ICONS = {
   center: "M3 6h18M7 12h10M5 18h14",
   right: "M3 6h18M9 12h12M5 18h16",
   justify: "M3 6h18M3 12h18M3 18h18",
+  highlight: "M9 11l-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4",
   undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   redo: "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
 } as const;
