@@ -110,3 +110,22 @@ export function setOffsets(root: HTMLElement, s: number, e = s): void {
   sel.removeAllRanges();
   sel.addRange(range);
 }
+
+/** Where a range starts and ends inside `root`, as character offsets: the part of the range that is in this text (all of it when the range goes on past it). */
+export function rangeOffsets(root: HTMLElement, range: Range): { s: number; e: number } {
+  const probe = document.createRange();
+  probe.selectNodeContents(root);
+  const length = probe.toString().length;
+  let s = 0;
+  let e = length;
+  if (root.contains(range.startContainer)) {
+    probe.setEnd(range.startContainer, range.startOffset);
+    s = probe.toString().length;
+  }
+  if (root.contains(range.endContainer)) {
+    probe.selectNodeContents(root);
+    probe.setEnd(range.endContainer, range.endOffset);
+    e = probe.toString().length;
+  }
+  return { s, e };
+}

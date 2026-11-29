@@ -10,6 +10,12 @@ export const TABLE_ROWS_MAX = 30;
 export const TABLE_COLS_MAX = 8;
 export const TABLE_CELL_MAX = 500;
 
+/** A table with this many rows and columns of empty cells (within the limits of a table). */
+export const emptyTable = (rows: number, cols: number): NoteBlock => ({
+  k: "table",
+  rows: Array.from({ length: Math.max(1, Math.min(TABLE_ROWS_MAX, rows)) }, () => Array.from({ length: Math.max(1, Math.min(TABLE_COLS_MAX, cols)) }, () => "")),
+});
+
 /** An empty block of a kind (a checklist starts with one empty item, a table with empty cells). */
 export function emptyBlock(kind: BlockKind): NoteBlock {
   if (kind === "check") return { k: "check", items: [{ t: "", done: false }] };
@@ -117,6 +123,8 @@ export const marksRemoveCol = (marks: CellMarks, index: number): CellMarks => (m
 /** The grid with the marks of one cell replaced (the grid is made to the size of `rows`). */
 export const marksSetCell = (marks: CellMarks, rows: string[][], r: number, c: number, cell: TextMark[]): CellMarks =>
   noMarks(rows.map((row, ri) => row.map((_, ci) => (ri === r && ci === c ? cell : (marks?.[ri]?.[ci] ?? [])))));
+/** The grid of marks made the size of `rows` (after cells were added to the table). */
+export const marksFit = (marks: CellMarks, rows: string[][]): CellMarks => noMarks(rows.map((row, ri) => row.map((_, ci) => marks?.[ri]?.[ci] ?? [])));
 export const tableSetCell = (rows: string[][], r: number, c: number, text: string): string[][] => rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row));
 
 const ITEM = /^\s*(?:-\s*)?\[( |x|X)?\]\s?(.*)$/;

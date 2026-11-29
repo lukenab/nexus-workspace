@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icon";
+import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
@@ -14,7 +15,6 @@ const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "check", icon: NOTE_ICONS.check },
   { kind: "quote", icon: NOTE_ICONS.quote },
   { kind: "code", icon: NOTE_ICONS.code },
-  { kind: "table", icon: NOTE_ICONS.table },
 ];
 
 const ALIGN: { value: NonNullable<BlockFormat["a"]>; icon: string; label: string }[] = [
@@ -57,6 +57,10 @@ type Props = {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** A table of this size (the grid of the table button). */
+  onInsertTable: (rows: number, cols: number) => void;
+  /** What the selected text would make as a table, looked at when the table menu opens. */
+  readTableSelection: () => { rows: number; cols: number; apply: () => void } | null;
 };
 
 /**
@@ -65,7 +69,7 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onInsertTable, readTableSelection }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   return (
@@ -77,8 +81,9 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
         {KINDS.map(({ kind, icon }) => (
-          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={kind !== "table" && active?.k === kind} onClick={() => onChoose(kind)} />
+          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active?.k === kind} onClick={() => onChoose(kind)} />
         ))}
+        <TableMenu onInsert={onInsertTable} readSelection={readTableSelection} className={BTN} />
       </div>
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.format} className="flex items-center gap-0.5" title={canFormat ? undefined : TOOLBAR_COPY.formatHint}>

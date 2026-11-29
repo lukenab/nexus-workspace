@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -173,5 +173,21 @@ describe("the formatting of the text in the cells of a table", () => {
     expect(marksRemoveCol(set, 0)).toEqual([[[]], [bold]]);
     expect(marksRemoveCol(set, 1)).toBeUndefined();
     expect(marksAddRow(undefined, 0)).toBeUndefined();
+  });
+});
+
+describe("a table of a chosen size", () => {
+  it("is as many rows and columns as asked, within the limits of a table", () => {
+    expect(emptyTable(2, 3)).toEqual({ k: "table", rows: [["", "", ""], ["", "", ""]] });
+    const big = emptyTable(999, 999);
+    expect(big.k === "table" && big.rows.length).toBe(TABLE_ROWS_MAX);
+    expect(big.k === "table" && big.rows[0].length).toBe(TABLE_COLS_MAX);
+    expect(emptyTable(0, 0)).toEqual({ k: "table", rows: [[""]] });
+  });
+  it("the grid of marks is made the size of the rows when cells were added", () => {
+    const bold = [{ s: 0, e: 1, b: true as const }];
+    const grid = marksSetCell(undefined, [["a"]], 0, 0, bold);
+    expect(marksFit(grid, [["a", ""], ["", ""]])).toEqual([[bold, []], [[], []]]);
+    expect(marksFit(undefined, [["a"]])).toBeUndefined();
   });
 });

@@ -13,7 +13,9 @@ import {
   TABLE_ROWS_MAX,
   cellMarks,
   clampWidth,
+  COL_NEW,
   marksAddCol,
+  marksFit,
   marksAddRow,
   marksRemoveCol,
   marksRemoveRow,
@@ -28,6 +30,7 @@ import {
   widthsSet,
   type CellMarks,
 } from "@/lib/note-blocks";
+import { parseTableText, fillGrid } from "@/lib/table-text";
 import { cn } from "@/lib/utils";
 
 const ADD = "inline-flex min-h-8 items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-[13px] font-semibold text-muted hover:text-ink disabled:opacity-40";
@@ -72,6 +75,23 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
       onToggle(letter);
       return;
     }
+    if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Tab goes to the next cell (Shift+Tab to the one before); Tab in the last cell adds a row, so a table can be filled without the mouse
+      const at = r * cols + c;
+      if (e.shiftKey) {
+        if (at === 0) return;
+        e.preventDefault();
+        focusField(at - 1, true);
+      } else if (at + 1 < rows.length * cols) {
+        e.preventDefault();
+        focusField(at + 1);
+      } else if (rows.length < TABLE_ROWS_MAX) {
+        e.preventDefault();
+        onChange({ rows: tableAddRow(rows), widths, marks: marksAddRow(marks, rows.length - 1) });
+        focusField(at + 1);
+      }
+      return;
+    }
     if (e.key !== "Backspace" || rows[r][c] !== "") return;
     if (rows.every((row) => row.every((cell) => cell === ""))) {
       e.preventDefault();
@@ -85,6 +105,18 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
       onChange({ rows: tableRemoveCol(rows, c), widths: widthsRemoveCol(widths, c), marks: marksRemoveCol(marks, c) });
       focusField(r * (cols - 1) + Math.max(0, c - 1), true);
     }
+  };
+
+  /** Text copied from a spreadsheet or a web table, pasted in a cell, fills the cells from there on (more rows and columns are added); other text is pasted as it is. */
+  const pasteGrid = (r: number, c: number) => (text: string) => {
+    const grid = parseTableText(text);
+    if (!grid || grid.separator === "lines") return false;
+    const next = fillGrid(rows, r, c, grid.rows);
+    const wider = (next[0]?.length ?? 0) - cols;
+    let grid2 = marksFit(marks, next);
+    grid.rows.forEach((line, gi) => line.forEach((_, gj) => (grid2 = marksSetCell(grid2, next, r + gi, c + gj, []))));
+    onChange({ rows: next, widths: widths && wider > 0 ? [...widths, ...Array.from({ length: wider }, () => COL_NEW)] : widths, marks: grid2 });
+    return true;
   };
 
   /** The widths every column has now, measured from the page when the table has none of its own yet. */
@@ -154,6 +186,7 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
                       label={TOOLBAR_COPY.cell(r + 1, c + 1)}
                       cell={`${r},${c}`}
                       enterBreaks
+                      onPasteText={pasteGrid(r, c)}
                       onChange={(next, caret) => {
                         onChange({ rows: tableSetCell(rows, r, c, next.text), widths, marks: marksSetCell(marks, rows, r, c, next.marks ?? []) });
                         if (caret !== undefined) focusField(r * cols + c, false, caret);

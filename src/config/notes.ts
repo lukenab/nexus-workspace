@@ -148,6 +148,17 @@ export const NOTE_ICONS = {
   redo: "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
 } as const;
 
+/** The table button of the toolbar: a grid to choose the size of a table, and making a table of the selected text. */
+export const TABLE_MENU_COPY = {
+  title: "Chèn bảng",
+  pick: "Chọn kích thước bảng",
+  orPick: "Hoặc chọn kích thước",
+  fromSelection: "Chuyển văn bản đã chọn thành bảng",
+  gridLabel: "Kích thước bảng",
+  cellLabel: (r: number, c: number) => `${r} hàng, ${c} cột`,
+  size: (r: number, c: number) => `${r} hàng × ${c} cột`,
+} as const;
+
 /** Longest name of a category, and the name reserved for the pseudo-category of notes without one. */
 export const NOTE_CATEGORY_NAME_MAX = 40;
 export const NOTE_CATEGORY_RESERVED_NAME = "Hộp thư";

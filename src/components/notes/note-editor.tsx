@@ -162,7 +162,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
-        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} />
+        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
       </div>
     </div>
   );

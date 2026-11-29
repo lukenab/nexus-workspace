@@ -8,10 +8,11 @@ import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, cellMarks, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, emptyBlock, formatOf, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, toggledKind, withFormat, type BlockKind } from "@/lib/note-blocks";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, emptyBlock, formatOf, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, toggledKind, withFormat, type BlockKind } from "@/lib/note-blocks";
 import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
-import { getOffsets, readDom, setOffsets } from "@/lib/rich-dom";
+import { getOffsets, rangeOffsets, readDom, setOffsets } from "@/lib/rich-dom";
+import { parseTableText } from "@/lib/table-text";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import type { BlockFormat, Note, NoteBlock } from "@/types/nexus";
@@ -85,6 +86,46 @@ export function useNoteBlocks(note: Note) {
     save(insertBlock(blocks, at, block), clearDraft);
     setActive(at);
     focusAt(at, block.k !== "table");
+  };
+
+  /** A table of this size (the picker of the toolbar), after the block being written. */
+  const insertTable = (rows: number, cols: number) => insert(emptyTable(rows, cols), active === null ? blocks.length : Math.min(active + 1, blocks.length), false);
+
+  /**
+   * The text selected in the note, made into a table when it has columns (lib/table-text.ts): `rows` x `cols` is what it would be, and
+   * `apply` puts the table where the text was (the text of the paragraphs it covered goes, what was before and after it stays).
+   * Null when nothing is selected, the selection goes over something that is not text, or it is not worth a table.
+   */
+  const selectionAsTable = (): { rows: number; cols: number; apply: () => void } | null => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0);
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-block] > [data-rich]")).filter((el) => range.intersectsNode(el));
+    const parts = els.map((el) => ({ i: Number(el.parentElement?.getAttribute("data-block")), ...rangeOffsets(el, range) })).filter((p) => p.e > p.s);
+    if (parts.length === 0) return null;
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    for (let i = first.i; i <= last.i; i++) if (!isFormattable(blocks[i])) return null;
+    const text = parts.map((p) => (blocks[p.i] as TextBlock).text.slice(p.s, p.e)).join("\n");
+    const table = parseTableText(text);
+    if (!table) return null;
+    return {
+      rows: table.rows.length,
+      cols: table.rows[0].length,
+      apply: () => {
+        const b1 = blocks[first.i] as TextBlock;
+        const b2 = blocks[last.i] as TextBlock;
+        const head = spliceText(b1, first.s, b1.text.length, "");
+        const tail = spliceText(b2, 0, last.e, "");
+        const before = head.text.trim() ? [head] : [];
+        const after = tail.text.trim() ? [tail] : [];
+        const next: NoteBlock[] = [...blocks.slice(0, first.i), ...before, { k: "table", rows: table.rows }, ...after, ...blocks.slice(last.i + 1)];
+        if (next.length > BLOCKS_MAX) return;
+        save(next);
+        setActive(first.i + before.length);
+        focusAt(first.i + before.length);
+      },
+    };
   };
 
   /** The buttons of the toolbar: heading, checklist, quote and code turn the block being written into that kind (again: back to a paragraph); a table goes after it. */
@@ -184,7 +225,7 @@ export function useNoteBlocks(note: Note) {
     focusAt(i + 1);
   };
 
-  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, format, toggle, onSelect, removeAt, split, joinPrevious, exitList };
+  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, toggle, onSelect, removeAt, split, joinPrevious, exitList };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
