@@ -9,6 +9,7 @@ import { BlockEditor, useNoteBlocks } from "@/components/notes/block-editor";
 import { useNoteHistory } from "@/hooks/use-note-history";
 import { NoteToolbar } from "@/components/notes/note-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { EDITOR_COPY, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
@@ -23,12 +24,11 @@ import { usePlan } from "@/stores/plan-store";
 import { useUi } from "@/stores/ui-store";
 import type { Note } from "@/types/nexus";
 
-const LABEL = "text-[13px] font-bold tracking-[.04em] text-muted";
-
 /**
- * A note: the text on the left, written block by block right where it stands (components/notes/block-editor.tsx) with the toolbar
- * stuck to the bottom of the window, and on the right what goes with it: when it was last changed and the tasks that link to it.
- * The files of the note are listed under the text. Archive, move to another category, pin and delete are in the bar on top.
+ * A note: the text across the whole width, written block by block right where it stands (components/notes/block-editor.tsx) with the
+ * toolbar stuck to the bottom of the window. The bar on top has what goes with it: when it was last changed, a button with the tasks
+ * that link to it (only when there are some), and pin, archive, move to another category and delete. Text is kept to 1100px on a wide
+ * screen so a line does not get too long; a table may use the whole width. The files of the note are listed under the text.
  */
 export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const categories = useNotes((s) => s.categories);
@@ -66,6 +66,25 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           Ghi chú / {cat.name} / {note.title || NOTE_MESSAGES.untitled}
         </span>
         <div className="flex-auto" />
+        <span title={EDITOR_COPY.edited} className="text-[13px] whitespace-nowrap text-muted compact:hidden">
+          {EDITOR_COPY.edited}: {note.edited}
+        </span>
+        {linkedTasks.length > 0 && (
+          <Popover>
+            <PopoverTrigger className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "cursor-pointer gap-1.5 px-3.5")} aria-label={`${EDITOR_COPY.linked}: ${linkedTasks.length}`}>
+              <Icon d={PLAN_ICONS.link} size={14} />
+              {EDITOR_COPY.linkedCount(linkedTasks.length)}
+            </PopoverTrigger>
+            <PopoverContent align="end" aria-label={EDITOR_COPY.linked} className="w-[min(320px,calc(100vw-24px))] gap-1.5 p-2.5">
+              <div className="px-1 text-xs font-bold tracking-[.04em] text-muted">{EDITOR_COPY.linked}</div>
+              {linkedTasks.map((t) => (
+                <Link key={t.id} href={hrefWithParam("/plan", "task", t.id)} className={cn(buttonVariants({ variant: "secondary" }), "min-h-9 justify-start px-3.5 text-[13px] whitespace-normal no-underline")}>
+                  {t.title || "Chưa đặt tên"}
+                </Link>
+              ))}
+            </PopoverContent>
+          </Popover>
+        )}
         <Button variant="segment" size="sm" aria-pressed={note.pinned} onClick={() => updateNote(note.id, { pinned: !note.pinned })} className="gap-1.5">
           <Icon d={NOTE_ICONS.pin} size={15} />
           Ghim
@@ -117,7 +136,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
         </DropdownMenu>
       </div>
 
-      <div className="grid flex-1 grid-rows-[1fr] gap-x-8 gap-y-6 px-6 pt-5 pb-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="flex flex-1 flex-col px-6 pt-5 pb-6">
         <article className="flex min-w-0 flex-col" onKeyDown={onKeyDown}>
           <label htmlFor="nx-ed-title" className="sr-only">
             Tiêu đề ghi chú
@@ -134,31 +153,14 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
               e.preventDefault();
               editing.focusAt(note.blocks.length > 0 ? 0 : -1);
             }}
-            className="mb-3 w-full border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
+            className="mb-3 w-full max-w-[1100px] border-0 border-b-2 border-transparent bg-transparent p-0 text-[32px] font-extrabold tracking-[-0.02em] text-ink focus-visible:border-focus focus-visible:outline-none"
           />
           <BlockEditor note={note} editing={editing} />
-          <AttachedFiles owner={{ noteId: note.id }} pickerRef={openPicker} compact />
+          <div className="max-w-[1100px]">
+            <AttachedFiles owner={{ noteId: note.id }} pickerRef={openPicker} compact />
+          </div>
         </article>
 
-        <aside aria-label="Thông tin ghi chú" className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-card-line lg:pl-6">
-          <div className="flex flex-col gap-1">
-            <span className={LABEL}>{EDITOR_COPY.edited}</span>
-            <span className="text-sm">{note.edited}</span>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className={cn(LABEL, "inline-flex items-center gap-1.5")}>
-              <Icon d={PLAN_ICONS.link} size={14} />
-              {EDITOR_COPY.linked}
-            </span>
-            {linkedTasks.map((t) => (
-              <Link key={t.id} href={hrefWithParam("/plan", "task", t.id)} className={cn(buttonVariants({ variant: "secondary" }), "min-h-9 justify-start px-3.5 text-[13px] whitespace-normal no-underline")}>
-                {t.title || "Chưa đặt tên"}
-              </Link>
-            ))}
-            {linkedTasks.length === 0 && <span className="text-[13px] leading-snug text-muted">{NOTE_MESSAGES.noLinkedTasks}</span>}
-          </div>
-        </aside>
       </div>
 
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">

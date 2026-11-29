@@ -49,7 +49,6 @@ export const NOTE_MESSAGES = {
   untitled: "Chưa đặt tên",
   needTitle: "Đặt tiêu đề cho ghi chú trước nhé.",
   emptyCategory: "Mục này chưa có ghi chú. Bấm “+ Ghi chú mới” để bắt đầu.",
-  noLinkedTasks: "Chưa có. Liên kết từ cửa sổ chi tiết của một việc.",
   newNote: "Ghi chú mới",
 } as const;
 
@@ -61,6 +60,7 @@ export const EDITOR_COPY = {
   itemLabel: "Việc cần làm",
   edited: "Sửa lần cuối",
   linked: "Việc liên kết",
+  linkedCount: (n: number) => `${n} việc`,
 } as const;
 
 /** The toolbar of the note editor (every button is an icon, so each needs its name). */

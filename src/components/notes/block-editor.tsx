@@ -363,7 +363,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
         <div
           key={i}
           data-block={i}
-          className="py-0.5"
+          className={cn("py-0.5", block.k !== "table" && "max-w-[1100px]")}
           onFocusCapture={() => {
             setActive(i);
             setCell(null);
@@ -410,7 +410,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
         </div>
       ))}
 
-      <div className="flex flex-1 flex-col py-0.5" onFocusCapture={() => setActive(null)}>
+      <div className="flex max-w-[1100px] flex-1 flex-col py-0.5" onFocusCapture={() => setActive(null)}>
         <label htmlFor="nx-ed-draft" className="sr-only">
           {EDITOR_COPY.draftLabel}
         </label>
