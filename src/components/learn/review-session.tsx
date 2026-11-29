@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
-import type { QuizMode } from "@/lib/quiz-run";
+import type { QuizOptions } from "@/lib/quiz-options";
+import type { QuizMode, QuizRun } from "@/lib/quiz-run";
 import { useLearn } from "@/stores/learn-store";
 import type { Grade } from "@/types/learn";
 
@@ -20,20 +21,22 @@ export type Session = {
   /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
   choices?: Record<string, Choice>;
   /** Set for a round of multiple choice on one deck (components/learn/quiz-session.tsx); a session without it is flashcards, or the mix of "Hôm nay". */
-  quiz?: { mode: QuizMode; reshuffle: boolean };
+  quiz?: { mode: QuizMode; reshuffle: boolean; deckId: string; review: boolean; options: QuizOptions; resume?: QuizRun };
 };
 
 type Props = {
   session: Session | null;
   today: number;
   onClose: () => void;
+  /** "Ôn lại các câu sai" at the end of a round of multiple choice: a new round with only these cards. */
+  onRetry?: (session: Session, itemIds: string[]) => void;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** The window to go through items: flip a card and say how well you remembered, or answer a quiz. */
-export function ReviewSession({ session, today, onClose }: Props) {
-  // A round of multiple choice may owe something to the schedule when it is left half way (see lib/quiz-run.ts closingCommits).
+export function ReviewSession({ session, today, onClose, onRetry }: Props) {
+  // A round of multiple choice that is left half way keeps its place (lib/quiz-progress.ts); the round says so when the window closes.
   const finish = useRef<(() => void) | null>(null);
   const leave = () => {
     finish.current?.();
@@ -43,7 +46,14 @@ export function ReviewSession({ session, today, onClose }: Props) {
     <Dialog open={session !== null} onOpenChange={(open) => !open && leave()}>
       {session &&
         (session.quiz ? (
-          <QuizBody key={session.id} session={{ title: session.title, queue: session.queue, choices: session.choices, mode: session.quiz.mode, reshuffle: session.quiz.reshuffle }} today={today} onClose={leave} finishRef={finish} />
+          <QuizBody
+            key={session.id}
+            session={{ title: session.title, queue: session.queue, choices: session.choices, ...session.quiz }}
+            today={today}
+            onClose={leave}
+            finishRef={finish}
+            onRetry={onRetry && ((ids) => onRetry(session, ids))}
+          />
         ) : (
           <SessionBody key={session.id} session={session} today={today} onClose={onClose} />
         ))}

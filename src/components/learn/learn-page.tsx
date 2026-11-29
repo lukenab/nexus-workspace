@@ -11,7 +11,7 @@ import { ProgressTab } from "@/components/learn/progress-tab";
 import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
-import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS, MODE_COPY } from "@/config/learn";
+import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
@@ -19,6 +19,8 @@ import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
 import { buildChoices, buildQueue, canChoose, isHard } from "@/lib/learn";
 import type { QuizOptions } from "@/lib/quiz-options";
+import type { QuizRun } from "@/lib/quiz-run";
+import type { SavedRun } from "@/lib/quiz-save";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
@@ -83,12 +85,13 @@ export function LearnPage() {
    * A round of multiple choice on one deck: for a deck of cards every card is asked with its own answer among three of the others (or the
    * other way round); a deck written as a quiz has its own options.
    */
-  const onQuiz = ({ deck, review }: NonNullable<QuizRequest>, options: QuizOptions) => {
+  const onQuiz = ({ deck, review }: NonNullable<QuizRequest>, options: QuizOptions, only?: Set<string>) => {
     const made = deck.kind === "cards" ? buildChoices(deck, Math.random, options.reverse) : null;
     const keyed = made ? Object.fromEntries(Object.entries(made).map(([itemId, c]) => [`${deck.id}/${itemId}`, c])) : undefined;
-    let queue = buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }).filter((e) => {
+    let queue = buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: only ? true : !review }).filter((e) => {
       const item = deck.items.find((i) => i.id === e.itemId);
-      return item !== undefined && (keyed ? `${e.deckId}/${e.itemId}` in keyed : Boolean(item.opts)) && (!options.hardOnly || isHard(item));
+      if (only && !only.has(e.itemId)) return false;
+      return item !== undefined && (keyed ? `${e.deckId}/${e.itemId}` in keyed : Boolean(item.opts)) && (only || !options.hardOnly || isHard(item));
     });
     if (options.shuffle) {
       queue = [...queue];
@@ -98,7 +101,20 @@ export function LearnPage() {
       }
     }
     setQuizAsk(null);
-    startSession(`${deck.title} · ${MODE_COPY.quiz.toLowerCase()}`, queue, keyed, { mode: options.mode, reshuffle: deck.kind === "cards" });
+    startSession(deck.title, queue, keyed, { mode: options.mode, reshuffle: deck.kind === "cards", deckId: deck.id, review, options });
+  };
+  /** Goes on with a round left half way (checked against the deck as it is now by the window that offers it). */
+  const onResume = ({ deck, review }: NonNullable<QuizRequest>, run: QuizRun, saved: SavedRun) => {
+    setQuizAsk(null);
+    const queue = run.slots.map((s) => ({ deckId: s.deckId, itemId: s.itemId }));
+    startSession(deck.title, queue, undefined, { mode: run.mode, reshuffle: run.reshuffle, deckId: deck.id, review, options: { ...saved.options, mode: run.mode }, resume: run });
+  };
+  /** "Ôn lại các câu sai": a new round, the same way as the one that ended, with only the cards that were answered wrongly. */
+  const retryWrong = (from: Session, itemIds: string[]) => {
+    const quiz = from.quiz;
+    const deck = quiz && decks.find((d) => d.id === quiz.deckId);
+    if (!quiz || !deck) return;
+    onQuiz({ id: 0, deck, review: false }, quiz.options, new Set(itemIds));
   };
   /** "Học" or "Ôn" on a deck: a deck that can be studied both ways asks how; one that can only be studied one way goes straight in. */
   const onStartDeck = (deck: Deck | null, review: boolean) => {
@@ -229,8 +245,8 @@ export function LearnPage() {
       {!hasServer && <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>}
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
-      <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
-      <QuizOptionsDialog request={quizAsk} decks={decks} today={today} onClose={() => setQuizAsk(null)} onStart={onQuiz} />
+      <ReviewSession session={session} today={today} onClose={() => setSession(null)} onRetry={retryWrong} />
+      <QuizOptionsDialog request={quizAsk} decks={decks} today={today} onClose={() => setQuizAsk(null)} onStart={onQuiz} onResume={onResume} />
       <ModeDialog
         request={mode}
         onClose={() => setMode(null)}

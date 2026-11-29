@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEED_RIGHT, SPACING, answer, canSkip, clearedCards, closingCommits, frontier, isDone, jump, move, rightFirstTry, skip, startRun, totalCards, wrongFirstTry, type QuizMode, type QuizRun } from "@/lib/quiz-run";
+import { NEED_RIGHT, SPACING, answer, canSkip, clearedCards, closingCommits, frontier, isDone, jump, move, rightFirstTry, skip, wrongCards, startRun, totalCards, wrongFirstTry, type QuizMode, type QuizRun } from "@/lib/quiz-run";
 
 const src = (n: number) => Array.from({ length: n }, (_, i) => ({ deckId: "d", itemId: `c${i}`, opts: ["a", "b", "c", "d"], ans: 1 }));
 const RIGHT = 1;
@@ -209,5 +209,18 @@ describe("going back, skipping and jumping", () => {
     p.act(RIGHT);
     p.next();
     expect(isDone(p.run)).toBe(true);
+  });
+});
+
+describe("the cards to go over again", () => {
+  it("are the ones answered wrongly the first time, each once, in the order they were asked", () => {
+    const p = play("spaced", 5);
+    p.act(RIGHT); p.next(); // c0
+    p.act(WRONG); p.next(); // c1
+    p.act(WRONG); p.next(); // c2
+    p.act(RIGHT); p.next(); // c3
+    p.act(RIGHT); p.next(); // c4
+    expect(wrongCards(p.run)).toEqual(["c1", "c2"]);
+    expect(wrongCards(startRun(src(3), "quick", false))).toEqual([]);
   });
 });

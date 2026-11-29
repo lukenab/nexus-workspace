@@ -81,6 +81,10 @@ export const rightFirstTry = (run: QuizRun) => Object.values(run.items).filter((
 /** Cards answered wrongly the first time they were asked. */
 export const wrongFirstTry = (run: QuizRun) => Object.values(run.items).filter((i) => i.first === "wrong").length;
 
+/** The ids of the cards answered wrongly the first time they were asked, in the order they were first asked (for "Ôn lại các câu sai"). */
+export const wrongCards = (run: QuizRun): string[] =>
+  run.slots.filter((s, i) => run.items[`${s.deckId}/${s.itemId}`]?.first === "wrong" && run.slots.findIndex((x) => x.itemId === s.itemId) === i).map((s) => s.itemId);
+
 /** Index of the first question that has not been answered (the length when all are). */
 export const frontier = (run: QuizRun) => {
   const at = run.slots.findIndex((s) => s.picked === null);

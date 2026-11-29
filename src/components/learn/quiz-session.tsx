@@ -5,11 +5,15 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
-import { LEARN_COPY, QUIZ_COPY } from "@/config/learn";
+import { QUIZ_COPY } from "@/config/learn";
 import type { Choice, QueueEntry } from "@/lib/learn";
-import { answer, canSkip, clearedCards, closingCommits, frontier, isDone, jump, move, rightFirstTry, skip, startRun, totalCards, wrongFirstTry, type Commit, type QuizMode, type QuizSource } from "@/lib/quiz-run";
+import type { QuizOptions } from "@/lib/quiz-options";
+import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
+import { answer, canSkip, clearedCards, frontier, isDone, jump, move, rightFirstTry, skip, startRun, totalCards, wrongCards, wrongFirstTry, type Commit, type QuizMode, type QuizRun, type QuizSource } from "@/lib/quiz-run";
+import { packRun } from "@/lib/quiz-save";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
+import { useUi } from "@/stores/ui-store";
 
 export type QuizSessionData = {
   title: string;
@@ -19,14 +23,22 @@ export type QuizSessionData = {
   mode: QuizMode;
   /** Options made from the other cards may be put in another order when a card comes back (a quiz written by hand keeps its own). */
   reshuffle: boolean;
+  deckId: string;
+  /** "Ôn" or "Học" and the options chosen, kept with the round so that it can be started over the same way. */
+  review: boolean;
+  options: Pick<QuizOptions, "shuffle" | "hardOnly" | "reverse">;
+  /** A round left half way, to go on with instead of starting one. */
+  resume?: QuizRun;
 };
 
 type Props = {
   session: QuizSessionData;
   today: number;
   onClose: () => void;
-  /** Given a function that grades what is still owed when the round is left before its end (see ReviewSession). */
+  /** Given a function to run when the round is left before its end (see ReviewSession): it saves the place and says so. */
   finishRef: MutableRefObject<(() => void) | null>;
+  /** "Ôn lại các câu sai": a new round with only these cards. */
+  onRetry?: (itemIds: string[]) => void;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -34,13 +46,17 @@ const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const DOTS_MAX = 40;
 
 /**
- * A round of multiple choice (rules in lib/quiz-run.ts): answer, see whether it was right, go on; go back to look at a question, skip one
- * (it goes to the end), jump to one answered. Keys: ← and → (back and on), 1 to 6 (choose an option).
+ * A round of multiple choice (rules in lib/quiz-run.ts) in a window that keeps its size from one question to the next: the title and
+ * the progress on top, the question and the options in the middle (which scrolls when they are long), the buttons at the bottom.
+ * Answer, see whether it was right, go on; go back to look at a question, skip one (it goes to the end), jump to one answered.
+ * Keys: ← and → (back and on), 1 to 9 (choose an option). Where the person is gets written down after every move (lib/quiz-progress.ts).
  */
-export function QuizBody({ session, today, onClose, finishRef }: Props) {
+export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
-  const [run, setRun] = useState(() => {
+  const notify = useUi((s) => s.notify);
+  const [run, setRun] = useState<QuizRun>(() => {
+    if (session.resume) return session.resume;
     const sources: QuizSource[] = [];
     for (const e of session.queue) {
       const item = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId);
@@ -51,32 +67,60 @@ export function QuizBody({ session, today, onClose, finishRef }: Props) {
     }
     return startRun(sources, session.mode, session.reshuffle);
   });
+  const next = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
 
   const commit = useCallback((c: Commit) => grade(c.deckId, c.itemId, c.grade, c.grade >= 2, today), [grade, today]);
 
-  // what is still owed to the schedule if the round is left in the middle
-  const latest = useRef(run);
+  const done = isDone(run);
+  const cards = totalCards(run);
+  const cleared = clearedCards(run);
+  const started = run.slots.some((s) => s.picked !== null);
+
+  // where the person is is written down after every move, and forgotten when the round ends
   useEffect(() => {
-    latest.current = run;
+    if (done) void clearProgress(session.deckId);
+    else if (started) saveProgress(packRun(run, { deckId: session.deckId, title: session.title, review: session.review, options: session.options }));
+  }, [run, done, started, session]);
+  // leaving half way: send what is waiting, and say that it is kept
+  const latest = useRef({ done, started, cleared, cards });
+  useEffect(() => {
+    latest.current = { done, started, cleared, cards };
   });
   useEffect(() => {
-    finishRef.current = () => closingCommits(latest.current).forEach(commit);
+    finishRef.current = () => {
+      const now = latest.current;
+      if (now.done || !now.started) return;
+      flushProgress();
+      notify(QUIZ_COPY.saved(now.cleared, now.cards));
+    };
     return () => {
       finishRef.current = null;
     };
-  }, [finishRef, commit]);
+  }, [finishRef, notify]);
 
-  const done = isDone(run);
   const slot = done ? undefined : run.slots[run.pos];
   const item = slot ? decks.find((d) => d.id === slot.deckId)?.items.find((i) => i.id === slot.itemId) : undefined;
   const state = slot ? run.items[`${slot.deckId}/${slot.itemId}`] : undefined;
   const answered = slot !== undefined && slot.picked !== null;
   const wasRight = slot !== undefined && slot.picked === slot.ans;
-  const cards = totalCards(run);
-  const cleared = clearedCards(run);
-  const atFrontier = run.pos + 1 >= frontier(run); // the question answered last, not one looked at again
+  const atFrontier = run.pos + 1 >= frontier(run);
   const last = run.pos + 1 >= run.slots.length;
   const retry = state && state.asked > 0 && state.need > 0 && !answered;
+  const wrong = done ? wrongCards(run) : [];
+
+  // another question starts at its top; after an answer the explanation is brought into view and the focus goes to the button that goes on, so Enter does it
+  const slotId = slot?.id;
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [slotId]);
+  useEffect(() => {
+    if (!answered) return;
+    feedback.current?.scrollIntoView({ block: "nearest" });
+    if (atFrontier) next.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another question is answered or shown
+  }, [slotId, answered]);
 
   // handlers (not state updaters) save the grade, so it is stored exactly once
   const pick = (i: number) => {
@@ -92,100 +136,108 @@ export function QuizBody({ session, today, onClose, finishRef }: Props) {
   };
 
   return (
-    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className="w-[min(580px,calc(100%-32px))] gap-4 p-[22px_22px_22px]">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
-          <div className="text-[13px] text-muted tabular-nums">{done ? `${cards}/${cards}` : QUIZ_COPY.progress(run.pos + 1, run.slots.length, cleared, cards)}</div>
+    <DialogContent
+      aria-describedby={undefined}
+      onKeyDown={onKey}
+      className="h-[min(680px,calc(100dvh-48px))] w-[min(600px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+    >
+      <header className="flex flex-col gap-2.5 px-[22px] pt-5 pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle title={session.title} className="m-0 min-w-0 truncate text-base font-extrabold">
+            {session.title}
+          </DialogTitle>
+          <DialogCloseButton className="size-11" />
         </div>
-        <DialogCloseButton className="size-11" />
-      </div>
-      <div role="progressbar" aria-label="Tiến độ phiên học" aria-valuemin={0} aria-valuemax={cards} aria-valuenow={cleared} className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track">
-        <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(cleared / Math.max(1, cards)) * 100}%` }} />
-      </div>
-
-      {!done && run.slots.length <= DOTS_MAX && (
-        <div role="group" aria-label={QUIZ_COPY.dotsLabel} className="flex flex-wrap gap-1">
-          {run.slots.map((s, i) => {
-            const st = s.picked === null ? "todo" : s.picked === s.ans ? "right" : "wrong";
-            const reachable = i <= frontier(run);
-            return (
-              <button
-                key={s.id}
-                type="button"
-                disabled={!reachable}
-                aria-label={QUIZ_COPY.dot(i + 1, st)}
-                aria-current={i === run.pos ? "step" : undefined}
-                onClick={() => setRun((r) => jump(r, i))}
-                className={cn(
-                  "grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "block size-2.5 rounded-full",
-                    st === "right" && "bg-live",
-                    st === "wrong" && "bg-danger",
-                    st === "todo" && "bg-track",
-                    i === run.pos && "outline-2 outline-offset-2 outline-(--lr-accent)",
-                  )}
-                />
-              </button>
-            );
-          })}
+        <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted tabular-nums">
+          <span>{QUIZ_COPY.progress(cleared, cards)}</span>
+          {retry && state && <span className="rounded-pill bg-track px-2.5 py-0.5 text-xs font-semibold text-ink">{QUIZ_COPY.again(state.need)}</span>}
         </div>
-      )}
-
-      {done && (
-        <div className="flex flex-col items-center gap-2.5 pt-5 pb-1 text-center">
-          <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
-          <div className="text-[22px] font-extrabold">{LEARN_COPY.sessionDone}</div>
-          <p className="m-0 text-sm text-muted">{QUIZ_COPY.done(cards, rightFirstTry(run))}</p>
-          {session.mode === "spaced" && <p className="m-0 text-sm text-muted">{QUIZ_COPY.doneSpaced(wrongFirstTry(run))}</p>}
-          <Button variant="primary" className="mt-1.5 min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
-            Xong
-          </Button>
+        <div role="progressbar" aria-label="Tiến độ phiên học" aria-valuemin={0} aria-valuemax={cards} aria-valuenow={cleared} className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track">
+          <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(cleared / Math.max(1, cards)) * 100}%` }} />
         </div>
-      )}
-
-      {!done && slot && (
-        <>
-          <div className="flex flex-col gap-2 rounded-[18px] border border-card-line bg-card px-[22px] py-5">
-            <div className="flex items-center justify-between gap-2 text-xs font-bold tracking-[0.04em] text-muted">
-              <span>CÂU HỎI</span>
-              {retry && state && <span className="rounded-pill bg-track px-2 py-0.5 tracking-normal text-ink">{QUIZ_COPY.again(state.need)}</span>}
-            </div>
-            <div className="text-[19px] leading-snug font-bold whitespace-pre-line">{slot.q ?? item?.q ?? ""}</div>
-          </div>
-          <div role="group" aria-label="Các đáp án" className="flex flex-col gap-2">
-            {slot.opts.map((text, i) => {
-              const optionState = !answered ? "idle" : i === slot.ans ? "right" : i === slot.picked ? "wrong" : "idle";
+        {!done && run.slots.length <= DOTS_MAX && (
+          <div role="group" aria-label={QUIZ_COPY.dotsLabel} className="flex flex-wrap gap-1">
+            {run.slots.map((s, i) => {
+              const st = s.picked === null ? "todo" : s.picked === s.ans ? "right" : "wrong";
               return (
-                <button key={`${slot.id}-${i}`} type="button" className="lr-choice" data-state={optionState} disabled={answered} onClick={() => pick(i)}>
-                  <b aria-hidden="true">{LETTERS[i]}</b>
-                  <span className="min-w-0 flex-1">{text}</span>
-                  {optionState === "right" && <span className="sr-only">Đáp án đúng</span>}
-                  {optionState === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={i > frontier(run)}
+                  aria-label={QUIZ_COPY.dot(i + 1, st)}
+                  aria-current={i === run.pos ? "step" : undefined}
+                  onClick={() => setRun((r) => jump(r, i))}
+                  className="grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default"
+                >
+                  <span aria-hidden="true" className={cn("block size-2.5 rounded-full", st === "right" && "bg-live", st === "wrong" && "bg-danger", st === "todo" && "bg-track", i === run.pos && "outline-2 outline-offset-2 outline-(--lr-accent)")} />
                 </button>
               );
             })}
           </div>
-          {answered && (
-            <div
-              role="status"
-              className={
-                wasRight
-                  ? "rounded-[14px] border border-[rgba(47,143,85,.45)] bg-[rgba(47,143,85,.14)] px-3.5 py-3 text-sm leading-normal"
-                  : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
-              }
-            >
-              <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong> {item?.ex}
-              {!wasRight && atFrontier && <span className="mt-1 block text-[13px] text-muted">{session.mode === "spaced" ? QUIZ_COPY.wrongSpaced : state?.asked === 1 ? QUIZ_COPY.wrongQuick : ""}</span>}
-            </div>
-          )}
+        )}
+      </header>
 
-          <div className="flex items-center gap-2">
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line px-[22px] py-4">
+        {done && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 text-center">
+            <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
+            <div className="text-[22px] font-extrabold">{QUIZ_COPY.done}</div>
+            <p className="m-0 text-sm text-muted">{QUIZ_COPY.doneSummary(cards, rightFirstTry(run))}</p>
+            {session.mode === "spaced" && <p className="m-0 text-sm text-muted">{QUIZ_COPY.doneSpaced(wrongFirstTry(run))}</p>}
+          </div>
+        )}
+
+        {!done && slot && (
+          <>
+            <div className="rounded-[18px] border border-card-line bg-card px-[22px] py-5">
+              <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{slot.q ?? item?.q ?? ""}</div>
+            </div>
+            <div role="group" aria-label={QUIZ_COPY.answers} className="flex flex-col gap-2">
+              {slot.opts.map((text, i) => {
+                const optionState = !answered ? "idle" : i === slot.ans ? "right" : i === slot.picked ? "wrong" : "idle";
+                return (
+                  <button key={`${slot.id}-${i}`} type="button" className="lr-choice" data-state={optionState} disabled={answered} onClick={() => pick(i)}>
+                    <b aria-hidden="true">{LETTERS[i]}</b>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text}</span>
+                    {optionState === "right" && <span className="sr-only">Đáp án đúng</span>}
+                    {optionState === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {answered && (
+              <div
+                ref={feedback}
+                role="status"
+                className={
+                  wasRight
+                    ? "rounded-[14px] border border-[rgba(47,143,85,.45)] bg-[rgba(47,143,85,.14)] px-3.5 py-3 text-sm leading-normal"
+                    : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
+                }
+              >
+                <strong>{wasRight ? QUIZ_COPY.right : QUIZ_COPY.wrong}</strong> {item?.ex}
+                {!wasRight && atFrontier && <span className="mt-1 block text-[13px] text-muted">{session.mode === "spaced" ? QUIZ_COPY.wrongSpaced : state?.asked === 1 ? QUIZ_COPY.wrongQuick : ""}</span>}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <footer className="flex items-center gap-2 px-[22px] py-3">
+        {done ? (
+          <>
+            <div className="flex-auto" />
+            {onRetry && wrong.length > 0 && (
+              <Button className="min-h-12 px-5" onClick={() => onRetry(wrong)}>
+                {QUIZ_COPY.retryWrong(wrong.length)}
+              </Button>
+            )}
+            <Button variant="primary" className="min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
+              {QUIZ_COPY.close}
+            </Button>
+          </>
+        ) : (
+          <>
             <button
               type="button"
               aria-label={QUIZ_COPY.previous}
@@ -197,19 +249,15 @@ export function QuizBody({ session, today, onClose, finishRef }: Props) {
               <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
             </button>
             <div className="flex-auto" />
-            {!answered && canSkip(run) && (
-              <Button title={QUIZ_COPY.skipHint} className="min-h-12 px-5" onClick={() => setRun(skip(run))}>
-                {QUIZ_COPY.skip}
-              </Button>
-            )}
-            {answered && (
-              <Button variant="primary" className="min-h-12 px-6 text-[15px]" autoFocus={atFrontier} title={`${last ? QUIZ_COPY.results : QUIZ_COPY.next} (→)`} onClick={() => setRun(move(run, 1))}>
-                {last ? QUIZ_COPY.results : QUIZ_COPY.next}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+            <Button title={QUIZ_COPY.skipHint} className="min-h-12 px-5" disabled={answered || !canSkip(run)} onClick={() => setRun(skip(run))}>
+              {QUIZ_COPY.skip}
+            </Button>
+            <Button ref={next} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} title={`${last ? QUIZ_COPY.results : QUIZ_COPY.next} (→)`} onClick={() => setRun(move(run, 1))}>
+              {last ? QUIZ_COPY.results : QUIZ_COPY.next}
+            </Button>
+          </>
+        )}
+      </footer>
     </DialogContent>
   );
 }

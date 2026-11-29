@@ -12,13 +12,13 @@ export type QuizOptions = {
   reverse: boolean;
 };
 
-export const DEFAULT_QUIZ_OPTIONS: QuizOptions = { mode: "quick", shuffle: false, hardOnly: false, reverse: false };
+export const DEFAULT_QUIZ_OPTIONS: QuizOptions = { mode: "spaced", shuffle: false, hardOnly: false, reverse: false };
 
 export function readQuizOptions(): QuizOptions {
   try {
     const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.quizOptions) ?? "null") as Partial<QuizOptions> | null;
     return {
-      mode: raw?.mode === "spaced" ? "spaced" : "quick",
+      mode: raw?.mode === "quick" ? "quick" : "spaced",
       shuffle: raw?.shuffle === true,
       hardOnly: raw?.hardOnly === true,
       reverse: raw?.reverse === true,
