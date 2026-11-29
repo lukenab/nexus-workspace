@@ -1,7 +1,14 @@
 import { apiFetch } from "@/lib/api/client";
+import type { SavedFlash } from "@/lib/flash-save";
 import type { SavedRun } from "@/lib/quiz-save";
 
-/** Where the person stopped in a round of multiple choice on a deck (app/api/quiz-runs/[deckId]). */
-export const fetchQuizRun = async (deckId: string) => (await apiFetch<{ run: { state: SavedRun; updatedAt: string } | null }>(`/api/quiz-runs/${deckId}`)).run;
-export const putQuizRunRemote = (deckId: string, state: SavedRun) => apiFetch<unknown>(`/api/quiz-runs/${deckId}`, { method: "PUT", body: { state } });
-export const deleteQuizRunRemote = (deckId: string) => apiFetch<{ ok: true }>(`/api/quiz-runs/${deckId}`, { method: "DELETE" });
+/** What kind of round: multiple choice ("quiz") or flashcards ("cards"). */
+export type RunKind = "quiz" | "cards";
+type StateOf<K extends RunKind> = K extends "cards" ? SavedFlash : SavedRun;
+
+const path = (deckId: string, kind: RunKind) => `/api/quiz-runs/${deckId}${kind === "cards" ? "?kind=cards" : ""}`;
+
+/** Where the person stopped in a round on a deck (app/api/quiz-runs/[deckId]). */
+export const fetchQuizRun = async <K extends RunKind>(deckId: string, kind: K) => (await apiFetch<{ run: { state: StateOf<K>; updatedAt: string } | null }>(path(deckId, kind))).run;
+export const putQuizRunRemote = (deckId: string, kind: RunKind, state: SavedRun | SavedFlash) => apiFetch<unknown>(path(deckId, kind), { method: "PUT", body: { state } });
+export const deleteQuizRunRemote = (deckId: string, kind: RunKind) => apiFetch<{ ok: true }>(path(deckId, kind), { method: "DELETE" });

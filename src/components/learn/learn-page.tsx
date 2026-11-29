@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { DeckEditor, type EditorRequest } from "@/components/learn/deck-editor";
 import { ModeDialog, type ModeRequest } from "@/components/learn/mode-dialog";
+import { FlashResumeDialog, type FlashResume } from "@/components/learn/flash-resume-dialog";
 import { QuizOptionsDialog, type QuizRequest } from "@/components/learn/quiz-options-dialog";
 import { DecksTab } from "@/components/learn/decks-tab";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
@@ -20,7 +21,9 @@ import { useSubjects } from "@/stores/subjects-store";
 import { buildChoices, buildQueue, canChoose, isHard } from "@/lib/learn";
 import { quizScope, type QuizOptions } from "@/lib/quiz-options";
 import type { QuizRun } from "@/lib/quiz-run";
-import type { SavedRun } from "@/lib/quiz-save";
+import { unpackFlash } from "@/lib/flash-save";
+import { clearProgress, loadProgress } from "@/lib/quiz-progress";
+import { isExpired, type SavedRun } from "@/lib/quiz-save";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
@@ -43,6 +46,7 @@ export function LearnPage() {
   const [editor, setEditor] = useState<EditorRequest>(null);
   const [mode, setMode] = useState<ModeRequest>(null);
   const [quizAsk, setQuizAsk] = useState<QuizRequest>(null);
+  const [flashAsk, setFlashAsk] = useState<FlashResume>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -71,10 +75,10 @@ export function LearnPage() {
     tabButtons.current[next]?.focus();
   };
 
-  const startSession = (title: string, queue: ReturnType<typeof buildQueue>, choices?: Session["choices"], quiz?: Session["quiz"]) => {
+  const startSession = (title: string, queue: ReturnType<typeof buildQueue>, choices?: Session["choices"], quiz?: Session["quiz"], flash?: Session["flash"]) => {
     if (queue.length === 0) return;
     runs.current += 1;
-    setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}), ...(quiz ? { quiz } : {}) });
+    setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}), ...(quiz ? { quiz } : {}), ...(flash ? { flash } : {}) });
   };
   /** Asks how to go through a round of multiple choice on a deck (quick or spaced, and a few options), then starts it. */
   const askQuiz = (deck: Deck, review = false) => {
@@ -145,7 +149,34 @@ export function LearnPage() {
       askQuiz(deck, review);
       return;
     }
-    startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }));
+    startCards(deck, review);
+  };
+  /**
+   * A round of flashcards on one deck. When one was left half way (here or on another device) the person is asked whether to go on or start
+   * over (lib/flash-save.ts); a round that is too old, or whose cards are all gone, is let go.
+   */
+  const startCards = (deck: Deck, review: boolean) => {
+    const fresh = () => startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }), undefined, undefined, { deckId: deck.id, review });
+    void loadProgress(deck.id, "cards").then((saved) => {
+      const ids = new Set(deck.items.map((i) => i.id));
+      const run = saved ? unpackFlash(saved, (id) => ids.has(id)) : null;
+      if (saved && run && !isExpired(saved)) {
+        runs.current += 1;
+        setFlashAsk({ id: runs.current, deck, review, run });
+        return;
+      }
+      if (saved) void clearProgress(deck.id, "cards");
+      fresh();
+    });
+  };
+  const resumeCards = ({ deck, review, run }: NonNullable<FlashResume>) => {
+    setFlashAsk(null);
+    startSession(deck.title, run.queue, undefined, undefined, { deckId: deck.id, review, resume: run });
+  };
+  const restartCards = ({ deck, review }: NonNullable<FlashResume>) => {
+    setFlashAsk(null);
+    void clearProgress(deck.id, "cards");
+    startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }), undefined, undefined, { deckId: deck.id, review });
   };
 
   /** With a server the person picks a real file; the file goes to the private bucket (lib/documents-upload.ts). */
@@ -246,6 +277,7 @@ export function LearnPage() {
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} onRetry={retryWrong} />
+      <FlashResumeDialog request={flashAsk} onClose={() => setFlashAsk(null)} onResume={resumeCards} onRestart={restartCards} />
       <QuizOptionsDialog request={quizAsk} decks={decks} today={today} onClose={() => setQuizAsk(null)} onStart={onQuiz} onResume={onResume} />
       <ModeDialog
         request={mode}

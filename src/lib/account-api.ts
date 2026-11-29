@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
-import { QUIZ_RUN_PREFIX, STORAGE_KEYS } from "@/lib/storage";
+import { FLASH_RUN_PREFIX, QUIZ_RUN_PREFIX, STORAGE_KEYS } from "@/lib/storage";
 import { LAST_USER_KEY } from "@/lib/last-user";
 
 /** Fetches the export and hands it to the browser as a file ("nexus-data-YYYY-MM-DD.json"). Throws an ApiClientError when it fails. */
@@ -26,7 +26,7 @@ export async function deleteMyAccount(confirm: string): Promise<void> {
 export function forgetThisBrowser(): void {
   try {
     for (const key of [...Object.values(STORAGE_KEYS), LAST_USER_KEY]) window.localStorage.removeItem(key);
-    for (const key of Object.keys(window.localStorage)) if (key.startsWith(QUIZ_RUN_PREFIX)) window.localStorage.removeItem(key);
+    for (const key of Object.keys(window.localStorage)) if (key.startsWith(QUIZ_RUN_PREFIX) || key.startsWith(FLASH_RUN_PREFIX)) window.localStorage.removeItem(key);
   } catch {
     /* storage unavailable: nothing was kept */
   }

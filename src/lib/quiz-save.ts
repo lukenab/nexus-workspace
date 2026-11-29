@@ -75,7 +75,7 @@ export function savedSummary(saved: SavedRun): { cleared: number; cards: number 
   return { cleared: all.filter((st) => st[3] === 1).length, cards: all.length };
 }
 
-export const isExpired = (saved: SavedRun, now = Date.now()) => now - saved.savedAt > SAVED_RUN_DAYS * 86_400_000;
+export const isExpired = (saved: { savedAt: number }, now = Date.now()) => now - saved.savedAt > SAVED_RUN_DAYS * 86_400_000;
 
 /**
  * The round as it was, without the cards that are no longer in the deck (`valid`: the ids of the cards it has now). Null when nothing

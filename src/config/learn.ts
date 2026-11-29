@@ -199,3 +199,13 @@ export const QUIZ_COPY = {
   retryWrong: (n: number) => `Ôn lại ${n} câu sai`,
   close: "Đóng",
 } as const;
+
+/** A round of flashcards left half way: the card that offers to go on, and the notice when it is left. */
+export const FLASH_COPY = {
+  resumeTitle: "Lượt đang làm dở",
+  summary: (done: number, total: number) => `Flashcard · đã học ${done}/${total} thẻ`,
+  go: "Tiếp tục",
+  restart: "Bắt đầu lại",
+  restartNote: "Điểm đã chấm cho các thẻ trước đó vẫn được giữ nguyên.",
+  saved: (done: number, total: number) => `Đã lưu tiến độ: ${done}/${total} thẻ`,
+} as const;
