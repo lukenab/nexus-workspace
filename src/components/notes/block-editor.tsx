@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { AutoText } from "@/components/notes/auto-text";
+import { RichText } from "@/components/notes/rich-text";
 import { Icon } from "@/components/icon";
 import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
 import { BLOCKS_MAX, BLOCK_TEXT_MAX, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, emptyBlock, formatOf, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, toggledKind, withFormat, type BlockKind } from "@/lib/note-blocks";
+import { applyStyle, joinBlocks, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
+import { getOffsets, readDom, setOffsets } from "@/lib/rich-dom";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import type { BlockFormat, Note, NoteBlock } from "@/types/nexus";
@@ -23,7 +26,9 @@ const formatStyle = (b: BlockFormat): CSSProperties => ({
 
 /** `focusAt(DRAFT)` is the empty line at the end of the note. */
 const DRAFT = -1;
-type FocusRequest = { i: number; end: boolean; pos?: number; n: number };
+type FocusRequest = { i: number; end: boolean; pos?: number; to?: number; n: number };
+/** What the toolbar shows for the block being written: nothing is on. */
+const NO_STYLE = { b: false, i: false, u: false, c: undefined as string | undefined };
 type CheckItems = Extract<NoteBlock, { k: "check" }>["items"];
 
 /**
@@ -36,7 +41,30 @@ export function useNoteBlocks(note: Note) {
   const { blocks, draft } = note;
   const [active, setActive] = useState<number | null>(null);
   const [request, setRequest] = useState<FocusRequest | null>(null);
-  const focusAt = (i: number, end = false, pos?: number) => setRequest((r) => ({ i, end, pos, n: (r?.n ?? 0) + 1 }));
+  const focusAt = (i: number, end = false, pos?: number, to?: number) => setRequest((r) => ({ i, end, pos, to, n: (r?.n ?? 0) + 1 }));
+  /** The selection in the text being written (a block, or DRAFT for the "Viết tiếp" line), as character offsets; the buttons act on it. */
+  const [sel, setSel] = useState<{ i: number; s: number; e: number } | null>(null);
+  const selRef = useRef(sel);
+  const onSelect = useCallback((i: number, s: number, e: number) => {
+    const next = { i, s, e };
+    selRef.current = next;
+    setSel((p) => (p && p.i === i && p.s === s && p.e === e ? p : next));
+  }, []);
+  /** The selected range of the block (or of the draft line), null when only a caret is there. */
+  const rangeOf = (i: number): [number, number] | null => {
+    // what the page says now (the event that keeps `sel` up to date may not have arrived yet), else the last place the selection was in the text
+    let at: { s: number; e: number } | null = null;
+    if (i === DRAFT) {
+      const box = document.getElementById("nx-ed-draft") as HTMLTextAreaElement | null;
+      if (box && document.activeElement === box) at = { s: box.selectionStart, e: box.selectionEnd };
+    } else {
+      const el = document.querySelector<HTMLElement>(`[data-block="${i}"] [data-rich]`);
+      at = el ? getOffsets(el) : null;
+    }
+    const r = selRef.current;
+    if (!at && r && r.i === i) at = r;
+    return at && at.e > at.s ? [at.s, at.e] : null;
+  };
   const full = blocks.length >= BLOCKS_MAX;
   const current = active !== null ? blocks[active] : undefined;
   /** Formatting works on a paragraph, a heading or a quote, and on the line being typed at the end (it becomes a paragraph). */
@@ -63,15 +91,38 @@ export function useNoteBlocks(note: Note) {
     insert(block, active === null ? blocks.length : Math.min(active + 1, blocks.length), fromDraft);
   };
 
+  /** What the toolbar shows: for the selection (every character has it), or the whole block when nothing is selected. */
+  const style = active !== null && isFormattable(current) ? styleOfRange(current, sel && sel.i === active ? sel.s : 0, sel && sel.i === active ? sel.e : 0) : NO_STYLE;
+
+  /**
+   * A format from the toolbar or a key: on the selected characters, or on the whole text when nothing is selected. Alignment is always
+   * the whole block. On the "Viết tiếp" line it makes a block of what is typed there.
+   */
   const format = (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => {
+    const range = (block: TextBlock, i: number): [number, number] | null => (key === "a" || block.text.length === 0 ? null : rangeOf(i));
+    const apply = (block: TextBlock, r: [number, number] | null): NoteBlock => {
+      if (key === "a" || block.text.length === 0) return withFormat(block, key, value as never);
+      return applyStyle(block, r ? r[0] : 0, r ? r[1] : block.text.length, key as StyleKey, value as never);
+    };
     if (active !== null) {
-      if (!isFormattable(current)) return;
-      save(replaceBlock(blocks, active, withFormat(current, key, value as never)));
+      if (!current || !isFormattable(current) || (current.k === "h" && key === "b")) return;
+      const r = range(current, active);
+      save(replaceBlock(blocks, active, apply(current, r)));
+      if (r) focusAt(active, false, r[0], r[1]);
       return;
     }
     const parsed = blockFromText(draft);
-    const base: NoteBlock = parsed && isFormattable(parsed) ? parsed : { k: "p", text: draft.replace(/\s+$/, "") };
-    insert(withFormat(base, key, value as never), blocks.length, true);
+    const base: TextBlock = parsed && isFormattable(parsed) ? parsed : { k: "p", text: draft.replace(/\s+$/, "") };
+    const keepRange = base.k === "p" && base.text === draft.replace(/\s+$/, "");
+    const r = keepRange ? range(base, DRAFT) : null;
+    insert(apply(base, r && r[1] <= base.text.length ? r : null), blocks.length, true);
+  };
+
+  /** Ctrl+B, Ctrl+I and Ctrl+U: on when it is not on for the selection, off when it is. */
+  const toggle = (key: "b" | "i" | "u") => {
+    const text = active !== null ? current : undefined;
+    const on = active !== null && isFormattable(text) ? (() => { const r = rangeOf(active); return styleOfRange(text, r ? r[0] : 0, r ? r[1] : 0)[key]; })() : false;
+    format(key, on ? undefined : true);
   };
 
   const removeAt = (i: number) => {
@@ -80,12 +131,15 @@ export function useNoteBlocks(note: Note) {
     else focusAt(Math.max(0, i - 1), i > 0);
   };
 
-  /** Enter in a paragraph, heading or quote: what is after the caret goes to a new paragraph below (which keeps the format of a paragraph). */
-  const split = (i: number, before: string, after: string) => {
+  /** Enter in a paragraph, heading or quote: what is after the caret goes to a new paragraph below (which keeps the format of a paragraph); a selection is replaced. */
+  const split = (i: number, s: number, e: number) => {
     const block = blocks[i];
     if (full || !isFormattable(block)) return;
-    const next: NoteBlock = { k: "p", text: after, ...(block.k === "p" ? formatOf(block) : {}) };
-    save(insertBlock(replaceBlock(blocks, i, { ...block, text: before }), i + 1, next));
+    const cut = spliceText(block, s, e, "");
+    const [before, after] = splitMarks(cut, s);
+    const left = withMarks({ ...cut, text: cut.text.slice(0, s) }, before);
+    const right = withMarks<TextBlock>({ k: "p", text: cut.text.slice(s), ...(block.k === "p" ? formatOf(block) : {}) }, after);
+    save(insertBlock(replaceBlock(blocks, i, left), i + 1, right));
     focusAt(i + 1);
   };
 
@@ -94,7 +148,7 @@ export function useNoteBlocks(note: Note) {
     const before = blocks[i - 1];
     const block = blocks[i];
     if (i === 0 || !isFormattable(before) || !isFormattable(block)) return false;
-    save(removeBlock(replaceBlock(blocks, i - 1, { ...before, text: before.text + block.text }), i));
+    save(removeBlock(replaceBlock(blocks, i - 1, joinBlocks(before, block)), i));
     focusAt(i - 1, false, before.text.length);
     return true;
   };
@@ -106,30 +160,49 @@ export function useNoteBlocks(note: Note) {
     focusAt(i + 1);
   };
 
-  return { active, setActive, current, canFormat, request, focusAt, choose, format, removeAt, split, joinPrevious, exitList };
+  return { active, setActive, current, canFormat, style, request, focusAt, choose, format, toggle, onSelect, removeAt, split, joinPrevious, exitList };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
 export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType<typeof useNoteBlocks> }) {
   const updateNote = useNotes((s) => s.updateNote);
   const { blocks, draft } = note;
-  const { request, setActive, removeAt, split, joinPrevious, exitList, focusAt } = editing;
+  const { request, setActive, removeAt, split, joinPrevious, exitList, focusAt, toggle, onSelect } = editing;
   const root = useRef<HTMLDivElement>(null);
+
+  // where the selection is inside the text of a block (the toolbar and the keys Ctrl+B, Ctrl+I, Ctrl+U act on it)
+  useEffect(() => {
+    const track = () => {
+      const anchor = window.getSelection()?.anchorNode;
+      const el = (anchor && (anchor.nodeType === 1 ? (anchor as Element) : anchor.parentElement))?.closest<HTMLElement>("[data-rich]");
+      if (!el || !root.current?.contains(el)) return;
+      const at = getOffsets(el);
+      const i = Number(el.closest("[data-block]")?.getAttribute("data-block"));
+      if (at && Number.isInteger(i)) onSelect(i, at.s, at.e);
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
+  }, [onSelect]);
 
   useEffect(() => {
     if (!request) return;
     const box = root.current;
     if (!box) return;
-    let field: HTMLTextAreaElement | undefined | null;
-    if (request.i === DRAFT) field = box.querySelector<HTMLTextAreaElement>("#nx-ed-draft");
+    let field: HTMLElement | undefined | null;
+    if (request.i === DRAFT) field = box.querySelector<HTMLElement>("#nx-ed-draft");
     else {
-      const fields = box.querySelectorAll<HTMLTextAreaElement>(`[data-block="${request.i}"] textarea`);
+      const fields = box.querySelectorAll<HTMLElement>(`[data-block="${request.i}"] textarea, [data-block="${request.i}"] [data-rich]`);
       field = request.end ? fields[fields.length - 1] : fields[0];
     }
     if (!field) return;
     field.focus();
-    const at = request.pos ?? (request.end ? field.value.length : 0);
-    field.setSelectionRange(at, at);
+    if (field instanceof HTMLTextAreaElement) {
+      const at = request.pos ?? (request.end ? field.value.length : 0);
+      field.setSelectionRange(at, request.to ?? at);
+    } else {
+      const at = request.pos ?? (request.end ? readDom(field).text.length : 0);
+      setOffsets(field, at, request.to ?? at);
+    }
   }, [request]);
 
   const commitDraft = () => {
@@ -144,17 +217,34 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
 
   const setBlocks = (next: NoteBlock[]) => updateNote(note.id, { blocks: next });
 
-  const onTextKey = (i: number, block: Extract<NoteBlock, { text: string }>) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-    const el = e.currentTarget;
-    if (e.key === "Backspace" && el.value === "") {
+  /** Keys in a paragraph, heading or quote: Ctrl+B / I / U, Backspace on an empty one or at its start, Enter (splits it at the caret). */
+  const onTextKey = (i: number, block: TextBlock) => (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const letter = e.key.toLowerCase();
+    if (mod && !e.altKey && !e.shiftKey && (letter === "b" || letter === "i" || letter === "u")) {
+      e.preventDefault();
+      if (!(letter === "b" && block.k === "h")) toggle(letter);
+      return;
+    }
+    if (mod || e.altKey) return;
+    const at = getOffsets(e.currentTarget) ?? { s: 0, e: 0 };
+    if (e.key === "Backspace" && block.text === "") {
       e.preventDefault();
       removeAt(i);
-    } else if (e.key === "Backspace" && el.selectionStart === 0 && el.selectionEnd === 0) {
+    } else if (e.key === "Backspace" && at.s === 0 && at.e === 0) {
       if (joinPrevious(i)) e.preventDefault();
-    } else if (e.key === "Enter" && !e.shiftKey && block.k !== "code") {
+    } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      split(i, el.value.slice(0, el.selectionStart), el.value.slice(el.selectionEnd));
+      split(i, at.s, at.e);
+    }
+  };
+  /** Backspace in an empty code block removes it. */
+  const onCodeKey = (i: number) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Backspace" && e.currentTarget.value === "") {
+      e.preventDefault();
+      removeAt(i);
     }
   };
 
@@ -165,22 +255,34 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           {block.k === "check" ? (
             <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} />
           ) : block.k === "table" ? (
-            <TableBlock rows={block.rows} onChange={(rows) => setBlocks(replaceBlock(blocks, i, { k: "table", rows }))} onRemove={() => removeAt(i)} />
+            <TableBlock rows={block.rows} widths={block.widths} onChange={(rows, widths) => setBlocks(replaceBlock(blocks, i, { k: "table", rows, ...(widths ? { widths } : {}) }))} onRemove={() => removeAt(i)} />
           ) : (
-            <AutoText
-              value={block.text}
-              maxLength={BLOCK_TEXT_MAX}
-              aria-label={EDITOR_COPY.blockLabel[block.k]}
-              onChange={(e) => setBlocks(replaceBlock(blocks, i, { ...block, text: e.target.value }))}
-              onKeyDown={onTextKey(i, block)}
-              onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))}
-              style={block.k === "code" ? undefined : formatStyle(block)}
-              className={cn(
-                block.k === "h" && "mt-1.5 text-[21px] leading-snug font-extrabold",
-                block.k === "quote" && "border-l-[3px] border-accent py-1 pl-4 text-muted",
-                block.k === "code" && "rounded-xl bg-code-bg px-4 py-3.5 font-mono text-[13.5px] leading-[1.55]",
-              )}
-            />
+            block.k === "code" ? (
+              <AutoText
+                value={block.text}
+                maxLength={BLOCK_TEXT_MAX}
+                aria-label={EDITOR_COPY.blockLabel[block.k]}
+                onChange={(e) => setBlocks(replaceBlock(blocks, i, { ...block, text: e.target.value }))}
+                onKeyDown={onCodeKey(i)}
+                onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))}
+                className="rounded-xl bg-code-bg px-4 py-3.5 font-mono text-[13.5px] leading-[1.55]"
+              />
+            ) : (
+              <RichText
+                block={block}
+                maxLength={BLOCK_TEXT_MAX}
+                label={EDITOR_COPY.blockLabel[block.k]}
+                onChange={(next, caret) => {
+                  setBlocks(replaceBlock(blocks, i, next));
+                  if (caret !== undefined) focusAt(i, false, caret);
+                }}
+                onEnter={(at) => split(i, at.s, at.e)}
+                onKeyDown={onTextKey(i, block)}
+                onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))}
+                style={formatStyle(block)}
+                className={cn(block.k === "h" && "mt-1.5 text-[21px] leading-snug font-extrabold", block.k === "quote" && "border-l-[3px] border-accent py-1 pl-4 text-muted")}
+              />
+            )
           )}
         </div>
       ))}
@@ -195,9 +297,14 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           maxLength={BLOCK_TEXT_MAX}
           onChange={(e) => updateNote(note.id, { draft: e.target.value })}
           onBlur={commitDraft}
+          onSelect={(e) => onSelect(DRAFT, e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter" && !e.shiftKey) {
+            const letter = e.key.toLowerCase();
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (letter === "b" || letter === "i" || letter === "u")) {
+              e.preventDefault();
+              toggle(letter);
+            } else if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               commitDraft();
             } else if (e.key === "Backspace" && draft === "" && blocks.length > 0) {

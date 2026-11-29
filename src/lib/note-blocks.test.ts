@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TABLE_COLS_MAX, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -120,5 +120,34 @@ describe("turning a block into another kind", () => {
     expect(h).toEqual({ k: "h", text: "a" });
     expect(toggledKind(h, "h")).toEqual(p("a"));
     expect(toggledKind(h, "quote")).toEqual({ k: "quote", text: "a" });
+  });
+});
+
+describe("formatting that goes with a block", () => {
+  it("turning a block into another kind keeps the marks of its text", () => {
+    const marked: NoteBlock = { k: "p", text: "abc", marks: [{ s: 0, e: 1, b: true }] };
+    expect(convertBlock(marked, "h")).toEqual({ k: "h", text: "abc", marks: [{ s: 0, e: 1, b: true }] });
+    expect(convertBlock(marked, "code")).toEqual({ k: "code", text: "abc" });
+  });
+});
+
+describe("the widths of the columns of a table", () => {
+  it("stay within the least and the most a column can have", () => {
+    expect(clampWidth(3)).toBe(COL_MIN);
+    expect(clampWidth(99999)).toBe(COL_MAX);
+    expect(clampWidth(120.6)).toBe(121);
+  });
+  it("a column added after another gets the usual width, and a removed one takes its width away", () => {
+    expect(widthsAddCol([100, 200], 0)).toEqual([100, COL_NEW, 200]);
+    expect(widthsAddCol([100, 200], 1)).toEqual([100, 200, COL_NEW]);
+    expect(widthsRemoveCol([100, COL_NEW, 200], 1)).toEqual([100, 200]);
+  });
+  it("without widths there is nothing to keep in step", () => {
+    expect(widthsAddCol(undefined, 0)).toBeUndefined();
+    expect(widthsRemoveCol(undefined, 0)).toBeUndefined();
+  });
+  it("one column is set and the others stay", () => {
+    expect(widthsSet([100, 200, 300], 1, 250)).toEqual([100, 250, 300]);
+    expect(widthsSet([100, 200], 0, 1)).toEqual([COL_MIN, 200]);
   });
 });

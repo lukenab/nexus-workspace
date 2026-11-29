@@ -1,24 +1,33 @@
 "use client";
 
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "@/components/icon";
 import { AutoText } from "@/components/notes/auto-text";
 import { NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { useFocusField } from "@/hooks/use-focus-field";
-import { TABLE_CELL_MAX, TABLE_COLS_MAX, TABLE_ROWS_MAX, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell } from "@/lib/note-blocks";
+import { COL_MAX, COL_MIN, TABLE_CELL_MAX, TABLE_COLS_MAX, TABLE_ROWS_MAX, clampWidth, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, widthsAddCol, widthsRemoveCol, widthsSet } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 
 const ADD = "inline-flex min-h-8 items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-[13px] font-semibold text-muted hover:text-ink disabled:opacity-40";
+/** Pressing the arrow keys on a column's edge changes its width by this much. */
+const KEY_STEP = 16;
+
+type Props = { rows: string[][]; widths?: number[]; onChange: (rows: string[][], widths: number[] | undefined) => void; onRemove: () => void };
 
 /**
  * A table: every cell is a text box with no frame (the lines are the table's), the first row is the header. Rows and columns are
  * added with the buttons under it. Nothing has a button to remove it: Backspace in an empty cell removes its row when the whole row
- * is empty, its column when the whole column is empty, and the table itself when every cell is empty.
+ * is empty, its column when the whole column is empty, and the table itself when every cell is empty. The right edge of a column is a
+ * handle: drag it (or use the arrow keys when it has the focus) to change that column's width, double-click to give the columns back
+ * the room they shared before. Until a column is dragged the table has no widths and fills the note.
  */
-export function TableBlock({ rows, onChange, onRemove }: { rows: string[][]; onChange: (rows: string[][]) => void; onRemove: () => void }) {
+export function TableBlock({ rows, widths, onChange, onRemove }: Props) {
   const cols = rows[0]?.length ?? 0;
   const box = useRef<HTMLDivElement>(null);
   const focusField = useFocusField(box);
+  /** The widths while a handle is being dragged (they are saved when it is let go, not on every move). */
+  const [drag, setDrag] = useState<number[] | null>(null);
+  const shown = drag ?? (widths && widths.length === cols ? widths : undefined);
 
   const onKey = (r: number, c: number) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Backspace" || e.nativeEvent.isComposing || rows[r][c] !== "") return;
@@ -27,19 +36,64 @@ export function TableBlock({ rows, onChange, onRemove }: { rows: string[][]; onC
       onRemove();
     } else if (rows.length > 1 && rows[r].every((cell) => cell === "")) {
       e.preventDefault();
-      onChange(tableRemoveRow(rows, r));
+      onChange(tableRemoveRow(rows, r), widths);
       focusField(Math.max(0, r - 1) * cols + c, true);
     } else if (cols > 1 && rows.every((row) => row[c] === "")) {
       e.preventDefault();
-      onChange(tableRemoveCol(rows, c));
+      onChange(tableRemoveCol(rows, c), widthsRemoveCol(widths, c));
       focusField(r * (cols - 1) + Math.max(0, c - 1), true);
     }
   };
 
+  /** The widths every column has now, measured from the page when the table has none of its own yet. */
+  const current = (): number[] => {
+    if (shown) return shown;
+    const first = box.current?.querySelectorAll<HTMLElement>("tbody tr:first-child td");
+    return Array.from({ length: cols }, (_, c) => clampWidth(first?.[c]?.offsetWidth ?? 160));
+  };
+
+  const startDrag = (c: number) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const start = current();
+    const x0 = e.clientX;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    let last = start;
+    const move = (ev: globalThis.PointerEvent) => {
+      last = widthsSet(start, c, start[c] + ev.clientX - x0);
+      setDrag(last);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      setDrag(null);
+      if (last !== start) onChange(rows, last);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+
+  const onHandleKey = (c: number) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const now = current();
+    onChange(rows, widthsSet(now, c, now[c] + (e.key === "ArrowRight" ? KEY_STEP : -KEY_STEP)));
+  };
+
   return (
     <div ref={box} className="flex flex-col gap-1">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[320px] border-collapse text-sm">
+      <div className="nx-scroll overflow-x-auto">
+        <table className={cn("border-collapse text-sm", shown ? "table-fixed" : "w-full min-w-[320px]")} style={shown ? { width: shown.reduce((a, b) => a + b, 0) } : undefined}>
+          {shown && (
+            <colgroup>
+              {shown.map((w, c) => (
+                <col key={c} style={{ width: w }} />
+              ))}
+            </colgroup>
+          )}
           <thead className="sr-only">
             <tr>
               {Array.from({ length: cols }, (_, c) => (
@@ -51,14 +105,24 @@ export function TableBlock({ rows, onChange, onRemove }: { rows: string[][]; onC
             {rows.map((row, r) => (
               <tr key={r}>
                 {row.map((cell, c) => (
-                  <td key={c} className={cn("min-w-[96px] border border-card-line align-top", r === 0 && "bg-track font-bold")}>
+                  <td key={c} className={cn("relative border border-card-line align-top", shown ? "min-w-0" : "min-w-[96px]", r === 0 && "bg-track font-bold")}>
                     <AutoText
                       value={cell}
                       maxLength={TABLE_CELL_MAX}
                       aria-label={TOOLBAR_COPY.cell(r + 1, c + 1)}
-                      onChange={(e) => onChange(tableSetCell(rows, r, c, e.target.value))}
+                      onChange={(e) => onChange(tableSetCell(rows, r, c, e.target.value), widths)}
                       onKeyDown={onKey(r, c)}
                       className="px-2.5 py-1.5 leading-snug"
+                    />
+                    <span
+                      {...(r === 0 ? { role: "separator", "aria-orientation": "vertical", "aria-label": TOOLBAR_COPY.resizeCol(c + 1), "aria-valuemin": COL_MIN, "aria-valuemax": COL_MAX, "aria-valuenow": shown?.[c], tabIndex: 0, title: TOOLBAR_COPY.resizeHint, onKeyDown: onHandleKey(c) } : { "aria-hidden": true })}
+                      onPointerDown={startDrag(c)}
+                      onDoubleClick={() => widths && onChange(rows, undefined)}
+                      data-col-handle={c}
+                      className={cn(
+                        "absolute top-0 -right-[4px] bottom-0 z-[1] w-2 cursor-col-resize touch-none bg-accent opacity-0 outline-none hover:opacity-40 focus-visible:opacity-60 [@media(hover:none)]:-right-1.5 [@media(hover:none)]:w-3 [@media(hover:none)]:opacity-15",
+                        drag && "opacity-50",
+                      )}
                     />
                   </td>
                 ))}
@@ -68,11 +132,11 @@ export function TableBlock({ rows, onChange, onRemove }: { rows: string[][]; onC
         </table>
       </div>
       <div className="flex flex-wrap gap-1">
-        <button type="button" disabled={rows.length >= TABLE_ROWS_MAX} onClick={() => onChange(tableAddRow(rows))} className={ADD}>
+        <button type="button" disabled={rows.length >= TABLE_ROWS_MAX} onClick={() => onChange(tableAddRow(rows), widths)} className={ADD}>
           <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
           {TOOLBAR_COPY.addRow}
         </button>
-        <button type="button" disabled={cols >= TABLE_COLS_MAX} onClick={() => onChange(tableAddCol(rows))} className={ADD}>
+        <button type="button" disabled={cols >= TABLE_COLS_MAX} onClick={() => onChange(tableAddCol(rows), widthsAddCol(widths, cols - 1))} className={ADD}>
           <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
           {TOOLBAR_COPY.addCol}
         </button>
