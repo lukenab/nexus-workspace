@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
-import type { QuizOptions } from "@/lib/quiz-options";
+import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import type { QuizMode, QuizRun } from "@/lib/quiz-run";
 import { useLearn } from "@/stores/learn-store";
 import type { Grade } from "@/types/learn";
@@ -21,7 +21,7 @@ export type Session = {
   /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
   choices?: Record<string, Choice>;
   /** Set for a round of multiple choice on one deck (components/learn/quiz-session.tsx); a session without it is flashcards, or the mix of "Hôm nay". */
-  quiz?: { mode: QuizMode; reshuffle: boolean; deckId: string; review: boolean; options: QuizOptions; resume?: QuizRun };
+  quiz?: { mode: QuizMode; reshuffle: boolean; deckId: string; review: boolean; options: QuizOptions; scope: QuizScope; resume?: QuizRun };
 };
 
 type Props = {

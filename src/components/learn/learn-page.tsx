@@ -18,7 +18,7 @@ import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
 import { buildChoices, buildQueue, canChoose, isHard } from "@/lib/learn";
-import type { QuizOptions } from "@/lib/quiz-options";
+import { quizScope, type QuizOptions } from "@/lib/quiz-options";
 import type { QuizRun } from "@/lib/quiz-run";
 import type { SavedRun } from "@/lib/quiz-save";
 import { useLearn } from "@/stores/learn-store";
@@ -101,13 +101,13 @@ export function LearnPage() {
       }
     }
     setQuizAsk(null);
-    startSession(deck.title, queue, keyed, { mode: options.mode, reshuffle: deck.kind === "cards", deckId: deck.id, review, options });
+    startSession(deck.title, queue, keyed, { mode: options.mode, reshuffle: deck.kind === "cards", deckId: deck.id, review, options, scope: quizScope({ review, hardOnly: options.hardOnly, retry: only !== undefined }) });
   };
   /** Goes on with a round left half way (checked against the deck as it is now by the window that offers it). */
   const onResume = ({ deck, review }: NonNullable<QuizRequest>, run: QuizRun, saved: SavedRun) => {
     setQuizAsk(null);
     const queue = run.slots.map((s) => ({ deckId: s.deckId, itemId: s.itemId }));
-    startSession(deck.title, queue, undefined, { mode: run.mode, reshuffle: run.reshuffle, deckId: deck.id, review, options: { ...saved.options, mode: run.mode }, resume: run });
+    startSession(deck.title, queue, undefined, { mode: run.mode, reshuffle: run.reshuffle, deckId: deck.id, review, options: { ...saved.options, mode: run.mode }, scope: saved.scope ?? quizScope({ review, hardOnly: saved.options.hardOnly }), resume: run });
   };
   /** "Ôn lại các câu sai": a new round, the same way as the one that ended, with only the cards that were answered wrongly. */
   const retryWrong = (from: Session, itemIds: string[]) => {

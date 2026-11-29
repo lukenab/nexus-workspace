@@ -28,10 +28,10 @@ type Props = {
 };
 
 /** How many questions a round with these options has (a deck of cards needs four different options to ask about a card). */
-export function quizQuestionCount(deck: Deck, decks: Deck[], today: number, review: boolean, options: QuizOptions): number {
+export function quizQuestionCount(deck: Deck, decks: Deck[], today: number, dueOnly: boolean, options: QuizOptions): number {
   const reverse = options.reverse && deck.kind === "cards";
   if (deck.kind === "cards" && !canChoose(deck, reverse)) return 0;
-  return buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }).filter((e) => {
+  return buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !dueOnly }).filter((e) => {
     const item = deck.items.find((i) => i.id === e.itemId);
     return item !== undefined && (deck.kind === "cards" || Boolean(item.opts)) && (!options.hardOnly || isHard(item));
   }).length;
@@ -80,7 +80,9 @@ function Body({ request, decks, today, onClose, onStart, onResume }: Props & { r
   const set = (patch: Partial<QuizOptions>) => setOptions((o) => ({ ...o, ...patch }));
   const reverseOk = deck.kind === "cards" && canChoose(deck, true);
   const effective: QuizOptions = { ...options, reverse: options.reverse && reverseOk };
-  const count = quizQuestionCount(deck, decks, today, review, effective);
+  /** "Ôn" asks only for the cards due today, "Học" for all of them; the chip lets the person change that here. */
+  const [dueOnly, setDueOnly] = useState(review);
+  const count = quizQuestionCount(deck, decks, today, dueOnly, effective);
 
   /** The round left half way, as it is on the deck now: undefined while it is being looked for, null when there is none. */
   const [left, setLeft] = useState<{ saved: SavedRun; run: QuizRun } | null | undefined>(undefined);
@@ -114,7 +116,7 @@ function Body({ request, decks, today, onClose, onStart, onResume }: Props & { r
   const begin = () => {
     writeQuizOptions(options);
     if (left) giveUp(left.run);
-    onStart(request, effective);
+    onStart({ ...request, review: dueOnly }, effective);
   };
 
   return (
@@ -186,6 +188,7 @@ function Body({ request, decks, today, onClose, onStart, onResume }: Props & { r
             <div className="text-xs font-bold text-muted">{QUIZ_COPY.optionsLabel}</div>
             <div className="flex flex-wrap gap-2">
               <Chip on={options.shuffle} label={QUIZ_COPY.shuffle.label} hint={QUIZ_COPY.shuffle.hint} onClick={() => set({ shuffle: !options.shuffle })} />
+              <Chip on={dueOnly} label={QUIZ_COPY.dueOnly.label} hint={QUIZ_COPY.dueOnly.hint} onClick={() => setDueOnly(!dueOnly)} />
               <Chip on={options.hardOnly} label={QUIZ_COPY.hardOnly.label} hint={QUIZ_COPY.hardOnly.hint} onClick={() => set({ hardOnly: !options.hardOnly })} />
               {reverseOk && <Chip on={options.reverse} label={QUIZ_COPY.reverse.label} hint={QUIZ_COPY.reverse.hint} onClick={() => set({ reverse: !options.reverse })} />}
             </div>

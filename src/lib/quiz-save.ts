@@ -1,5 +1,5 @@
 import type { QuizMode, QuizRun, QuizSlot } from "@/lib/quiz-run";
-import type { QuizOptions } from "@/lib/quiz-options";
+import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 
 /**
  * A round of multiple choice written down so it can go on later, here or on another device (lib/quiz-progress.ts keeps it). The
@@ -17,6 +17,8 @@ export type SavedRun = {
   /** "Ôn" (only what is due) or "Học" (all of it): kept so that "Bắt đầu lại" starts the same kind of round. */
   review: boolean;
   options: Pick<QuizOptions, "shuffle" | "hardOnly" | "reverse">;
+  /** What the round is made of (for the line under its title). */
+  scope?: QuizScope;
   /** When it was last written, in milliseconds (the newer of a copy here and a copy on the server wins). */
   savedAt: number;
   texts: string[];
@@ -33,7 +35,7 @@ export const SAVED_RUN_DAYS = 30;
 /** More than this and it is not kept on the server (the browser's own copy is, if it fits). */
 export const SAVED_RUN_MAX_BYTES = 200_000;
 
-export type PackMeta = { deckId: string; title: string; review: boolean; options: SavedRun["options"]; now?: number };
+export type PackMeta = { deckId: string; title: string; review: boolean; options: SavedRun["options"]; scope?: QuizScope; now?: number };
 
 export function packRun(run: QuizRun, meta: PackMeta): SavedRun {
   const texts: string[] = [];
@@ -55,6 +57,7 @@ export function packRun(run: QuizRun, meta: PackMeta): SavedRun {
     reshuffle: run.reshuffle,
     review: meta.review,
     options: meta.options,
+    ...(meta.scope ? { scope: meta.scope } : {}),
     savedAt: meta.now ?? Date.now(),
     texts,
     slots: run.slots.map((s) => ({ id: s.id, i: s.itemId, o: s.opts.map(text), a: s.ans, q: s.q === null ? -1 : text(s.q), p: s.picked ?? -1 })),

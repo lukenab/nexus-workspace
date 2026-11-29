@@ -12,6 +12,7 @@ export const savedRunBody = z.object({
     reshuffle: z.boolean(),
     review: z.boolean(),
     options: z.object({ shuffle: z.boolean(), hardOnly: z.boolean(), reverse: z.boolean() }),
+    scope: z.enum(["all", "due", "hard", "wrong"]).optional(),
     savedAt: z.number().int().min(0).max(8_640_000_000_000_000),
     texts: z.array(z.string().max(4000)).max(6000),
     slots: z

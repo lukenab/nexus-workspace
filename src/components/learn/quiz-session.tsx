@@ -7,9 +7,9 @@ import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/d
 import { ICONS } from "@/config/icons";
 import { QUIZ_COPY } from "@/config/learn";
 import type { Choice, QueueEntry } from "@/lib/learn";
-import type { QuizOptions } from "@/lib/quiz-options";
+import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
-import { answer, canSkip, clearedCards, frontier, isDone, jump, move, rightFirstTry, skip, startRun, totalCards, wrongCards, wrongFirstTry, type Commit, type QuizMode, type QuizRun, type QuizSource } from "@/lib/quiz-run";
+import { answer, canSkip, clearedCards, frontier, isDone, jump, move, progressSegments, rightFirstTry, skip, startRun, totalCards, wrongCards, wrongFirstTry, type Commit, type QuizMode, type QuizRun, type QuizSource } from "@/lib/quiz-run";
 import { packRun } from "@/lib/quiz-save";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
@@ -27,6 +27,8 @@ export type QuizSessionData = {
   /** "Ôn" or "Học" and the options chosen, kept with the round so that it can be started over the same way. */
   review: boolean;
   options: Pick<QuizOptions, "shuffle" | "hardOnly" | "reverse">;
+  /** What the round is made of, shown under the title. */
+  scope: QuizScope;
   /** A round left half way, to go on with instead of starting one. */
   resume?: QuizRun;
 };
@@ -81,7 +83,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
   // where the person is is written down after every move, and forgotten when the round ends
   useEffect(() => {
     if (done) void clearProgress(session.deckId);
-    else if (started) saveProgress(packRun(run, { deckId: session.deckId, title: session.title, review: session.review, options: session.options }));
+    else if (started) saveProgress(packRun(run, { deckId: session.deckId, title: session.title, review: session.review, options: session.options, scope: session.scope }));
   }, [run, done, started, session]);
   // leaving half way: send what is waiting, and say that it is kept
   const latest = useRef({ done, started, cleared, cards });
@@ -139,7 +141,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
     <DialogContent
       aria-describedby={undefined}
       onKeyDown={onKey}
-      className="h-[min(560px,calc(100dvh-48px))] w-[min(880px,calc(100%-48px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+      className="h-[min(600px,calc(100dvh-48px))] w-[min(880px,calc(100%-48px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
     >
       <header className="flex flex-col gap-2.5 px-[22px] pt-5 pb-3">
         <div className="flex items-center justify-between gap-3">
@@ -149,21 +151,23 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
           <DialogCloseButton className="size-11" />
         </div>
         <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted tabular-nums">
-          <span>
-            {!done && (
-              <>
-                <strong title={QUIZ_COPY.positionHint} className="font-bold text-ink">
-                  {QUIZ_COPY.position(run.pos + 1, run.slots.length)}
-                </strong>
-                {" · "}
-              </>
-            )}
-            {QUIZ_COPY.progress(cleared, cards)}
-          </span>
+          <span>{QUIZ_COPY.scopeLine(QUIZ_COPY.scope[session.scope], cards)}</span>
           {retry && state && <span className="rounded-pill bg-track px-2.5 py-0.5 text-xs font-semibold text-ink">{QUIZ_COPY.again(state.need)}</span>}
         </div>
-        <div role="progressbar" aria-label="Tiến độ phiên học" aria-valuemin={0} aria-valuemax={cards} aria-valuenow={cleared} className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track">
-          <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(cleared / Math.max(1, cards)) * 100}%` }} />
+        <div role="progressbar" aria-label="Tiến độ phiên học" aria-valuemin={0} aria-valuemax={cards} aria-valuenow={cleared} aria-valuetext={QUIZ_COPY.progress(cleared, cards)} className="flex items-center gap-2">
+          <span title={QUIZ_COPY.masteredHint} className="grid h-8 min-w-8 shrink-0 place-items-center rounded-full bg-live px-2 text-xs font-extrabold text-white tabular-nums">
+            {cleared}
+          </span>
+          <div className="flex min-w-0 flex-1 gap-1.5">
+            {progressSegments(run).map((fill, i) => (
+              <div key={i} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-track">
+                <div className="h-full rounded-full bg-live transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${fill * 100}%` }} />
+              </div>
+            ))}
+          </div>
+          <span title={QUIZ_COPY.totalHint} className="grid h-8 min-w-8 shrink-0 place-items-center rounded-full bg-track px-2 text-xs font-extrabold text-ink tabular-nums">
+            {cards}
+          </span>
         </div>
         {!done && run.slots.length <= DOTS_MAX && (
           <div role="group" aria-label={QUIZ_COPY.dotsLabel} className="flex flex-wrap gap-1">
@@ -187,7 +191,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
         )}
       </header>
 
-      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line px-[22px] py-4">
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line px-[22px] py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {done && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2.5 text-center">
             <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />

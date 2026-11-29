@@ -85,6 +85,21 @@ export const wrongFirstTry = (run: QuizRun) => Object.values(run.items).filter((
 export const wrongCards = (run: QuizRun): string[] =>
   run.slots.filter((s, i) => run.items[`${s.deckId}/${s.itemId}`]?.first === "wrong" && run.slots.findIndex((x) => x.itemId === s.itemId) === i).map((s) => s.itemId);
 
+/**
+ * The progress bar as in Quizlet's Learn: the cards in order are cut into groups (7 cards each, or ten groups when there are many cards) and
+ * each group is a segment that fills as its cards are finished: a number from 0 to 1 for each segment.
+ */
+export function progressSegments(run: QuizRun): number[] {
+  const keys = Object.keys(run.items);
+  const per = keys.length <= 70 ? 7 : Math.ceil(keys.length / 10);
+  const out: number[] = [];
+  for (let i = 0; i < keys.length; i += per) {
+    const part = keys.slice(i, i + per);
+    out.push(part.filter((k) => run.items[k].done).length / part.length);
+  }
+  return out;
+}
+
 /** Index of the first question that has not been answered (the length when all are). */
 export const frontier = (run: QuizRun) => {
   const at = run.slots.findIndex((s) => s.picked === null);
