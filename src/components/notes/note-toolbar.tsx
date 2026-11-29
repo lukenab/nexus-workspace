@@ -48,9 +48,15 @@ type Props = {
   canFormat: boolean;
   /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
-  /** Sets one format of the block being written (`undefined` takes it off). */
+  /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
+  style: { b: boolean; i: boolean; u: boolean; c: string | undefined };
+  /** Sets one format of the selected text (`undefined` takes it off). */
   onFormat: (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => void;
   onAttach: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 };
 
 /**
@@ -59,11 +65,16 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, onFormat, onAttach }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   return (
     <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-card p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
+      <div role="group" aria-label={TOOLBAR_COPY.history} className="flex items-center gap-0.5">
+        <Button label={TOOLBAR_COPY.undo} icon={NOTE_ICONS.undo} disabled={!canUndo} onClick={onUndo} />
+        <Button label={TOOLBAR_COPY.redo} icon={NOTE_ICONS.redo} disabled={!canRedo} onClick={onRedo} />
+      </div>
+      <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
         {KINDS.map(({ kind, icon }) => (
           <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={kind !== "table" && active?.k === kind} onClick={() => onChoose(kind)} />
@@ -71,20 +82,20 @@ export function NoteToolbar({ active, canFormat, onChoose, onFormat, onAttach }:
       </div>
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.format} className="flex items-center gap-0.5" title={canFormat ? undefined : TOOLBAR_COPY.formatHint}>
-        <Button label={heading ? TOOLBAR_COPY.headingBold : TOOLBAR_COPY.bold} icon={NOTE_ICONS.bold} pressed={heading || !!text?.b} disabled={!canFormat || heading} onClick={() => onFormat("b", text?.b ? undefined : true)} />
-        <Button label={TOOLBAR_COPY.italic} icon={NOTE_ICONS.italic} pressed={!!text?.i} disabled={!canFormat} onClick={() => onFormat("i", text?.i ? undefined : true)} />
-        <Button label={TOOLBAR_COPY.underline} icon={NOTE_ICONS.underline} pressed={!!text?.u} disabled={!canFormat} onClick={() => onFormat("u", text?.u ? undefined : true)} />
+        <Button label={heading ? TOOLBAR_COPY.headingBold : TOOLBAR_COPY.bold} icon={NOTE_ICONS.bold} pressed={heading || style.b} disabled={!canFormat || heading} onClick={() => onFormat("b", style.b ? undefined : true)} />
+        <Button label={TOOLBAR_COPY.italic} icon={NOTE_ICONS.italic} pressed={style.i} disabled={!canFormat} onClick={() => onFormat("i", style.i ? undefined : true)} />
+        <Button label={TOOLBAR_COPY.underline} icon={NOTE_ICONS.underline} pressed={style.u} disabled={!canFormat} onClick={() => onFormat("u", style.u ? undefined : true)} />
         <Popover>
           <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.color} title={TOOLBAR_COPY.color} className={cn(BTN, "relative")} {...keepFocus}>
             <Icon d={NOTE_ICONS.color} size={17} strokeWidth={2} />
-            <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: text?.c ?? "var(--ink)" }} />
+            <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: style.c ?? "var(--ink)" }} />
           </PopoverTrigger>
           <PopoverContent aria-label={TOOLBAR_COPY.color} className="w-[188px] flex-row flex-wrap gap-1 p-2">
             <button
               type="button"
               aria-label={TOOLBAR_COPY.noColor}
               title={TOOLBAR_COPY.noColor}
-              aria-pressed={!text?.c}
+              aria-pressed={!style.c}
               onClick={() => onFormat("c", undefined)}
               className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
             >
@@ -95,7 +106,7 @@ export function NoteToolbar({ active, canFormat, onChoose, onFormat, onAttach }:
                 key={color}
                 type="button"
                 aria-label={TOOLBAR_COPY.colorName(i)}
-                aria-pressed={text?.c === color}
+                aria-pressed={style.c === color}
                 onClick={() => onFormat("c", color)}
                 className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
               >

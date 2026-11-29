@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { AttachedFiles } from "@/components/files/attached-files";
 import { Icon } from "@/components/icon";
 import { ICONS } from "@/config/icons";
 import { BlockEditor, useNoteBlocks } from "@/components/notes/block-editor";
+import { useNoteHistory } from "@/hooks/use-note-history";
 import { NoteToolbar } from "@/components/notes/note-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -39,6 +40,20 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
   const linkedTasks = tasks.filter((t) => t.links.includes(note.id));
   const openPicker = useRef<(() => void) | null>(null);
   const editing = useNoteBlocks(note);
+  const history = useNoteHistory(note.id);
+  /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z go through the note's own steps (the browser's would only know the box it is in). */
+  const go = (step: () => { where: number | null } | null) => {
+    const done = step();
+    if (done?.where != null) editing.focusAt(done.where, true);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if ((!e.ctrlKey && !e.metaKey) || e.altKey || e.nativeEvent.isComposing) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) go(history.undo);
+    else if ((k === "z" && e.shiftKey) || k === "y") go(history.redo);
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <div className="flex min-h-full flex-col">
@@ -103,7 +118,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="grid flex-1 grid-rows-[1fr] gap-x-8 gap-y-6 px-6 pt-5 pb-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <article className="flex min-w-0 flex-col">
+        <article className="flex min-w-0 flex-col" onKeyDown={onKeyDown}>
           <label htmlFor="nx-ed-title" className="sr-only">
             Tiêu đề ghi chú
           </label>
@@ -147,7 +162,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
-        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onFormat={editing.format} onAttach={() => openPicker.current?.()} />
+        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} />
       </div>
     </div>
   );

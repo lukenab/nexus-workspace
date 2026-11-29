@@ -53,7 +53,7 @@ export function convertBlock(block: NoteBlock, kind: BlockKind): NoteBlock {
     return { k: "check", items: (lines.length > 0 ? lines : [""]).map((t) => ({ t: t.slice(0, CHECK_ITEM_MAX), done: false })) };
   }
   if (kind === "code") return { k: "code", text };
-  return { ...formatOf(block), k: kind, text };
+  return { ...formatOf(block), ...(isFormattable(block) && block.marks ? { marks: block.marks } : {}), k: kind, text };
 }
 
 /** What a button of the toolbar does to the block being written: turns it into that kind, or back into a paragraph when it already is. */
@@ -88,6 +88,17 @@ export function tableAddCol(rows: string[][], after = (rows[0]?.length ?? 1) - 1
 }
 export const tableRemoveRow = (rows: string[][], index: number): string[][] => (rows.length <= 1 ? rows : rows.filter((_, i) => i !== index));
 export const tableRemoveCol = (rows: string[][], index: number): string[][] => ((rows[0]?.length ?? 0) <= 1 ? rows : rows.map((row) => row.filter((_, i) => i !== index)));
+/** Column widths in pixels (set once a column is dragged). A column added or removed takes its width with it; without widths the columns share the room. */
+export const COL_MIN = 48;
+export const COL_MAX = 1200;
+export const COL_NEW = 160;
+export const clampWidth = (w: number) => Math.max(COL_MIN, Math.min(COL_MAX, Math.round(w)));
+export const widthsAddCol = (widths: number[] | undefined, after: number): number[] | undefined => (widths ? [...widths.slice(0, after + 1), COL_NEW, ...widths.slice(after + 1)] : undefined);
+export const widthsRemoveCol = (widths: number[] | undefined, index: number): number[] | undefined => (widths ? widths.filter((_, i) => i !== index) : undefined);
+/** The widths with one column set (the others as they were); the table keeps as many widths as it has columns. */
+export function widthsSet(widths: number[], index: number, width: number): number[] {
+  return widths.map((w, i) => (i === index ? clampWidth(width) : w));
+}
 export const tableSetCell = (rows: string[][], r: number, c: number, text: string): string[][] => rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row));
 
 const ITEM = /^\s*(?:-\s*)?\[( |x|X)?\]\s?(.*)$/;

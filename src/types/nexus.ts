@@ -69,11 +69,14 @@ export type Quote = { text: string };
 /* ===== Ghi chú ===== */
 /** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify). */
 export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify" };
+/** Part of a text formatted on its own: characters `s` up to (not including) `e`, bold / italic / underline / a color from the palette. Marks never overlap (lib/note-marks.ts). */
+export type TextMark = { s: number; e: number; b?: true; i?: true; u?: true; c?: string };
 export type NoteBlock =
-  | ({ k: "h" | "p" | "quote"; text: string } & BlockFormat)
+  | ({ k: "h" | "p" | "quote"; text: string; marks?: TextMark[] } & BlockFormat)
   | { k: "code"; text: string }
   | { k: "check"; items: SubTask[] }
-  | { k: "table"; rows: string[][] };
+  /** `widths` are the widths of the columns in pixels once one was dragged; without them the columns share the width of the note. */
+  | { k: "table"; rows: string[][]; widths?: number[] };
 export type NoteCategory = { id: string; name: string; color: string };
 export type Note = {
   id: string;

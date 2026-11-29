@@ -188,6 +188,24 @@ describe("create", () => {
     expect((await bad({ k: "table", rows: [Array.from({ length: 9 }, () => "a")] })).status).toBe(422);
     expect((await bad({ k: "table", rows: [["x".repeat(501)]] })).status).toBe(422);
   });
+  it("keeps the formatting of part of a text (marks) and the widths of the columns of a table, and refuses ones that do not fit", async () => {
+    const blocks = [
+      { k: "p", text: "Project Charter", marks: [{ s: 0, e: 7, b: true }, { s: 8, e: 15, i: true, c: "#3a73b8" }] },
+      { k: "table", rows: [["Tên", "Điểm"], ["An", "9"]], widths: [180, 90] },
+    ];
+    const note = await make(A, { blocks });
+    expect(note.blocks).toEqual(blocks);
+    expect((await listAll(A)).find((n) => n.id === note.id)?.blocks).toEqual(blocks);
+    as(A);
+    const bad = (b: unknown) => POST(req("POST", { title: "x", blocks: [b] }));
+    expect((await bad({ k: "p", text: "x", marks: [{ s: 0, e: 1, c: "red" }] })).status).toBe(422);
+    expect((await bad({ k: "p", text: "x", marks: [{ s: -1, e: 1, b: true }] })).status).toBe(422);
+    expect((await bad({ k: "p", text: "x", marks: [{ s: 0, e: 1, b: false }] })).status).toBe(422);
+    expect((await bad({ k: "p", text: "x", marks: Array.from({ length: 1001 }, () => ({ s: 0, e: 1, b: true })) })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["a"]], widths: [10] })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["a"]], widths: [5000] })).status).toBe(422);
+    expect((await bad({ k: "table", rows: [["a"]], widths: Array.from({ length: 9 }, () => 100) })).status).toBe(422);
+  });
   it("refuses what does not fit, naming the field", async () => {
     as(A);
     const field = async (body: unknown) => Object.keys((await json(await POST(req("POST", body)))).error.fields ?? {}).map((k) => k.split(".")[0]);

@@ -83,6 +83,11 @@ export const TOOLBAR_COPY = {
   addRow: "Thêm hàng",
   addCol: "Thêm cột",
   cell: (r: number, c: number) => `Hàng ${r}, cột ${c}`,
+  resizeCol: (c: number) => `Độ rộng cột ${c}`,
+  resizeHint: "Kéo để đổi độ rộng cột, bấm đúp để chia đều lại",
+  undo: "Hoàn tác (Ctrl+Z)",
+  redo: "Làm lại (Ctrl+Y)",
+  history: "Hoàn tác và làm lại",
   table: "Bảng",
   formatHint: "Định dạng dùng được cho đoạn, tiêu đề và trích dẫn.",
   headingBold: "Tiêu đề luôn in đậm",
@@ -135,6 +140,8 @@ export const NOTE_ICONS = {
   center: "M3 6h18M7 12h10M5 18h14",
   right: "M3 6h18M9 12h12M5 18h16",
   justify: "M3 6h18M3 12h18M3 18h18",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  redo: "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
 } as const;
 
 /** Longest name of a category, and the name reserved for the pseudo-category of notes without one. */

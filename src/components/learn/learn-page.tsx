@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { DeckEditor, type EditorRequest } from "@/components/learn/deck-editor";
 import { ModeDialog, type ModeRequest } from "@/components/learn/mode-dialog";
+import { QuizOptionsDialog, type QuizRequest } from "@/components/learn/quiz-options-dialog";
 import { DecksTab } from "@/components/learn/decks-tab";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
 import { DocsTab } from "@/components/learn/docs-tab";
@@ -16,7 +17,8 @@ import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
-import { buildChoices, buildQueue, canChoose } from "@/lib/learn";
+import { buildChoices, buildQueue, canChoose, isHard } from "@/lib/learn";
+import type { QuizOptions } from "@/lib/quiz-options";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
@@ -38,6 +40,7 @@ export function LearnPage() {
   const [removing, setRemoving] = useState<LearnDoc | null>(null);
   const [editor, setEditor] = useState<EditorRequest>(null);
   const [mode, setMode] = useState<ModeRequest>(null);
+  const [quizAsk, setQuizAsk] = useState<QuizRequest>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -66,16 +69,36 @@ export function LearnPage() {
     tabButtons.current[next]?.focus();
   };
 
-  const startSession = (title: string, queue: ReturnType<typeof buildQueue>, choices?: Session["choices"]) => {
+  const startSession = (title: string, queue: ReturnType<typeof buildQueue>, choices?: Session["choices"], quiz?: Session["quiz"]) => {
     if (queue.length === 0) return;
     runs.current += 1;
-    setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}) });
+    setSession({ id: runs.current, title, queue, ...(choices ? { choices } : {}), ...(quiz ? { quiz } : {}) });
   };
-  /** A round of multiple choice made from the cards of a deck: every card, asked with its own answer among three of the others. */
-  const onQuiz = (deck: Deck, review = false) => {
-    const made = buildChoices(deck);
-    const keyed = Object.fromEntries(Object.entries(made).map(([itemId, c]) => [`${deck.id}/${itemId}`, c]));
-    startSession(`${deck.title} · ${MODE_COPY.quiz.toLowerCase()}`, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }).filter((e) => `${e.deckId}/${e.itemId}` in keyed), keyed);
+  /** Asks how to go through a round of multiple choice on a deck (quick or spaced, and a few options), then starts it. */
+  const askQuiz = (deck: Deck, review = false) => {
+    runs.current += 1;
+    setQuizAsk({ id: runs.current, deck, review });
+  };
+  /**
+   * A round of multiple choice on one deck: for a deck of cards every card is asked with its own answer among three of the others (or the
+   * other way round); a deck written as a quiz has its own options.
+   */
+  const onQuiz = ({ deck, review }: NonNullable<QuizRequest>, options: QuizOptions) => {
+    const made = deck.kind === "cards" ? buildChoices(deck, Math.random, options.reverse) : null;
+    const keyed = made ? Object.fromEntries(Object.entries(made).map(([itemId, c]) => [`${deck.id}/${itemId}`, c])) : undefined;
+    let queue = buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }).filter((e) => {
+      const item = deck.items.find((i) => i.id === e.itemId);
+      return item !== undefined && (keyed ? `${e.deckId}/${e.itemId}` in keyed : Boolean(item.opts)) && (!options.hardOnly || isHard(item));
+    });
+    if (options.shuffle) {
+      queue = [...queue];
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+    }
+    setQuizAsk(null);
+    startSession(`${deck.title} · ${MODE_COPY.quiz.toLowerCase()}`, queue, keyed, { mode: options.mode, reshuffle: deck.kind === "cards" });
   };
   /** "Học" or "Ôn" on a deck: a deck that can be studied both ways asks how; one that can only be studied one way goes straight in. */
   const onStartDeck = (deck: Deck | null, review: boolean) => {
@@ -99,6 +122,11 @@ export function LearnPage() {
   const onStart = (deck: Deck | null, review: boolean) => {
     if (!deck) {
       startSession(activeSubject === ALL_SUBJECTS ? LEARN_COPY.today : `${LEARN_COPY.today} · ${activeSubject}`, buildQueue(decks, today, { subject: activeSubject }));
+      return;
+    }
+    // a deck written as a quiz is multiple choice only: it asks how to go through it, like the multiple choice of a deck of cards
+    if (deck.kind === "quiz") {
+      askQuiz(deck, review);
       return;
     }
     startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }));
@@ -202,11 +230,12 @@ export function LearnPage() {
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
       <ReviewSession session={session} today={today} onClose={() => setSession(null)} />
+      <QuizOptionsDialog request={quizAsk} decks={decks} today={today} onClose={() => setQuizAsk(null)} onStart={onQuiz} />
       <ModeDialog
         request={mode}
         onClose={() => setMode(null)}
         onFlashcard={(deck, review) => (setMode(null), onStart(deck, review))}
-        onQuiz={(deck, review) => (setMode(null), onQuiz(deck, review))}
+        onQuiz={(deck, review) => (setMode(null), askQuiz(deck, review))}
       />
       <DeckEditor
         request={editor}
