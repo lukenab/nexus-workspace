@@ -148,3 +148,33 @@ export const IMPORT_COPY = {
 Nếu tôi muốn trắc nghiệm thì dùng "kind":"quiz" và mỗi mục có "opts" (các lựa chọn) cùng "ans" (vị trí đáp án đúng, bắt đầu từ 0), ví dụ: {"q":"Singleton đảm bảo điều gì?","opts":["A","B","C","D"],"ans":1,"ex":"giải thích ngắn"}.
 Chỉ dùng thông tin có trong nội dung. Viết bằng ngôn ngữ của nội dung. Mỗi mục chỉ hỏi một ý. Tạo khoảng 20 mục.`,
 } as const;
+
+/** A round of multiple choice: the choices before it, and the screens of the round. */
+export const QUIZ_COPY = {
+  title: (deck: string) => `Trắc nghiệm “${deck}”`,
+  modeLabel: "Cách học",
+  modes: {
+    quick: { name: "Luyện nhanh", text: "Đi qua mọi câu một lượt. Câu sai quay lại một lần ở cuối." },
+    spaced: { name: "Học ngắt quãng", text: "Câu sai phải trả lời đúng 2 lần nữa, mỗi lần cách vài câu khác. Xong khi mọi câu đã thuộc." },
+  },
+  optionsLabel: "Tùy chọn",
+  shuffle: "Xáo thứ tự câu hỏi",
+  hardOnly: "Chỉ những thẻ khó (từng sai hoặc thấy khó)",
+  reverse: "Đảo chiều: đọc định nghĩa, chọn thuật ngữ",
+  count: (n: number) => (n === 1 ? "1 câu" : `${n} câu`),
+  none: "Không có câu nào với các tùy chọn này.",
+  start: "Bắt đầu",
+  progress: (pos: number, total: number, cleared: number, cards: number) => `Câu ${pos}/${total} · đã xong ${cleared}/${cards}`,
+  previous: "Câu trước",
+  next: "Câu tiếp",
+  results: "Xem kết quả",
+  skip: "Bỏ qua",
+  skipHint: "Bỏ qua đưa câu này xuống cuối.",
+  dotsLabel: "Các câu hỏi",
+  dot: (n: number, state: "right" | "wrong" | "todo") => `Câu ${n}${state === "right" ? ", đã đúng" : state === "wrong" ? ", đã sai" : ", chưa trả lời"}`,
+  again: (need: number) => `Câu làm lại: cần đúng thêm ${need} lần`,
+  wrongSpaced: "Câu này sẽ quay lại sau vài câu nữa, cần trả lời đúng 2 lần.",
+  wrongQuick: "Câu này sẽ quay lại một lần ở cuối.",
+  done: (cards: number, rightFirst: number) => `Đúng ngay lần đầu ${rightFirst}/${cards} thẻ.`,
+  doneSpaced: (relearned: number) => (relearned > 0 ? `Đã làm lại ${relearned} thẻ cho đến khi nhớ.` : "Không có thẻ nào phải làm lại."),
+} as const;

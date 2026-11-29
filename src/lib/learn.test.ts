@@ -7,6 +7,7 @@ import {
   reviewDueIn,
   studyModes,
   canChoose,
+  isHard,
   agoText,
   baseName,
   buildQueue,
@@ -214,6 +215,31 @@ describe("multiple choice made from cards", () => {
     const a = buildChoices(deck, () => 0.0).i0.opts;
     const b = buildChoices(deck, () => 0.99).i0.opts;
     expect(a).not.toEqual(b);
+  });
+  it("asked the other way round the definition is the question and the terms are the options", () => {
+    const deck = deckOf(["một", "hai", "ba", "bốn", "năm"]);
+    const choices = buildChoices(deck, fixed, true);
+    for (const item of deck.items) {
+      const c = choices[item.id];
+      expect(c.q).toBe(item.a);
+      expect(c.opts).toHaveLength(4);
+      expect(c.opts[c.ans]).toBe(item.q);
+      expect(c.opts.every((o) => deck.items.some((i) => i.q === o))).toBe(true);
+    }
+    expect(buildChoices(deck, fixed).i0.q).toBeUndefined(); // the usual way keeps the card's own question
+  });
+  it("the other way round needs four different questions, not answers", () => {
+    const same = deckOf(["a", "b", "c", "d"]).items.map((i) => ({ ...i, q: "cùng một câu" }));
+    expect(canChoose({ ...deckOf(["a", "b", "c", "d"]), items: same })).toBe(true);
+    expect(canChoose({ ...deckOf(["a", "b", "c", "d"]), items: same }, true)).toBe(false);
+    expect(Object.keys(buildChoices({ ...deckOf(["a", "b", "c", "d"]), items: same }, fixed, true))).toEqual([]);
+  });
+});
+
+describe("hard cards", () => {
+  it("are the ones whose ease went down below the start (answered wrongly or found hard)", () => {
+    expect(isHard(item({ ease: 2.5 }))).toBe(false);
+    expect(isHard(item({ ease: 2.2 }))).toBe(true);
   });
 });
 

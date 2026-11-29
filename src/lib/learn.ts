@@ -169,7 +169,8 @@ export function agoText(at: number, today: number): string {
 
 /* ---------- multiple choice made from a deck of cards (the way Quizlet's Learn and Test do) ---------- */
 
-export type Choice = { opts: string[]; ans: number };
+/** `q` is the question when it is not the card's own (a round asked the other way round: the definition is the question, the terms are the options). */
+export type Choice = { opts: string[]; ans: number; q?: string };
 /** How many options a question made from a card has: the right answer and three taken from other cards. */
 export const CHOICE_COUNT = 4;
 
@@ -185,28 +186,32 @@ function shuffled<T>(list: T[], rng: () => number): T[] {
 }
 
 /** A deck of cards with at least four different answers can be asked as multiple choice. */
-export const canChoose = (deck: Deck): boolean => deck.kind === "cards" && new Set(deck.items.map((i) => norm(i.a))).size >= CHOICE_COUNT;
+export const canChoose = (deck: Deck, reverse = false): boolean => deck.kind === "cards" && new Set(deck.items.map((i) => norm(reverse ? i.q : i.a))).size >= CHOICE_COUNT;
+
+/** A card that was answered wrongly or hard before: its ease is lower than where a card starts. */
+export const isHard = (item: LearnItem): boolean => item.ease < START_EASE;
 
 /**
  * For every card of a deck, a multiple-choice question: its own answer among three answers of other cards of the same deck (never one
  * that says the same thing), in a random order. Made once when the round starts, so a card keeps its options for the whole round.
  */
-export function buildChoices(deck: Deck, rng: () => number = Math.random): Record<string, Choice> {
+export function buildChoices(deck: Deck, rng: () => number = Math.random, reverse = false): Record<string, Choice> {
   const out: Record<string, Choice> = {};
+  const side = (i: LearnItem) => (reverse ? i.q : i.a);
   for (const item of deck.items) {
-    const own = norm(item.a);
+    const own = norm(side(item));
     const seen = new Set([own]);
     const pool: string[] = [];
     for (const other of deck.items) {
-      const key = norm(other.a);
+      const key = norm(side(other));
       if (other.id !== item.id && !seen.has(key)) {
         seen.add(key);
-        pool.push(other.a);
+        pool.push(side(other));
       }
     }
     if (pool.length < CHOICE_COUNT - 1) continue;
-    const opts = shuffled([item.a, ...shuffled(pool, rng).slice(0, CHOICE_COUNT - 1)], rng);
-    out[item.id] = { opts, ans: opts.indexOf(item.a) };
+    const opts = shuffled([side(item), ...shuffled(pool, rng).slice(0, CHOICE_COUNT - 1)], rng);
+    out[item.id] = reverse ? { opts, ans: opts.indexOf(side(item)), q: item.a } : { opts, ans: opts.indexOf(side(item)) };
   }
   return out;
 }

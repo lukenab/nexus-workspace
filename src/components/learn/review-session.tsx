@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
+import type { QuizMode } from "@/lib/quiz-run";
 import { useLearn } from "@/stores/learn-store";
 import type { Grade } from "@/types/learn";
 
@@ -17,6 +19,8 @@ export type Session = {
   queue: QueueEntry[];
   /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
   choices?: Record<string, Choice>;
+  /** Set for a round of multiple choice on one deck (components/learn/quiz-session.tsx); a session without it is flashcards, or the mix of "Hôm nay". */
+  quiz?: { mode: QuizMode; reshuffle: boolean };
 };
 
 type Props = {
@@ -29,9 +33,20 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** The window to go through items: flip a card and say how well you remembered, or answer a quiz. */
 export function ReviewSession({ session, today, onClose }: Props) {
+  // A round of multiple choice may owe something to the schedule when it is left half way (see lib/quiz-run.ts closingCommits).
+  const finish = useRef<(() => void) | null>(null);
+  const leave = () => {
+    finish.current?.();
+    onClose();
+  };
   return (
-    <Dialog open={session !== null} onOpenChange={(open) => !open && onClose()}>
-      {session && <SessionBody key={session.id} session={session} today={today} onClose={onClose} />}
+    <Dialog open={session !== null} onOpenChange={(open) => !open && leave()}>
+      {session &&
+        (session.quiz ? (
+          <QuizBody key={session.id} session={{ title: session.title, queue: session.queue, choices: session.choices, mode: session.quiz.mode, reshuffle: session.quiz.reshuffle }} today={today} onClose={leave} finishRef={finish} />
+        ) : (
+          <SessionBody key={session.id} session={session} today={today} onClose={onClose} />
+        ))}
     </Dialog>
   );
 }
