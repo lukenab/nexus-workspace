@@ -114,9 +114,62 @@ describe("where a person stopped in a round of multiple choice", () => {
     expect((await put(A, { state: state({ slots: Array.from({ length: 3001 }, (_, i) => ({ id: i, i: itemA, o: [0, 1], a: 0, q: -1, p: -1 })) }) })).status).toBe(422);
     expect((await put(A, { nothing: true })).status).toBe(422);
   });
+});
 
-  it("goes with the deck: deleting the deck deletes it", async () => {
+describe("where a person stopped in a round of flashcards", () => {
+  const flash = (over: Record<string, unknown> = {}) => ({
+    v: 1,
+    kind: "cards",
+    deckId: deckA,
+    title: "Bộ A",
+    review: false,
+    savedAt: 1_800_000_000_000,
+    queue: [itemA, itemA],
+    pos: 1,
+    right: 0,
+    again: [itemA],
+    graded: { "0": 0 },
+    ...over,
+  });
+  const call = (method: string, who: string, body?: unknown, kind = "cards") => {
+    as(who);
+    return (method === "GET" ? GET : method === "PUT" ? PUT : DELETE)(
+      new Request(`https://nexus.test/api/quiz-runs/${deckA}?kind=${kind}`, { method, headers: { host: "nexus.test", "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }),
+      ctx(deckA),
+    );
+  };
+
+  it("keeps it apart from a round of multiple choice on the same deck", async () => {
+    await DELETE(req("DELETE", deckA), ctx(deckA));
     await put(A, { state: state() });
+    expect((await json(await call("GET", A))).run).toBeNull();
+    expect((await call("PUT", A, { state: flash() })).status).toBe(200);
+    expect((await json(await call("GET", A))).run.state).toEqual(flash());
+    expect((await get(A))?.state).toMatchObject({ mode: "spaced" }); // the quiz round is still there
+    expect((await call("DELETE", A)).status).toBe(200);
+    expect((await json(await call("GET", A))).run).toBeNull();
+    expect(await get(A)).not.toBeNull();
+  });
+  it("is the person's own", async () => {
+    await call("PUT", A, { state: flash() });
+    expect((await json(await call("GET", B))).run).toBeNull();
+    expect((await call("PUT", B, { state: flash() })).status).toBe(404);
+  });
+  it("refuses what is not the shape of a round of flashcards", async () => {
+    expect((await call("PUT", A, { state: state() })).status).toBe(422); // the other kind
+    expect((await call("PUT", A, { state: flash({ queue: ["not-a-uuid"] }) })).status).toBe(422);
+    expect((await call("PUT", A, { state: flash({ graded: { x: 1 } }) })).status).toBe(422);
+    expect((await call("PUT", A, { state: flash({ graded: { "0": 9 } }) })).status).toBe(422);
+    expect((await call("PUT", A, { state: flash({ deckId: "5b9f1a52-6b6f-4d5e-8a8e-0d3b6f4f1c11" }) })).status).toBe(422);
+    expect((await call("PUT", A, { state: flash() }, "quiz")).status).toBe(422); // sent as the other kind
+  });
+});
+
+describe("when the deck goes", () => {
+  it("goes with the deck: deleting the deck deletes both kinds", async () => {
+    await put(A, { state: state() });
+    as(A);
+    await PUT(new Request(`https://nexus.test/api/quiz-runs/${deckA}?kind=cards`, { method: "PUT", headers: { host: "nexus.test", "content-type": "application/json" }, body: JSON.stringify({ state: { v: 1, kind: "cards", deckId: deckA, title: "x", review: false, savedAt: 1, queue: [itemA], pos: 0, right: 0, again: [], graded: {} } }) }), ctx(deckA));
     expect(await deleteDeck(t.db, A, deckA)).toBe(true);
     expect(await get(A)).toBeNull();
   });
