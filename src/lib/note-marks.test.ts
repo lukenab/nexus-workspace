@@ -132,3 +132,25 @@ describe("runs for drawing", () => {
     expect(runsOf("", undefined)).toEqual([]);
   });
 });
+
+describe("highlight", () => {
+  it("is a mark on a range and never becomes a format of the whole block", () => {
+    const out = applyStyle(p("abcd"), 0, 4, "h", "#f2c94c");
+    expect(out.marks).toEqual([{ s: 0, e: 4, h: "#f2c94c" }]);
+    expect(out).not.toHaveProperty("h");
+  });
+  it("goes with the other styles on the same characters and comes off alone", () => {
+    const both = applyStyle(applyStyle(p("abcd"), 1, 3, "b", true), 1, 3, "h", "#6fcf97");
+    expect(both.marks).toEqual([{ s: 1, e: 3, b: true, h: "#6fcf97" }]);
+    expect(applyStyle(both, 1, 3, "h", undefined).marks).toEqual([{ s: 1, e: 3, b: true }]);
+  });
+  it("shows in the toolbar as the one the selection shares", () => {
+    const block = applyStyle(p("abcd"), 0, 2, "h", "#f2c94c");
+    expect(styleOfRange(block, 0, 2).h).toBe("#f2c94c");
+    expect(styleOfRange(block, 1, 3).h).toBeUndefined();
+  });
+  it("follows the text like the other marks", () => {
+    const block = applyStyle(p("abcd"), 1, 3, "h", "#f2c94c");
+    expect(spliceText(block, 0, 0, "xx").marks).toEqual([{ s: 3, e: 5, h: "#f2c94c" }]);
+  });
+});

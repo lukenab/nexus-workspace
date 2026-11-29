@@ -1,3 +1,4 @@
+import { highlightCss } from "@/lib/note-blocks";
 import { marksOf, runsOf, type Style } from "@/lib/note-marks";
 import type { TextMark } from "@/types/nexus";
 
@@ -12,7 +13,7 @@ const flags = ["b", "i", "u"] as const;
 /** The text as nodes: a run with a style is a span that says so with data attributes (those are what is read back), plain text is a text node. */
 export function buildNodes(text: string, marks: TextMark[] | undefined): Node[] {
   const nodes: Node[] = runsOf(text, marks).map(({ text: part, style }) => {
-    if (!style.b && !style.i && !style.u && !style.c) return document.createTextNode(part);
+    if (!style.b && !style.i && !style.u && !style.c && !style.h) return document.createTextNode(part);
     const span = document.createElement("span");
     span.textContent = part;
     if (style.b) {
@@ -31,6 +32,10 @@ export function buildNodes(text: string, marks: TextMark[] | undefined): Node[] 
       span.dataset.c = style.c;
       span.style.color = style.c;
     }
+    if (style.h) {
+      span.dataset.h = style.h;
+      span.style.backgroundColor = highlightCss(style.h);
+    }
     return span;
   });
   // a text that ends with a line break needs something after it for the caret to stand on that last line
@@ -48,6 +53,7 @@ function styleOfNode(node: Node, root: HTMLElement): Style {
     const d = (el as HTMLElement).dataset;
     for (const f of flags) if (d?.[f]) style[f] = true;
     if (d?.c && !style.c) style.c = d.c;
+    if (d?.h && !style.h) style.h = d.h;
   }
   return style;
 }
@@ -103,4 +109,23 @@ export function setOffsets(root: HTMLElement, s: number, e = s): void {
   range.setEnd(en, eo);
   sel.removeAllRanges();
   sel.addRange(range);
+}
+
+/** Where a range starts and ends inside `root`, as character offsets: the part of the range that is in this text (all of it when the range goes on past it). */
+export function rangeOffsets(root: HTMLElement, range: Range): { s: number; e: number } {
+  const probe = document.createRange();
+  probe.selectNodeContents(root);
+  const length = probe.toString().length;
+  let s = 0;
+  let e = length;
+  if (root.contains(range.startContainer)) {
+    probe.setEnd(range.startContainer, range.startOffset);
+    s = probe.toString().length;
+  }
+  if (root.contains(range.endContainer)) {
+    probe.selectNodeContents(root);
+    probe.setEnd(range.endContainer, range.endOffset);
+    e = probe.toString().length;
+  }
+  return { s, e };
 }

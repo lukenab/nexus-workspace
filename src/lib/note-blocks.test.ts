@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -149,5 +149,45 @@ describe("the widths of the columns of a table", () => {
   it("one column is set and the others stay", () => {
     expect(widthsSet([100, 200, 300], 1, 250)).toEqual([100, 250, 300]);
     expect(widthsSet([100, 200], 0, 1)).toEqual([COL_MIN, 200]);
+  });
+});
+
+describe("the formatting of the text in the cells of a table", () => {
+  const rows = [["a", "b"], ["c", "d"]];
+  const bold = [{ s: 0, e: 1, b: true as const }];
+  it("a table with nothing formatted has none, and setting a cell makes a grid of the table's size", () => {
+    expect(marksSetCell(undefined, rows, 0, 1, [])).toBeUndefined();
+    expect(marksSetCell(undefined, rows, 1, 0, bold)).toEqual([[[], []], [bold, []]]);
+    expect(cellMarks(marksSetCell(undefined, rows, 1, 0, bold), 1, 0)).toEqual(bold);
+    expect(cellMarks(undefined, 5, 5)).toEqual([]);
+  });
+  it("the last formatted cell cleared leaves no marks at all", () => {
+    const set = marksSetCell(undefined, rows, 0, 0, bold);
+    expect(marksSetCell(set, rows, 0, 0, [])).toBeUndefined();
+  });
+  it("a row or a column added or removed moves the marks with their cells", () => {
+    const set = marksSetCell(undefined, rows, 1, 1, bold);
+    expect(marksAddRow(set, 0)).toEqual([[[], []], [[], []], [[], bold]]);
+    expect(marksAddCol(set, 0)).toEqual([[[], [], []], [[], [], bold]]);
+    expect(marksRemoveRow(set, 0)).toEqual([[[], bold]]);
+    expect(marksRemoveCol(set, 0)).toEqual([[[]], [bold]]);
+    expect(marksRemoveCol(set, 1)).toBeUndefined();
+    expect(marksAddRow(undefined, 0)).toBeUndefined();
+  });
+});
+
+describe("a table of a chosen size", () => {
+  it("is as many rows and columns as asked, within the limits of a table", () => {
+    expect(emptyTable(2, 3)).toEqual({ k: "table", rows: [["", "", ""], ["", "", ""]] });
+    const big = emptyTable(999, 999);
+    expect(big.k === "table" && big.rows.length).toBe(TABLE_ROWS_MAX);
+    expect(big.k === "table" && big.rows[0].length).toBe(TABLE_COLS_MAX);
+    expect(emptyTable(0, 0)).toEqual({ k: "table", rows: [[""]] });
+  });
+  it("the grid of marks is made the size of the rows when cells were added", () => {
+    const bold = [{ s: 0, e: 1, b: true as const }];
+    const grid = marksSetCell(undefined, [["a"]], 0, 0, bold);
+    expect(marksFit(grid, [["a", ""], ["", ""]])).toEqual([[bold, []], [[], []]]);
+    expect(marksFit(undefined, [["a"]])).toBeUndefined();
   });
 });

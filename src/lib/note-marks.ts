@@ -7,9 +7,10 @@ import type { NoteBlock, TextMark } from "@/types/nexus";
  * that covers every character turns back into.
  */
 export type TextBlock = Extract<NoteBlock, { k: "h" | "p" | "quote" }>;
-export type Style = { b?: true; i?: true; u?: true; c?: string };
-export type StyleKey = "b" | "i" | "u" | "c";
-const KEYS: StyleKey[] = ["b", "i", "u", "c"];
+export type Style = { b?: true; i?: true; u?: true; c?: string; h?: string };
+export type StyleKey = "b" | "i" | "u" | "c" | "h";
+/** The styles a block can carry for its whole text (a highlight never goes to the block: it stays a mark). */
+const WHOLE_BLOCK: StyleKey[] = ["b", "i", "u", "c"];
 
 /** The style of each character from the marks alone (a mark outside the text, or an empty one, is ignored; where two overlap the later one wins). */
 export function stylesOf(length: number, marks: TextMark[] | undefined): Style[] {
@@ -21,13 +22,14 @@ export function stylesOf(length: number, marks: TextMark[] | undefined): Style[]
       if (m.i) st.i = true;
       if (m.u) st.u = true;
       if (m.c) st.c = m.c;
+      if (m.h) st.h = m.h;
     }
   }
   return styles;
 }
 
-const same = (a: Style, b: Style) => a.b === b.b && a.i === b.i && a.u === b.u && a.c === b.c;
-const plain = (s: Style) => !s.b && !s.i && !s.u && !s.c;
+const same = (a: Style, b: Style) => a.b === b.b && a.i === b.i && a.u === b.u && a.c === b.c && a.h === b.h;
+const plain = (s: Style) => !s.b && !s.i && !s.u && !s.c && !s.h;
 
 /** Marks from the style of each character: neighbours with the same style are one mark, plain characters have none. */
 export function marksOf(styles: Style[]): TextMark[] {
@@ -37,7 +39,7 @@ export function marksOf(styles: Style[]): TextMark[] {
     const st = styles[i];
     let j = i + 1;
     while (j < styles.length && same(styles[j], st)) j++;
-    if (!plain(st)) out.push({ s: i, e: j, ...(st.b ? { b: true as const } : {}), ...(st.i ? { i: true as const } : {}), ...(st.u ? { u: true as const } : {}), ...(st.c ? { c: st.c } : {}) });
+    if (!plain(st)) out.push({ s: i, e: j, ...(st.b ? { b: true as const } : {}), ...(st.i ? { i: true as const } : {}), ...(st.u ? { u: true as const } : {}), ...(st.c ? { c: st.c } : {}), ...(st.h ? { h: st.h } : {}) });
     i = j;
   }
   return out;
@@ -69,7 +71,7 @@ function bare(block: TextBlock): TextBlock {
 function fromStyles(base: TextBlock, text: string, styles: Style[]): TextBlock {
   const out: TextBlock = { ...bare(base), text };
   if (text.length > 0) {
-    for (const key of KEYS) {
+    for (const key of WHOLE_BLOCK) {
       const first = styles[0]?.[key];
       if (first !== undefined && styles.every((st) => st[key] === first)) {
         (out as Record<string, unknown>)[key] = first;
@@ -103,13 +105,14 @@ export function applyStyle(block: TextBlock, s: number, e: number, key: StyleKey
  * What the toolbar shows for the characters from `s` to `e`: a flag is on when every one of them has it, the color is the one they all
  * share. With nothing selected (`s` = `e`) it is the whole block, because that is what a button then acts on.
  */
-export function styleOfRange(block: TextBlock, s: number, e: number): { b: boolean; i: boolean; u: boolean; c: string | undefined } {
+export function styleOfRange(block: TextBlock, s: number, e: number): { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined } {
   const styles = shownStyles(block);
   const [from, to] = s === e ? [0, styles.length] : clampRange(styles.length, s, e);
   const part = styles.slice(from, to);
-  if (part.length === 0) return { b: !!block.b, i: !!block.i, u: !!block.u, c: block.c };
+  if (part.length === 0) return { b: !!block.b, i: !!block.i, u: !!block.u, c: block.c, h: undefined };
   const color = part[0].c;
-  return { b: part.every((st) => st.b), i: part.every((st) => st.i), u: part.every((st) => st.u), c: part.every((st) => st.c === color) ? color : undefined };
+  const light = part[0].h;
+  return { b: part.every((st) => st.b), i: part.every((st) => st.i), u: part.every((st) => st.u), c: part.every((st) => st.c === color) ? color : undefined, h: part.every((st) => st.h === light) ? light : undefined };
 }
 
 /**

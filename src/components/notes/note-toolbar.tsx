@@ -2,10 +2,11 @@
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icon";
+import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { HIGHLIGHT_COLORS, highlightCss, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
@@ -14,7 +15,6 @@ const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "check", icon: NOTE_ICONS.check },
   { kind: "quote", icon: NOTE_ICONS.quote },
   { kind: "code", icon: NOTE_ICONS.code },
-  { kind: "table", icon: NOTE_ICONS.table },
 ];
 
 const ALIGN: { value: NonNullable<BlockFormat["a"]>; icon: string; label: string }[] = [
@@ -49,14 +49,18 @@ type Props = {
   /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
-  style: { b: boolean; i: boolean; u: boolean; c: string | undefined };
+  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined };
   /** Sets one format of the selected text (`undefined` takes it off). */
-  onFormat: (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) => void;
+  onFormat: (key: keyof BlockFormat | "h", value: BlockFormat[keyof BlockFormat] | undefined) => void;
   onAttach: () => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** A table of this size (the grid of the table button). */
+  onInsertTable: (rows: number, cols: number) => void;
+  /** What the selected text would make as a table, looked at when the table menu opens. */
+  readTableSelection: () => { rows: number; cols: number; apply: () => void } | null;
 };
 
 /**
@@ -65,7 +69,7 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onInsertTable, readTableSelection }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   return (
@@ -77,8 +81,9 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
         {KINDS.map(({ kind, icon }) => (
-          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={kind !== "table" && active?.k === kind} onClick={() => onChoose(kind)} />
+          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active?.k === kind} onClick={() => onChoose(kind)} />
         ))}
+        <TableMenu onInsert={onInsertTable} readSelection={readTableSelection} className={BTN} />
       </div>
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.format} className="flex items-center gap-0.5" title={canFormat ? undefined : TOOLBAR_COPY.formatHint}>
@@ -111,6 +116,36 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
                 className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
               >
                 <span aria-hidden="true" className="size-4 rounded-full" style={{ background: color }} />
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.highlight} title={TOOLBAR_COPY.highlight} className={cn(BTN, "relative")} {...keepFocus}>
+            <Icon d={NOTE_ICONS.highlight} size={17} strokeWidth={2} />
+            <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: style.h ?? "transparent" }} />
+          </PopoverTrigger>
+          <PopoverContent aria-label={TOOLBAR_COPY.highlight} className="w-[188px] flex-row flex-wrap gap-1 p-2">
+            <button
+              type="button"
+              aria-label={TOOLBAR_COPY.noHighlight}
+              title={TOOLBAR_COPY.noHighlight}
+              aria-pressed={!style.h}
+              onClick={() => onFormat("h", undefined)}
+              className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 text-muted aria-pressed:ring-2 aria-pressed:ring-focus"
+            >
+              <span aria-hidden="true" className="h-0.5 w-4 rotate-45 rounded-full bg-current" />
+            </button>
+            {HIGHLIGHT_COLORS.map((color, i) => (
+              <button
+                key={color}
+                type="button"
+                aria-label={TOOLBAR_COPY.highlightName(i)}
+                aria-pressed={style.h === color}
+                onClick={() => onFormat("h", color)}
+                className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
+              >
+                <span aria-hidden="true" className="size-4 rounded-full" style={{ background: highlightCss(color) }} />
               </button>
             ))}
           </PopoverContent>

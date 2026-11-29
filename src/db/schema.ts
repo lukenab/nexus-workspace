@@ -499,6 +499,27 @@ export const gmailItems = pgTable(
   ],
 );
 
+/**
+ * Where a person stopped in a round of multiple choice on a deck (components/learn/quiz-session.tsx), so the round can go on on any device:
+ * one row for each deck, replaced after every answer. `state` is what lib/quiz-save.ts packs (the order of the questions, the answers
+ * so far, what each card still owes); it holds no more than the deck's own text. The row goes when the round ends or the deck is deleted.
+ */
+export const quizRuns = pgTable(
+  "quiz_runs",
+  {
+    userId: owner(),
+    deckId: uuid("deck_id").notNull(),
+    state: jsonb("state").$type<Record<string, unknown>>().notNull(),
+    updatedAt: at("updated_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.deckId] }),
+    foreignKey({ columns: [t.userId, t.deckId], foreignColumns: [decks.userId, decks.id], name: "quiz_runs_deck_fk" }).onDelete("cascade"),
+    index("quiz_runs_user_idx").on(t.userId),
+    check("quiz_runs_size_check", sql`pg_column_size(${t.state}) <= 262144`),
+  ],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
@@ -520,4 +541,5 @@ export const USER_TABLES = [
   gmailItems,
   feedback,
   taskFiles,
+  quizRuns,
 ] as const;

@@ -3,7 +3,7 @@ import { z } from "zod";
 const item = z.object({ t: z.string().max(300), done: z.boolean() });
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const format = { b: z.boolean().optional(), i: z.boolean().optional(), u: z.boolean().optional(), c: hex.optional(), a: z.enum(["left", "center", "right", "justify"]).optional() };
-const mark = z.object({ s: z.number().int().min(0).max(20_000), e: z.number().int().min(0).max(20_000), b: z.literal(true).optional(), i: z.literal(true).optional(), u: z.literal(true).optional(), c: hex.optional() });
+const mark = z.object({ s: z.number().int().min(0).max(20_000), e: z.number().int().min(0).max(20_000), b: z.literal(true).optional(), i: z.literal(true).optional(), u: z.literal(true).optional(), c: hex.optional(), h: hex.optional() });
 const block = z.union([
   z.object({ k: z.enum(["h", "p", "quote"]), text: z.string().max(20_000), marks: z.array(mark).max(1000).optional(), ...format }),
   z.object({ k: z.literal("code"), text: z.string().max(20_000) }),
@@ -12,6 +12,7 @@ const block = z.union([
     k: z.literal("table"),
     rows: z.array(z.array(z.string().max(500)).min(1).max(8)).min(1).max(30),
     widths: z.array(z.number().int().min(40).max(1200)).max(8).optional(),
+    marks: z.array(z.array(z.array(mark).max(500)).max(8)).max(30).optional(),
   }),
 ]);
 const iso = z.string().max(40).refine((v) => !Number.isNaN(Date.parse(v)), { message: "Thời gian không hợp lệ." });
