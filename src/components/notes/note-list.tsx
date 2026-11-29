@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { createPortal } from "react-dom";
 import { live } from "@/lib/archive";
 import { Icon } from "@/components/icon";
 import { catStyle } from "@/components/notes/category-nav";
@@ -38,7 +39,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
         <h2 className="m-0 text-xl font-extrabold">{hydrated ? title : ""}</h2>
         <span className="text-sm text-muted">{hydrated ? `${inCat.length} ghi chú` : ""}</span>
         <div className="flex-auto" />
-        <div className="relative flex items-center">
+        <div className="relative flex items-center compact:order-last compact:w-full">
           <Icon d={PLAN_ICONS.search} size={16} className="pointer-events-none absolute left-2.5 text-muted" />
           <input
             type="search"
@@ -46,13 +47,28 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
             aria-label="Tìm ghi chú"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="min-h-10 w-[200px] rounded-xl border border-card-line bg-card pr-3 pl-[34px] text-sm text-ink"
+            className="min-h-10 w-[200px] rounded-xl border border-card-line bg-card pr-3 pl-[34px] text-sm text-ink compact:w-full"
           />
         </div>
-        <Button variant="primary" size="sm" className="px-4" onClick={openNewNote}>
+        <Button variant="primary" size="sm" className="px-4 compact:hidden" onClick={openNewNote}>
           + Ghi chú mới
         </Button>
       </div>
+      {/* On a phone the same action is a round button over the list, above the bottom bar (where the thumb is). It goes to <body>: the glass panel
+          has a backdrop filter, which would make "fixed" mean "fixed to the panel". */}
+      {hydrated &&
+        createPortal(
+          <button
+            type="button"
+            onClick={openNewNote}
+            aria-label={NOTE_MESSAGES.newNote}
+            title={NOTE_MESSAGES.newNote}
+            className="fixed right-4 bottom-[calc(var(--bottom-nav-h,0px)_+_16px)] z-20 hidden size-14 cursor-pointer place-items-center rounded-full border-0 bg-accent p-0 text-accent-ink shadow-[0_8px_22px_rgba(0,0,0,.28)] hover:brightness-110 compact:grid"
+          >
+            <Icon d={PLAN_ICONS.plus} size={26} strokeWidth={2.4} />
+          </button>,
+          document.body,
+        )}
 
       {selected === INBOX_ID && <GmailSection />}
 
