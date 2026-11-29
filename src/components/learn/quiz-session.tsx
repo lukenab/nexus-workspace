@@ -139,7 +139,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
     <DialogContent
       aria-describedby={undefined}
       onKeyDown={onKey}
-      className="h-[min(680px,calc(100dvh-48px))] w-[min(600px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+      className="h-[min(560px,calc(100dvh-48px))] w-[min(880px,calc(100%-48px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
     >
       <header className="flex flex-col gap-2.5 px-[22px] pt-5 pb-3">
         <div className="flex items-center justify-between gap-3">
@@ -149,7 +149,17 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
           <DialogCloseButton className="size-11" />
         </div>
         <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted tabular-nums">
-          <span>{QUIZ_COPY.progress(cleared, cards)}</span>
+          <span>
+            {!done && (
+              <>
+                <strong title={QUIZ_COPY.positionHint} className="font-bold text-ink">
+                  {QUIZ_COPY.position(run.pos + 1, run.slots.length)}
+                </strong>
+                {" · "}
+              </>
+            )}
+            {QUIZ_COPY.progress(cleared, cards)}
+          </span>
           {retry && state && <span className="rounded-pill bg-track px-2.5 py-0.5 text-xs font-semibold text-ink">{QUIZ_COPY.again(state.need)}</span>}
         </div>
         <div role="progressbar" aria-label="Tiến độ phiên học" aria-valuemin={0} aria-valuemax={cards} aria-valuenow={cleared} className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track">
