@@ -13,10 +13,13 @@ import { useUi } from "@/stores/ui-store";
 /** Category color is user data, passed to CSS as --cat. */
 export const catStyle = (color: string) => ({ "--cat": color }) as CSSProperties;
 
-const ROW = "flex min-h-10 min-w-0 flex-auto items-center gap-2.5 rounded-xl border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-hover aria-[current=true]:bg-selected aria-[current=true]:text-selected-ink";
+const ROW = "flex min-h-10 min-w-0 flex-auto items-center gap-2.5 rounded-xl border-0 bg-transparent px-2.5 text-left text-sm font-semibold text-ink hover:bg-hover aria-[current=true]:bg-selected aria-[current=true]:text-selected-ink compact:min-h-9 compact:rounded-full compact:px-3.5 compact:whitespace-nowrap";
 const TOOL = "grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-selected-ink hover:bg-[color-mix(in_srgb,currentColor_16%,transparent)] aria-expanded:bg-[color-mix(in_srgb,currentColor_16%,transparent)]";
 
-/** "MỤC" column: all notes + categories with counts, "+ Mục mới", and for the chosen category: rename and delete (Hộp thư is neither). */
+/**
+ * "MỤC" column: all notes + categories with counts, "+ Mục mới", and for the chosen category: rename and delete (Hộp thư is neither).
+ * On a phone it is one row of chips that scrolls sideways, right under the title, so the notes are on the first screen.
+ */
 export function CategoryNav({ onSelect }: { onSelect: () => void }) {
   const hydrated = usePersistedHydrated();
   const categories = useNotes((s) => s.categories);
@@ -64,15 +67,15 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
   return (
     <nav
       aria-label="Mục ghi chú"
-      className="glass-dense nx-scroll flex min-w-[200px] flex-[0_1_240px] flex-col gap-1 overflow-y-auto px-3 py-4"
+      className="glass-dense nx-scroll flex min-w-[200px] flex-[0_1_240px] flex-col gap-1 overflow-y-auto px-3 py-4 compact:min-w-0 compact:flex-[0_0_100%] compact:flex-row compact:items-center compact:gap-1.5 compact:overflow-x-auto compact:overflow-y-hidden compact:px-3 compact:py-2.5"
     >
-      <h2 className="m-0 mb-1.5 px-2 text-[13px] font-bold tracking-[.06em] text-muted">MỤC</h2>
+      <h2 className="m-0 mb-1.5 px-2 text-[13px] font-bold tracking-[.06em] text-muted compact:hidden">MỤC</h2>
       {hydrated &&
         items.map((c) => {
           const editable = c.id !== ALL_NOTES.id && c.id !== INBOX_ID;
           if (editing === c.id) {
             return (
-              <div key={c.id} className="flex flex-col gap-1">
+              <div key={c.id} className="flex flex-col gap-1 compact:w-[210px] compact:shrink-0">
                 <input
                   autoFocus
                   value={name}
@@ -97,7 +100,7 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
             );
           }
           return (
-            <div key={c.id} style={catStyle(c.color)} data-active={selected === c.id} className="flex items-center gap-0.5 rounded-xl data-[active=true]:bg-selected">
+            <div key={c.id} style={catStyle(c.color)} data-active={selected === c.id} className="flex items-center gap-0.5 rounded-xl data-[active=true]:bg-selected compact:shrink-0 compact:rounded-full compact:border compact:border-card-line compact:data-[active=true]:border-transparent">
               <button
                 type="button"
                 aria-current={selected === c.id ? "true" : undefined}
@@ -140,7 +143,7 @@ export function CategoryNav({ onSelect }: { onSelect: () => void }) {
           setDraft("");
           onSelect();
         }}
-        className="mt-2 min-h-10 rounded-xl border border-card-line bg-card px-3 text-sm text-ink"
+        className="mt-2 min-h-10 rounded-xl border border-card-line bg-card px-3 text-sm text-ink compact:mt-0 compact:min-h-9 compact:w-[180px] compact:shrink-0 compact:rounded-full"
       />
     </nav>
   );

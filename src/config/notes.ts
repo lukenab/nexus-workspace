@@ -50,6 +50,7 @@ export const NOTE_MESSAGES = {
   needTitle: "Đặt tiêu đề cho ghi chú trước nhé.",
   emptyCategory: "Mục này chưa có ghi chú. Bấm “+ Ghi chú mới” để bắt đầu.",
   noLinkedTasks: "Chưa có. Liên kết từ cửa sổ chi tiết của một việc.",
+  newNote: "Ghi chú mới",
 } as const;
 
 /** The note editor: the blocks of the text. */
