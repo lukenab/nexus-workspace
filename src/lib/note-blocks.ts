@@ -70,6 +70,8 @@ export const TEXT_COLORS = ["#c2453c", "#d9822b", "#3a8a5a", "#3a73b8", "#7a56c4
 
 /** The colors of the highlighter, stored as hex and drawn as a see-through tint, so the text stays readable in the dark theme too. */
 export const HIGHLIGHT_COLORS = ["#f2c94c", "#f2994a", "#6fcf97", "#56ccf2", "#bb6bd9", "#eb5757"] as const;
+/** The font sizes of the size menu, in pixels (the text of a note is 15.5px, which is what "Mặc định" gives back). */
+export const FONT_SIZES = [12, 14, 18, 20, 24, 32] as const;
 export const highlightCss = (hex: string) => `color-mix(in srgb, ${hex} 38%, transparent)`;
 
 export type FormatKey = keyof BlockFormat;

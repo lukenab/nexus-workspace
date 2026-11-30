@@ -6,7 +6,7 @@ import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { HIGHLIGHT_COLORS, highlightCss, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { FONT_SIZES, HIGHLIGHT_COLORS, highlightCss, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
@@ -49,9 +49,9 @@ type Props = {
   /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
-  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined };
+  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined };
   /** Sets one format of the selected text (`undefined` takes it off). */
-  onFormat: (key: keyof BlockFormat | "h", value: BlockFormat[keyof BlockFormat] | undefined) => void;
+  onFormat: (key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined) => void;
   onAttach: () => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -116,6 +116,27 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
                 className="grid size-8 place-items-center rounded-full border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
               >
                 <span aria-hidden="true" className="size-4 rounded-full" style={{ background: color }} />
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.size} title={TOOLBAR_COPY.size} className={cn(BTN, "relative")} {...keepFocus}>
+            <Icon d={NOTE_ICONS.size} size={17} strokeWidth={2} />
+            {style.z && <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-selected px-[3px] text-[9px] leading-[12px] font-bold text-selected-ink tabular-nums">{style.z}</span>}
+          </PopoverTrigger>
+          <PopoverContent aria-label={TOOLBAR_COPY.size} className="w-[148px] gap-0.5 p-1.5">
+            {[{ px: undefined as number | undefined, label: TOOLBAR_COPY.sizeDefault }, ...FONT_SIZES.map((px) => ({ px: px as number | undefined, label: String(px) }))].map(({ px, label }) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={px ? TOOLBAR_COPY.sizeName(px) : TOOLBAR_COPY.sizeDefault}
+                aria-pressed={style.z === px}
+                onClick={() => onFormat("z", px)}
+                className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border-0 bg-transparent px-3 text-left font-semibold text-ink hover:bg-track aria-pressed:bg-selected aria-pressed:text-selected-ink"
+                style={{ fontSize: px ? Math.min(px, 22) : 14 }}
+              >
+                {label}
               </button>
             ))}
           </PopoverContent>
