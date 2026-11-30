@@ -23,3 +23,20 @@ export const savedRunBody = z.object({
     items: z.record(z.uuid(), z.tuple([small, z.union([z.literal(0), z.literal(1), z.literal(2)]), z.number().int().min(0).max(10), z.union([z.literal(0), z.literal(1)])])).refine((r) => Object.keys(r).length <= 3000, { message: "Quá nhiều thẻ." }),
   }),
 });
+
+/** Where a round of flashcards stopped (lib/flash-save.ts): the cards still to go through, where the person is, what was graded. */
+export const savedFlashBody = z.object({
+  state: z.object({
+    v: z.literal(1),
+    kind: z.literal("cards"),
+    deckId: z.uuid(),
+    title: z.string().max(300),
+    review: z.boolean(),
+    savedAt: z.number().int().min(0).max(8_640_000_000_000_000),
+    queue: z.array(z.uuid()).max(6000),
+    pos: small,
+    right: small,
+    again: z.array(z.uuid()).max(3000),
+    graded: z.record(z.string().regex(/^\d+$/), z.number().int().min(0).max(3)).refine((r) => Object.keys(r).length <= 6000, { message: "Quá nhiều thẻ." }),
+  }),
+});

@@ -1,17 +1,20 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { GRADES, LEARN_COPY } from "@/config/learn";
+import { FLASH_COPY, GRADES, LEARN_COPY } from "@/config/learn";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import type { QuizMode, QuizRun } from "@/lib/quiz-run";
+import { packFlash, type FlashRun } from "@/lib/flash-save";
+import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
 import { useLearn } from "@/stores/learn-store";
+import { useUi } from "@/stores/ui-store";
 import type { Grade } from "@/types/learn";
 
 export type Session = {
@@ -21,6 +24,8 @@ export type Session = {
   /** A round of multiple choice made from a deck of cards: for each card ("deckId/itemId") the options and the right one. */
   choices?: Record<string, Choice>;
   /** Set for a round of multiple choice on one deck (components/learn/quiz-session.tsx); a session without it is flashcards, or the mix of "Hôm nay". */
+  /** Set for a round of flashcards on one deck: where it is kept so it can go on (lib/flash-save.ts); `resume` is a round left half way. */
+  flash?: { deckId: string; review: boolean; resume?: FlashRun };
   quiz?: { mode: QuizMode; reshuffle: boolean; deckId: string; review: boolean; options: QuizOptions; scope: QuizScope; resume?: QuizRun };
 };
 
@@ -55,7 +60,7 @@ export function ReviewSession({ session, today, onClose, onRetry }: Props) {
             onRetry={onRetry && ((ids) => onRetry(session, ids))}
           />
         ) : (
-          <SessionBody key={session.id} session={session} today={today} onClose={onClose} />
+          <SessionBody key={session.id} session={session} today={today} onClose={leave} finishRef={finish} />
         ))}
     </Dialog>
   );
@@ -76,10 +81,38 @@ type Run = {
 
 const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
 
-function SessionBody({ session, today, onClose }: { session: Session; today: number; onClose: () => void }) {
+function SessionBody({ session, today, onClose, finishRef }: { session: Session; today: number; onClose: () => void; finishRef: MutableRefObject<(() => void) | null> }) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
-  const [run, setRun] = useState<Run>({ queue: session.queue, pos: 0, flipped: false, picked: null, right: 0, again: [], graded: {} });
+  const notify = useUi((s) => s.notify);
+  const resume = session.flash?.resume;
+  const [run, setRun] = useState<Run>({ queue: resume?.queue ?? session.queue, pos: resume?.pos ?? 0, flipped: false, picked: null, right: resume?.right ?? 0, again: resume?.again ?? [], graded: resume?.graded ?? {} });
+
+  // a round of flashcards on one deck: where the person is gets written down after every move, forgotten when the round ends, and kept when it is left
+  const flash = session.flash;
+  const ended = run.pos >= run.queue.length;
+  const started = run.pos > 0 || Object.keys(run.graded).length > 0;
+  useEffect(() => {
+    if (!flash) return;
+    if (ended) void clearProgress(flash.deckId, "cards");
+    else if (started) saveProgress(packFlash(run, { deckId: flash.deckId, title: session.title, review: flash.review }));
+  }, [run, ended, started, flash, session.title]);
+  const latest = useRef({ ended, started, pos: run.pos, total: run.queue.length });
+  useEffect(() => {
+    latest.current = { ended, started, pos: run.pos, total: run.queue.length };
+  });
+  useEffect(() => {
+    if (!flash) return;
+    finishRef.current = () => {
+      const now = latest.current;
+      if (now.ended || !now.started) return;
+      flushProgress();
+      notify(FLASH_COPY.saved(now.pos, now.total));
+    };
+    return () => {
+      finishRef.current = null;
+    };
+  }, [flash, finishRef, notify]);
 
   const total = session.queue.length;
   const done = run.pos >= run.queue.length;

@@ -500,8 +500,9 @@ export const gmailItems = pgTable(
 );
 
 /**
- * Where a person stopped in a round of multiple choice on a deck (components/learn/quiz-session.tsx), so the round can go on on any device:
- * one row for each deck, replaced after every answer. `state` is what lib/quiz-save.ts packs (the order of the questions, the answers
+ * Where a person stopped in a round on a deck, so the round can go on on any device: a round of multiple choice
+ * (components/learn/quiz-session.tsx, `kind` 'quiz') or of flashcards (components/learn/review-session.tsx, `kind` 'cards'); one row for
+ * each deck and kind, replaced after every answer. `state` is what lib/quiz-save.ts packs (the order of the questions, the answers
  * so far, what each card still owes); it holds no more than the deck's own text. The row goes when the round ends or the deck is deleted.
  */
 export const quizRuns = pgTable(
@@ -509,13 +510,15 @@ export const quizRuns = pgTable(
   {
     userId: owner(),
     deckId: uuid("deck_id").notNull(),
+    kind: text("kind").notNull().default("quiz"),
     state: jsonb("state").$type<Record<string, unknown>>().notNull(),
     updatedAt: at("updated_at"),
   },
   (t) => [
-    primaryKey({ columns: [t.userId, t.deckId] }),
+    primaryKey({ columns: [t.userId, t.deckId, t.kind] }),
     foreignKey({ columns: [t.userId, t.deckId], foreignColumns: [decks.userId, decks.id], name: "quiz_runs_deck_fk" }).onDelete("cascade"),
     index("quiz_runs_user_idx").on(t.userId),
+    check("quiz_runs_kind_check", sql`${t.kind} in ('quiz', 'cards')`),
     check("quiz_runs_size_check", sql`pg_column_size(${t.state}) <= 262144`),
   ],
 );
