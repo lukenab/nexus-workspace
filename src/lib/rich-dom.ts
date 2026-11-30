@@ -13,7 +13,7 @@ const flags = ["b", "i", "u"] as const;
 /** The text as nodes: a run with a style is a span that says so with data attributes (those are what is read back), plain text is a text node. */
 export function buildNodes(text: string, marks: TextMark[] | undefined): Node[] {
   const nodes: Node[] = runsOf(text, marks).map(({ text: part, style }) => {
-    if (!style.b && !style.i && !style.u && !style.c && !style.h) return document.createTextNode(part);
+    if (!style.b && !style.i && !style.u && !style.c && !style.h && !style.z) return document.createTextNode(part);
     const span = document.createElement("span");
     span.textContent = part;
     if (style.b) {
@@ -31,6 +31,10 @@ export function buildNodes(text: string, marks: TextMark[] | undefined): Node[] 
     if (style.c) {
       span.dataset.c = style.c;
       span.style.color = style.c;
+    }
+    if (style.z) {
+      span.dataset.z = String(style.z);
+      span.style.fontSize = `${style.z}px`;
     }
     if (style.h) {
       span.dataset.h = style.h;
@@ -54,6 +58,7 @@ function styleOfNode(node: Node, root: HTMLElement): Style {
     for (const f of flags) if (d?.[f]) style[f] = true;
     if (d?.c && !style.c) style.c = d.c;
     if (d?.h && !style.h) style.h = d.h;
+    if (d?.z && !style.z) style.z = Number(d.z);
   }
   return style;
 }

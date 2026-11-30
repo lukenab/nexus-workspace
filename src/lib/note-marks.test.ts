@@ -154,3 +154,31 @@ describe("highlight", () => {
     expect(spliceText(block, 0, 0, "xx").marks).toEqual([{ s: 3, e: 5, h: "#f2c94c" }]);
   });
 });
+
+describe("font size", () => {
+  it("is a mark on a range and never becomes a format of the whole block", () => {
+    const out = applyStyle(p("abcd"), 0, 4, "z", 24);
+    expect(out.marks).toEqual([{ s: 0, e: 4, z: 24 }]);
+    expect(out).not.toHaveProperty("z");
+  });
+  it("goes with the other styles on the same characters and comes off alone", () => {
+    const both = applyStyle(applyStyle(p("abcd"), 1, 3, "b", true), 1, 3, "z", 18);
+    expect(both.marks).toEqual([{ s: 1, e: 3, b: true, z: 18 }]);
+    expect(applyStyle(both, 1, 3, "z", undefined).marks).toEqual([{ s: 1, e: 3, b: true }]);
+  });
+  it("two sizes next to each other are two marks, and one size over everything is one", () => {
+    const two = applyStyle(applyStyle(p("abcd"), 0, 2, "z", 12), 2, 4, "z", 20);
+    expect(two.marks).toEqual([{ s: 0, e: 2, z: 12 }, { s: 2, e: 4, z: 20 }]);
+    expect(applyStyle(two, 0, 4, "z", 24).marks).toEqual([{ s: 0, e: 4, z: 24 }]);
+  });
+  it("shows in the toolbar as the one the selection shares", () => {
+    const block = applyStyle(p("abcd"), 0, 2, "z", 24);
+    expect(styleOfRange(block, 0, 2).z).toBe(24);
+    expect(styleOfRange(block, 1, 3).z).toBeUndefined();
+  });
+  it("follows the text like the other marks", () => {
+    const block = applyStyle(p("abcd"), 1, 3, "z", 24);
+    expect(spliceText(block, 0, 0, "xx").marks).toEqual([{ s: 3, e: 5, z: 24 }]);
+    expect(spliceText(block, 3, 3, "y").marks).toEqual([{ s: 1, e: 4, z: 24 }]);
+  });
+});

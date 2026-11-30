@@ -30,7 +30,7 @@ const formatStyle = (b: BlockFormat): CSSProperties => ({
 const DRAFT = -1;
 type FocusRequest = { i: number; end: boolean; pos?: number; to?: number; cell?: string; n: number };
 /** What the toolbar shows for the block being written: nothing is on. */
-const NO_STYLE = { b: false, i: false, u: false, c: undefined as string | undefined, h: undefined as string | undefined };
+const NO_STYLE = { b: false, i: false, u: false, c: undefined as string | undefined, h: undefined as string | undefined, z: undefined as number | undefined };
 type CheckItems = Extract<NoteBlock, { k: "check" }>["items"];
 
 /**
@@ -150,10 +150,10 @@ export function useNoteBlocks(note: Note) {
    * A format from the toolbar or a key: on the selected characters, or on the whole text when nothing is selected. Alignment is always
    * the whole block. On the "Viết tiếp" line it makes a block of what is typed there.
    */
-  const format = (key: keyof BlockFormat | "h", value: BlockFormat[keyof BlockFormat] | undefined) => {
+  const format = (key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined) => {
     const range = (block: TextBlock, i: number): [number, number] | null => (key === "a" || block.text.length === 0 ? null : rangeOf(i));
     const apply = (block: TextBlock, r: [number, number] | null): NoteBlock => {
-      if (key === "h") return r ? applyStyle(block, r[0], r[1], "h", value as never) : applyStyle(block, 0, block.text.length, "h", value as never);
+      if (key === "h" || key === "z") return r ? applyStyle(block, r[0], r[1], key, value as never) : applyStyle(block, 0, block.text.length, key, value as never);
       if (key === "a" || block.text.length === 0) return withFormat(block, key, value as never);
       return applyStyle(block, r ? r[0] : 0, r ? r[1] : block.text.length, key as StyleKey, value as never);
     };
