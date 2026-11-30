@@ -106,15 +106,15 @@ export function applyStyle(block: TextBlock, s: number, e: number, key: StyleKey
  * What the toolbar shows for the characters from `s` to `e`: a flag is on when every one of them has it, the color is the one they all
  * share. With nothing selected (`s` = `e`) it is the whole block, because that is what a button then acts on.
  */
-export function styleOfRange(block: TextBlock, s: number, e: number): { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined } {
+export function styleOfRange(block: TextBlock, s: number, e: number): { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined; zMixed: boolean } {
   const styles = shownStyles(block);
   const [from, to] = s === e ? [0, styles.length] : clampRange(styles.length, s, e);
   const part = styles.slice(from, to);
-  if (part.length === 0) return { b: !!block.b, i: !!block.i, u: !!block.u, c: block.c, h: undefined, z: undefined };
+  if (part.length === 0) return { b: !!block.b, i: !!block.i, u: !!block.u, c: block.c, h: undefined, z: undefined, zMixed: false };
   const color = part[0].c;
   const light = part[0].h;
   const size = part[0].z;
-  return { b: part.every((st) => st.b), i: part.every((st) => st.i), u: part.every((st) => st.u), c: part.every((st) => st.c === color) ? color : undefined, h: part.every((st) => st.h === light) ? light : undefined, z: part.every((st) => st.z === size) ? size : undefined };
+  return { b: part.every((st) => st.b), i: part.every((st) => st.i), u: part.every((st) => st.u), c: part.every((st) => st.c === color) ? color : undefined, h: part.every((st) => st.h === light) ? light : undefined, z: part.every((st) => st.z === size) ? size : undefined, zMixed: !part.every((st) => st.z === size) };
 }
 
 /**

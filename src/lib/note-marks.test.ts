@@ -182,3 +182,13 @@ describe("font size", () => {
     expect(spliceText(block, 3, 3, "y").marks).toEqual([{ s: 1, e: 4, z: 24 }]);
   });
 });
+
+describe("the size the toolbar shows", () => {
+  it("is the common size, nothing when there is none, and mixed when the selection has two", () => {
+    const block = applyStyle(applyStyle(p("abcdef"), 0, 2, "z", 24), 2, 4, "z", 12);
+    expect(styleOfRange(block, 0, 2)).toMatchObject({ z: 24, zMixed: false });
+    expect(styleOfRange(block, 4, 6)).toMatchObject({ z: undefined, zMixed: false });
+    expect(styleOfRange(block, 0, 4)).toMatchObject({ z: undefined, zMixed: true });
+    expect(styleOfRange(block, 1, 3).zMixed).toBe(true);
+  });
+});

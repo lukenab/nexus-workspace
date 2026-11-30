@@ -56,7 +56,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
   };
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col" onKeyDown={onKeyDown}>
       <div className="flex flex-wrap items-center gap-2 border-b border-card-line px-4 py-3">
         <Button size="sm" onClick={onBack} className="gap-1.5 pr-3.5 pl-2.5">
           <Icon d={NOTE_ICONS.back} size={16} />
@@ -137,7 +137,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="flex flex-1 flex-col px-6 pt-5 pb-6">
-        <article className="flex min-w-0 flex-col" onKeyDown={onKeyDown}>
+        <article className="flex min-w-0 flex-col">
           <label htmlFor="nx-ed-title" className="sr-only">
             Tiêu đề ghi chú
           </label>
@@ -164,7 +164,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
-        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
+        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onCase={editing.changeCase} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
       </div>
     </div>
   );
