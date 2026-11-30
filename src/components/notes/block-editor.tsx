@@ -13,6 +13,7 @@ import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, s
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
 import { getOffsets, rangeOffsets, readDom, setOffsets } from "@/lib/rich-dom";
 import { parseTableText } from "@/lib/table-text";
+import { convertCaseRange, type CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import type { BlockFormat, Note, NoteBlock } from "@/types/nexus";
@@ -30,7 +31,7 @@ const formatStyle = (b: BlockFormat): CSSProperties => ({
 const DRAFT = -1;
 type FocusRequest = { i: number; end: boolean; pos?: number; to?: number; cell?: string; n: number };
 /** What the toolbar shows for the block being written: nothing is on. */
-const NO_STYLE = { b: false, i: false, u: false, c: undefined as string | undefined, h: undefined as string | undefined, z: undefined as number | undefined };
+const NO_STYLE = { b: false, i: false, u: false, c: undefined as string | undefined, h: undefined as string | undefined, z: undefined as number | undefined, zMixed: false };
 type CheckItems = Extract<NoteBlock, { k: "check" }>["items"];
 
 /**
@@ -184,6 +185,32 @@ export function useNoteBlocks(note: Note) {
     insert(apply(base, r && r[1] <= base.text.length ? r : null), blocks.length, true);
   };
 
+  /**
+   * The "Aa" menu: capitals, small letters or a capital at the start of every word, on the selected text or on all of the text being
+   * written (a paragraph, a cell, or the "Viết tiếp" line). The letters change, so the marks stay where they are.
+   */
+  const changeCase = (mode: CaseMode) => {
+    if (active === null) {
+      const r = rangeOf(DRAFT);
+      if (draft === "") return;
+      updateNote(note.id, { draft: convertCaseRange(draft, r ? r[0] : 0, r ? r[1] : 0, mode) });
+      if (r) focusAt(DRAFT, false, r[0], r[1]);
+      return;
+    }
+    if (current?.k === "table") {
+      if (!cell || !cellText || cellText.text === "") return;
+      const r = rangeOf(active, cellKey);
+      const text = convertCaseRange(cellText.text, r ? r[0] : 0, r ? r[1] : 0, mode);
+      save(replaceBlock(blocks, active, { ...current, rows: current.rows.map((row, ri) => (ri === cell.r ? row.map((c, ci) => (ci === cell.c ? text : c)) : row)) }));
+      if (r) focusAt(active, false, r[0], r[1], cellKey);
+      return;
+    }
+    if (!current || !isFormattable(current) || current.text === "") return;
+    const r = rangeOf(active);
+    save(replaceBlock(blocks, active, { ...current, text: convertCaseRange(current.text, r ? r[0] : 0, r ? r[1] : 0, mode) }));
+    if (r) focusAt(active, false, r[0], r[1]);
+  };
+
   /** Ctrl+B, Ctrl+I and Ctrl+U: on when it is not on for the selection, off when it is. */
   const toggle = (key: "b" | "i" | "u") => {
     const on = active !== null && textNow ? (() => { const r = rangeOf(active, current?.k === "table" ? cellKey : undefined); return styleOfRange(textNow, r ? r[0] : 0, r ? r[1] : 0)[key]; })() : false;
@@ -225,7 +252,7 @@ export function useNoteBlocks(note: Note) {
     focusAt(i + 1);
   };
 
-  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, toggle, onSelect, removeAt, split, joinPrevious, exitList };
+  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
@@ -358,7 +385,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
   };
 
   return (
-    <div ref={root} onKeyDown={onArrow} className="flex flex-1 flex-col text-[15.5px] leading-[1.65]">
+    <div ref={root} onKeyDown={onArrow} className="flex flex-1 flex-col text-[16px] leading-[1.65]">
       {blocks.map((block, i) => (
         <div
           key={i}

@@ -1,12 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
+import { ICONS } from "@/config/icons";
 import { PLAN_ICONS } from "@/config/plan";
-import { FONT_SIZES, HIGHLIGHT_COLORS, highlightCss, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { HIGHLIGHT_COLORS, defaultSizeOf, highlightCss, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import type { CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
@@ -49,7 +51,7 @@ type Props = {
   /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
-  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined };
+  style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined; zMixed: boolean };
   /** Sets one format of the selected text (`undefined` takes it off). */
   onFormat: (key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined) => void;
   onAttach: () => void;
@@ -57,6 +59,8 @@ type Props = {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** Changes the case of the selected text (the letters themselves change). */
+  onCase: (mode: CaseMode) => void;
   /** A table of this size (the grid of the table button). */
   onInsertTable: (rows: number, cols: number) => void;
   /** What the selected text would make as a table, looked at when the table menu opens. */
@@ -69,9 +73,12 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onInsertTable, readTableSelection }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onCase, onInsertTable, readTableSelection }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
+  // the size and case menus close when one is chosen (the color ones stay open to try several)
+  const [sizeOpen, setSizeOpen] = useState(false);
+  const [caseOpen, setCaseOpen] = useState(false);
   return (
     <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-card p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
       <div role="group" aria-label={TOOLBAR_COPY.history} className="flex items-center gap-0.5">
@@ -120,22 +127,61 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
             ))}
           </PopoverContent>
         </Popover>
-        <Popover>
-          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.size} title={TOOLBAR_COPY.size} className={cn(BTN, "relative")} {...keepFocus}>
-            <Icon d={NOTE_ICONS.size} size={17} strokeWidth={2} />
-            {style.z && <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-selected px-[3px] text-[9px] leading-[12px] font-bold text-selected-ink tabular-nums">{style.z}</span>}
+        <Popover open={sizeOpen} onOpenChange={setSizeOpen}>
+          <PopoverTrigger
+            disabled={!canFormat}
+            aria-label={TOOLBAR_COPY.sizeValue(style.zMixed ? "–" : (style.z ?? defaultSizeOf(active)))}
+            title={TOOLBAR_COPY.size}
+            className="flex h-9 min-w-[52px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border-0 bg-transparent px-2 text-[13px] font-bold text-ink tabular-nums hover:bg-hover disabled:opacity-35 disabled:hover:bg-transparent"
+            {...keepFocus}
+          >
+            {style.zMixed ? "–" : (style.z ?? defaultSizeOf(active))}
+            <Icon d={ICONS.chevron} size={12} strokeWidth={2.5} className="text-muted" />
           </PopoverTrigger>
           <PopoverContent aria-label={TOOLBAR_COPY.size} className="w-[148px] gap-0.5 p-1.5">
-            {[{ px: undefined as number | undefined, label: TOOLBAR_COPY.sizeDefault }, ...FONT_SIZES.map((px) => ({ px: px as number | undefined, label: String(px) }))].map(({ px, label }) => (
+            {sizesFor(active).map((px) => {
+              const isDefault = px === defaultSizeOf(active);
+              const on = !style.zMixed && (style.z ?? defaultSizeOf(active)) === px;
+              return (
+                <button
+                  key={px}
+                  type="button"
+                  aria-label={isDefault ? `${TOOLBAR_COPY.sizeName(px)}, ${TOOLBAR_COPY.sizeDefaultTag}` : TOOLBAR_COPY.sizeName(px)}
+                  aria-pressed={on}
+                  onClick={() => {
+                    onFormat("z", isDefault ? undefined : px);
+                    setSizeOpen(false);
+                  }}
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-transparent px-3 text-left text-sm font-semibold text-ink tabular-nums hover:bg-track aria-pressed:bg-track"
+                >
+                  <span className="w-4 shrink-0">{on && <Icon d={ICONS.check} size={14} strokeWidth={2.6} />}</span>
+                  <span>{px}</span>
+                  {isDefault && <span className="text-xs font-normal text-muted">{TOOLBAR_COPY.sizeDefaultTag}</span>}
+                </button>
+              );
+            })}
+          </PopoverContent>
+        </Popover>
+        <Popover open={caseOpen} onOpenChange={setCaseOpen}>
+          <PopoverTrigger disabled={!canFormat} aria-label={TOOLBAR_COPY.caseMenu} title={TOOLBAR_COPY.caseMenu} className={BTN} {...keepFocus}>
+            <Icon d={NOTE_ICONS.case} size={17} strokeWidth={2} />
+          </PopoverTrigger>
+          <PopoverContent aria-label={TOOLBAR_COPY.caseMenu} className="w-[216px] gap-0.5 p-1.5">
+            {(
+              [
+                ["upper", TOOLBAR_COPY.caseUpper],
+                ["lower", TOOLBAR_COPY.caseLower],
+                ["title", TOOLBAR_COPY.caseTitle],
+              ] as [CaseMode, string][]
+            ).map(([mode, label]) => (
               <button
-                key={label}
+                key={mode}
                 type="button"
-                aria-label={px ? TOOLBAR_COPY.sizeName(px) : TOOLBAR_COPY.sizeDefault}
-                aria-pressed={style.z === px}
-                onClick={() => onFormat("z", px)}
-                className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border-0 bg-transparent px-3 text-left font-semibold text-ink hover:bg-track aria-pressed:bg-selected aria-pressed:text-selected-ink"
-                style={{ fontSize: px ? Math.min(px, 22) : 14 }}
-              >
+                onClick={() => {
+                  onCase(mode);
+                  setCaseOpen(false);
+                }}
+                className="flex min-h-9 w-full cursor-pointer items-center rounded-[10px] border-0 bg-transparent px-3 text-left text-sm font-semibold text-ink hover:bg-track">
                 {label}
               </button>
             ))}

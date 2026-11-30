@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { CELL_SIZE, HEADING_SIZE, TEXT_SIZE, defaultSizeOf, sizesFor, emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -189,5 +189,19 @@ describe("a table of a chosen size", () => {
     const grid = marksSetCell(undefined, [["a"]], 0, 0, bold);
     expect(marksFit(grid, [["a", ""], ["", ""]])).toEqual([[bold, []], [[], []]]);
     expect(marksFit(undefined, [["a"]])).toBeUndefined();
+  });
+});
+
+describe("the sizes of the font size menu", () => {
+  it("each kind of block has its own default size", () => {
+    expect(defaultSizeOf({ k: "p", text: "" })).toBe(TEXT_SIZE);
+    expect(defaultSizeOf({ k: "h", text: "" })).toBe(HEADING_SIZE);
+    expect(defaultSizeOf({ k: "table", rows: [[""]] })).toBe(CELL_SIZE);
+    expect(defaultSizeOf(undefined)).toBe(TEXT_SIZE);
+  });
+  it("the menu lists the usual sizes in order with the default of the block in it", () => {
+    expect(sizesFor({ k: "p", text: "" })).toEqual([12, 14, 16, 18, 20, 24, 32]);
+    expect(sizesFor({ k: "h", text: "" })).toEqual([12, 14, 16, 18, 20, 21, 24, 32]);
+    expect(sizesFor({ k: "table", rows: [[""]] })).toEqual([12, 14, 16, 18, 20, 24, 32]);
   });
 });
