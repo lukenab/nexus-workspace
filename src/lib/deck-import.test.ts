@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerIndex, detectFormat, detectSeparators, fromMcText, MAX_IMPORT_ITEMS, parseImport, splitRecords } from "@/lib/deck-import";
+import { answerIndex, detectFormat, detectSeparators, fromMcText, MAX_IMPORT_ITEMS, parseImport, splitRecords, withoutRepeats } from "@/lib/deck-import";
 
 describe("what shape the text has", () => {
   it("recognises JSON, multiple-choice text, and everything else as terms and definitions", () => {
@@ -128,5 +128,36 @@ describe("JSON", () => {
   it("says what is wrong instead of guessing", () => {
     expect(parseImport('{"nothing":true}').error).toContain("danh sách");
     expect(parseImport('{"nothing":true}').items).toEqual([]);
+  });
+});
+
+describe("the same card twice", () => {
+  const card = (q: string, a: string) => ({ q, a });
+  it("keeps the first and counts the ones left out, in the same order", () => {
+    const r = withoutRepeats([card("dog", "chó"), card("cat", "mèo"), card("dog", "chó"), card("dog", "chó")]);
+    expect(r.items).toEqual([card("dog", "chó"), card("cat", "mèo")]);
+    expect(r.repeated).toBe(2);
+  });
+  it("does not mind capitals or spaces", () => {
+    expect(withoutRepeats([card("Dog ", "Chó"), card("dog", "chó")]).repeated).toBe(1);
+    expect(withoutRepeats([card("a  b", "x"), card("a b", "x")]).repeated).toBe(1);
+  });
+  it("a term with another definition is not a repeat", () => {
+    const r = withoutRepeats([card("bank", "ngân hàng"), card("bank", "bờ sông")]);
+    expect(r.repeated).toBe(0);
+    expect(r.items).toHaveLength(2);
+  });
+  it("a question that comes again with the same right answer is a repeat, with another right answer it is not", () => {
+    const q = (ans: number) => ({ q: "Singleton?", a: ["x", "y"][ans], opts: ["x", "y"], ans });
+    expect(withoutRepeats([q(0), q(0)]).repeated).toBe(1);
+    expect(withoutRepeats([q(0), q(1)]).repeated).toBe(0);
+  });
+  it("finds them in what was read from text", () => {
+    const r = parseImport(["apple", "banana", "apple"].map((w, i) => `${w}\t${["táo", "chuối", "táo"][i]}`).join("\n"));
+    expect(r.items).toHaveLength(3);
+    expect(withoutRepeats(r.items)).toMatchObject({ repeated: 1 });
+  });
+  it("nothing repeated, nothing left out", () => {
+    expect(withoutRepeats([])).toEqual({ items: [], repeated: 0 });
   });
 });

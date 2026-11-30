@@ -137,6 +137,8 @@ export const IMPORT_COPY = {
   more: (n: number) => `và ${n} mục nữa`,
   skipped: (n: number) => `Bỏ qua ${n} dòng không dùng được (thiếu định nghĩa, hoặc câu trắc nghiệm không có đáp án đúng).`,
   truncated: (max: number) => `Chỉ nhập ${max} mục đầu.`,
+  repeated: (n: number) => `${n} mục trùng lặp (cùng thuật ngữ và cùng định nghĩa).`,
+  dropRepeated: "Bỏ các mục trùng, giữ mục đầu tiên",
   nothing: "Chưa có mục nào để nhập.",
   apply: (n: number) => `Nhập ${n} mục`,
   back: "Quay lại",

@@ -247,6 +247,26 @@ export function fromJson(text: string): { kind: ItemKind; items: DraftItem[]; sk
   return { kind, items, skipped, ...(typeof root?.title === "string" ? { title: root.title } : {}) };
 }
 
+/* ---------- the same card twice ---------- */
+
+/** What makes two cards the same: the same term and the same definition (the right answer, for a quiz), whatever the capitals and spaces. */
+const sameCardKey = (it: DraftItem) => [it.q, it.a].map((s) => s.replace(/\s+/g, " ").trim().toLowerCase()).join("\u0000");
+
+/**
+ * The cards without the ones that came before, and how many were left out. The first of the same cards stays, the order is kept.
+ * A term that comes twice with two different definitions is not a repeat: both are kept.
+ */
+export function withoutRepeats(items: DraftItem[]): { items: DraftItem[]; repeated: number } {
+  const seen = new Set<string>();
+  const kept = items.filter((it) => {
+    const key = sameCardKey(it);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { items: kept, repeated: items.length - kept.length };
+}
+
 /* ---------- the whole thing ---------- */
 
 /** Reads pasted or loaded text. With no separators given, the ones that fit the text are used (and returned, so the screen can show them). */
