@@ -16,7 +16,7 @@ src/
     globals.css       # Tailwind + tokens + variants (dark, collapsed, scenic, compact)
   assets/scene/       # city-scene.svg (rendered inline by a Server Component)
   components/
-    shell/            # AppShell, Sidebar, MobileNav, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay, PomodoroChip, NotificationsButton / NotificationsPanel
+    shell/            # AppShell, Sidebar, MobileNav, Topbar, AvatarMenu, ThemeToggle, Toaster, ScenicOverlay, PomodoroChip, SampleChip (the "Dữ liệu mẫu · Xóa" chip of a person who still has the first-sign-in sample data: asks once, then `DELETE /api/sample` through `hooks/use-sample-data.ts`, which fetches the task, note, habit and deck lists again), NotificationsButton / NotificationsPanel
     scene/            # CityScene (server) + SceneLayer (motion level, pauses when the tab is hidden)
     plan/             # Today: reminders, timeline, habits panel
     habits/           # Thói quen: today section, week table, details, edit panel, month calendar, habit ring

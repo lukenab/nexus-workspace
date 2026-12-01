@@ -4,6 +4,7 @@ import { LiveDate } from "@/components/live-date";
 import { AvatarMenu } from "@/components/shell/avatar-menu";
 import { NotificationsButton } from "@/components/shell/notifications-button";
 import { PomodoroChip } from "@/components/shell/pomodoro-chip";
+import { SampleChip } from "@/components/shell/sample-chip";
 import { StreakButton } from "@/components/shell/streak-button";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function Topbar() {
             + Thói quen mới
           </Button>
         )}
+        <SampleChip />
         <PomodoroChip />
         <StreakButton />
         <NotificationsButton />
