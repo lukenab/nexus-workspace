@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IMPORT_COPY, KIND_LABEL } from "@/config/learn";
-import { detectSeparators, parseImport } from "@/lib/deck-import";
+import { detectSeparators, parseImport, withoutRepeats } from "@/lib/deck-import";
 import type { DraftItem, ItemKind } from "@/lib/deck-items";
 import { cn } from "@/lib/utils";
 
@@ -32,12 +32,16 @@ export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Pr
   const [text, setText] = useState("");
   const [between, setBetween] = useState<{ pick: Between; custom: string } | null>(null);
   const [rows, setRows] = useState<{ pick: Rows; custom: string } | null>(null);
+  const [dropRepeats, setDropRepeats] = useState(true);
   const file = useRef<HTMLInputElement>(null);
 
   const detected = useMemo(() => detectSeparators(text), [text]);
   const chosenBetween = between ? (between.pick === "tab" ? "\t" : between.pick === "comma" ? "," : between.custom) : detected.between;
   const chosenRows = rows ? (rows.pick === "newline" ? "\n" : rows.pick === "semicolon" ? ";" : rows.custom) : detected.rows;
-  const result = useMemo(() => parseImport(text, { between: chosenBetween, rows: chosenRows }), [text, chosenBetween, chosenRows]);
+  const parsed = useMemo(() => parseImport(text, { between: chosenBetween, rows: chosenRows }), [text, chosenBetween, chosenRows]);
+  const repeats = useMemo(() => withoutRepeats(parsed.items), [parsed.items]);
+  /** What will be imported: with the repeated cards left out while the box is ticked. */
+  const result = useMemo(() => (dropRepeats ? { ...parsed, items: repeats.items } : parsed), [parsed, repeats, dropRepeats]);
 
   const betweenPick: Between = between?.pick ?? (detected.between === "\t" ? "tab" : detected.between === "," ? "comma" : "custom");
   const rowsPick: Rows = rows?.pick ?? (detected.rows === "\n" ? "newline" : detected.rows === ";" ? "semicolon" : "custom");
@@ -145,6 +149,14 @@ export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Pr
             </ol>
           )}
           {result.items.length > PREVIEW_ROWS && <p className="m-0 text-xs text-muted">{IMPORT_COPY.more(result.items.length - PREVIEW_ROWS)}</p>}
+          {repeats.repeated > 0 && (
+            <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[13px]">
+              <input type="checkbox" checked={dropRepeats} onChange={(e) => setDropRepeats(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+              <span>
+                <span className="font-bold">{IMPORT_COPY.repeated(repeats.repeated)}</span> {IMPORT_COPY.dropRepeated}
+              </span>
+            </label>
+          )}
           {result.skipped > 0 && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.skipped(result.skipped)}</p>}
           {result.truncated && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.truncated(500)}</p>}
         </section>

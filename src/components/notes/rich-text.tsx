@@ -13,8 +13,6 @@ type Props = {
   onChange: (next: TextBlock, caret?: number) => void;
   /** Enter on a phone keyboard, which does not send the key (the keyboard of a computer is handled by onKeyDown). */
   onEnter?: (at: { s: number; e: number }) => void;
-  /** Enter makes a line break inside the text (a table cell) instead of being left to `onKeyDown` (a new block). */
-  enterBreaks?: boolean;
   /** What is pasted, before it is put in as text: true when something else took it (a table cell given data from a spreadsheet). */
   onPasteText?: (text: string) => boolean;
   /** Which cell of a table this is ("row,col"), so the toolbar and the caret can find it. */
@@ -33,7 +31,7 @@ const keyOf = (text: string, marks: Parameters<typeof runsOf>[1]) => JSON.string
  * as text and marks (lib/rich-dom.ts) and given to `onChange`. The page is only drawn again when it differs from the block (a format,
  * going back, a joined block), and then the selection is put back where it was, never while a word is being composed with an input method.
  */
-export function RichText({ block, label, maxLength, onChange, onEnter, enterBreaks, onPasteText, cell, onKeyDown, onBlur, style, className }: Props) {
+export function RichText({ block, label, maxLength, onChange, onEnter, onPasteText, cell, onKeyDown, onBlur, style, className }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
 
@@ -97,10 +95,7 @@ export function RichText({ block, label, maxLength, onChange, onEnter, enterBrea
       onDrop={(e) => e.preventDefault()}
       onBeforeInput={(e) => {
         const type = (e.nativeEvent as InputEvent).inputType;
-        if (type === "insertParagraph" && enterBreaks) {
-          e.preventDefault();
-          insert(e.currentTarget, "\n");
-        } else if (type === "insertParagraph" && onEnter) {
+        if (type === "insertParagraph" && onEnter) {
           e.preventDefault();
           onEnter(getOffsets(e.currentTarget) ?? { s: block.text.length, e: block.text.length });
         } else if (type === "insertLineBreak") {
@@ -109,7 +104,7 @@ export function RichText({ block, label, maxLength, onChange, onEnter, enterBrea
         } else if (type === "historyUndo" || type === "historyRedo") e.preventDefault(); // the note has its own (hooks/use-note-history.ts)
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && (e.shiftKey || enterBreaks) && !e.nativeEvent.isComposing) {
+        if (e.key === "Enter" && e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
           insert(e.currentTarget, "\n");
           return;
