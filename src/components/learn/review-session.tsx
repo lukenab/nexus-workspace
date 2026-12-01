@@ -8,9 +8,10 @@ import { ICONS } from "@/config/icons";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FLASH_COPY, GRADES, LEARN_COPY } from "@/config/learn";
+import { MULTI_COPY } from "@/config/quiz-multi";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
-import type { QuizMode, QuizRun } from "@/lib/quiz-run";
+import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
 import { packFlash, type FlashRun } from "@/lib/flash-save";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
 import { useLearn } from "@/stores/learn-store";
@@ -72,6 +73,8 @@ type Run = {
   flipped: boolean;
   /** Quiz: the option chosen on the current item. */
   picked: number | null;
+  /** A question with several right answers: what is chosen so far (all of it once answered). */
+  picks?: number[];
   right: number;
   /** Items already put back once after "Quên". */
   again: string[];
@@ -121,7 +124,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const rawItem = deck?.items.find((i) => i.id === entry?.itemId);
   // in a round made from cards, a card is asked as a question with its options
   const choice = entry ? session.choices?.[keyOf(entry)] : undefined;
-  const item = rawItem && choice ? { ...rawItem, opts: choice.opts, ans: choice.ans } : rawItem;
+  const item = rawItem && choice ? { ...rawItem, opts: choice.opts, ans: choice.ans, multi: undefined } : rawItem;
 
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
@@ -137,9 +140,9 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
       graded: { ...current.graded, [current.pos]: g },
     };
   };
-  const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null });
+  const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null, picks: [] });
   /** Previous or next card, graded or not (the end of the queue is the result screen). */
-  const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null }));
+  const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null, picks: [] }));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT") return;
     if (e.key === "ArrowRight") go(1);
@@ -148,8 +151,22 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
 
   // Handlers (not state updaters) save the grade, so it is stored exactly once.
   const pickGrade = (g: Grade) => setRun(advance(record(g, run)));
+  const need = item?.multi?.length ?? 1;
+  const picks = run.picks ?? [];
   const pickOption = (i: number) => {
     if (run.picked !== null || !item) return;
+    if (item.multi && need > 1) {
+      // several right answers: choosing again takes it back; the question is answered when the last of them is chosen
+      const now = picks.includes(i) ? picks.filter((x) => x !== i) : [...picks, i];
+      if (now.length < need) {
+        setRun({ ...run, picks: now });
+        return;
+      }
+      const sorted = [...now].sort((a, b) => a - b);
+      const right = sorted.every((x, k) => x === item.multi![k]);
+      setRun({ ...record(right ? 2 : 0, run), picked: sorted[0], picks: sorted });
+      return;
+    }
     setRun({ ...record(i === item.ans ? 2 : 0, run), picked: i });
   };
 
@@ -157,7 +174,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   // a card is wide like a card on a table; a question and the result stay narrower
   const wide = !done && item !== undefined && !isQuiz;
   const answered = run.picked !== null;
-  const wasRight = item !== undefined && run.picked === item.ans;
+  const wasRight = item !== undefined && slotRight({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks });
   const lastQuestion = run.pos + 1 >= run.queue.length;
 
   return (
@@ -266,9 +283,14 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
             <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
             <div className="text-[19px] leading-snug font-bold">{item.q}</div>
           </div>
+          {need > 1 && !answered && (
+            <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
+              {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(picks.length, need)}
+            </p>
+          )}
           <div role="group" aria-label="Các đáp án" className="flex flex-col gap-2">
             {item.opts.map((text, i) => {
-              const state = !answered ? "idle" : i === item.ans ? "right" : i === run.picked ? "wrong" : "idle";
+              const state = answered ? optionState({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks }, i) : picks.includes(i) ? "picked" : "idle";
               return (
                 <button key={i} type="button" className="lr-choice" data-state={state} disabled={answered} onClick={() => pickOption(i)}>
                   <b aria-hidden="true">{LETTERS[i]}</b>
@@ -289,7 +311,8 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
                     : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
                 }
               >
-                <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong> {item.ex}
+                <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong>
+                {item.multi && !wasRight && ` ${MULTI_COPY.correctWere(item.multi.map((i) => LETTERS[i]).join(", "))}`} {item.ex}
               </div>
               <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun(advance(run))}>
                 {lastQuestion ? "Xem kết quả" : "Câu tiếp"}

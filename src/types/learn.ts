@@ -12,6 +12,8 @@ export type LearnItem = {
   /** Quiz only: the options, which one is right, and why. */
   opts?: string[];
   ans?: number;
+  /** A question with two or more right answers: all their positions in `opts`, in order (`ans` is the first). Absent for one right answer. */
+  multi?: number[];
   ex?: string;
   /** Spaced repetition: ease factor, current interval in days, and the day (see `learnDay`) it is due. */
   ease: number;

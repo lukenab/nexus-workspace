@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { MULTI_COPY } from "@/config/quiz-multi";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjectList } from "@/hooks/use-subjects";
 import { blankRow, buildItems, MAX_OPTIONS, MIN_OPTIONS, rowFromDraft, rowFromItem, rowIsEmpty, type EditRow, type Problem } from "@/lib/deck-edit";
@@ -187,16 +188,36 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                     {quiz ? (
                       <div className="flex flex-col gap-2.5">
                         <textarea aria-label={`${EDIT_COPY.question} ${n}`} placeholder={EDIT_COPY.question} value={r.q} rows={2} onChange={(e) => patch(r.key, { q: e.target.value })} className={AREA} />
+                        <label className="flex min-h-9 cursor-pointer items-center gap-2 self-start text-[13px] font-bold">
+                          <input
+                            type="checkbox"
+                            aria-label={`${MULTI_COPY.toggle} (mục ${n})`}
+                            checked={r.multi !== null}
+                            onChange={(e) => patch(r.key, e.target.checked ? { multi: [r.ans] } : { multi: null, ans: r.multi?.[0] ?? 0 })}
+                            className="size-4 accent-[var(--accent)]"
+                          />
+                          {MULTI_COPY.toggle}
+                        </label>
                         <ul className="m-0 flex list-none flex-col gap-2 p-0">
                           {r.opts.map((o, k) => (
                             <li key={k} className="flex items-center gap-2">
-                              <input type="radio" name={`right-${r.key}`} aria-label={`${EDIT_COPY.rightOption(k + 1)} (mục ${n})`} checked={r.ans === k} onChange={() => patch(r.key, { ans: k })} className="size-5 shrink-0 accent-[var(--accent)]" />
+                              {r.multi ? (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${EDIT_COPY.rightOption(k + 1)} (mục ${n})`}
+                                  checked={r.multi.includes(k)}
+                                  onChange={() => patch(r.key, { multi: r.multi!.includes(k) ? r.multi!.filter((x) => x !== k) : [...r.multi!, k].sort((a, b) => a - b) })}
+                                  className="size-5 shrink-0 accent-[var(--accent)]"
+                                />
+                              ) : (
+                                <input type="radio" name={`right-${r.key}`} aria-label={`${EDIT_COPY.rightOption(k + 1)} (mục ${n})`} checked={r.ans === k} onChange={() => patch(r.key, { ans: k })} className="size-5 shrink-0 accent-[var(--accent)]" />
+                              )}
                               <input aria-label={`${EDIT_COPY.option(k + 1)} (mục ${n})`} placeholder={EDIT_COPY.option(k + 1)} value={o} onChange={(e) => patch(r.key, { opts: r.opts.map((x, j) => (j === k ? e.target.value : x)) })} className={FIELD} />
                               {r.opts.length > MIN_OPTIONS && (
                                 <button
                                   type="button"
                                   aria-label={`${EDIT_COPY.removeOption(k + 1)} (mục ${n})`}
-                                  onClick={() => patch(r.key, { opts: r.opts.filter((_, j) => j !== k), ans: r.ans === k ? 0 : r.ans > k ? r.ans - 1 : r.ans })}
+                                  onClick={() => patch(r.key, { opts: r.opts.filter((_, j) => j !== k), ans: r.ans === k ? 0 : r.ans > k ? r.ans - 1 : r.ans, ...(r.multi ? { multi: r.multi.filter((x) => x !== k).map((x) => (x > k ? x - 1 : x)) } : {}) })}
                                   className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink"
                                 >
                                   <Icon d={ICONS.minus} size={16} />

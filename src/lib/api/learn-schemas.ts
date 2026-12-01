@@ -9,13 +9,17 @@ export const itemFields = {
   a: z.string().max(4000),
   opts: z.array(z.string().max(500)).min(2).max(8).optional(),
   ans: z.number().int().min(0).max(7).optional(),
+  /** Two or more right answers (their positions, in order, the first is `ans`); in a change, `[]` goes back to one. */
+  multi: z.array(z.number().int().min(0).max(7)).max(8).optional(),
   ex: z.string().max(4000).optional(),
   ease: z.number().min(1.3).max(10),
   ivl: z.number().int().min(0).max(36_500),
   dueDate: day,
 };
-const itemRules = (i: { ans?: number; opts?: string[] }) => i.ans === undefined || (i.opts !== undefined && i.ans < i.opts.length);
-const itemRuleMessage = { message: "Đáp án đúng phải là một trong các phương án.", path: ["ans"] };
+const itemRules = (i: { ans?: number; opts?: string[]; multi?: number[] }) =>
+  (i.ans === undefined || (i.opts !== undefined && i.ans < i.opts.length)) &&
+  (!i.multi || i.multi.length === 0 || (i.opts !== undefined && i.multi.length >= 2 && i.multi[0] === i.ans && i.multi.every((x, k) => x < i.opts!.length && (k === 0 || x > i.multi![k - 1]))));
+const itemRuleMessage = { message: "Đáp án đúng phải là các phương án có thật, khác nhau và theo thứ tự.", path: ["ans"] };
 const item = z.object({ id: z.uuid().optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
 /** An item of an import: its old id (whatever the browser used) is not kept, the server makes a new one. */
 const importItem = z.object({ id: z.string().max(80).optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
@@ -34,7 +38,7 @@ export const addItemBody = z.object({ id: z.uuid().optional(), ...itemFields }).
 
 /** A change to what is written on an item. `ex: ""` takes the explanation away. Where it is in the schedule is changed by another route (PUT). */
 export const patchItemBody = z
-  .object({ q: itemFields.q.optional(), a: itemFields.a.optional(), opts: itemFields.opts, ans: itemFields.ans, ex: itemFields.ex })
+  .object({ q: itemFields.q.optional(), a: itemFields.a.optional(), opts: itemFields.opts, ans: itemFields.ans, multi: itemFields.multi, ex: itemFields.ex })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
 export const patchDeckBody = z

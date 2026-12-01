@@ -17,6 +17,7 @@ export const itemFromServer = (s: ServerItem): LearnItem => ({
   a: s.a,
   ...(s.opts ? { opts: [...s.opts] } : {}),
   ...(s.ans !== undefined ? { ans: s.ans } : {}),
+  ...(s.multi && s.multi.length >= 2 ? { multi: [...s.multi] } : {}),
   ...(s.ex ? { ex: s.ex } : {}),
   ease: s.ease,
   ivl: s.ivl,
@@ -29,6 +30,7 @@ export const itemToServer = (i: LearnItem): ServerItem => ({
   a: i.a,
   ...(i.opts ? { opts: [...i.opts] } : {}),
   ...(i.ans !== undefined ? { ans: i.ans } : {}),
+  ...(i.multi && i.multi.length >= 2 ? { multi: [...i.multi] } : {}),
   ...(i.ex ? { ex: i.ex } : {}),
   ease: i.ease,
   ivl: i.ivl,
@@ -68,8 +70,8 @@ const LAST_AT_SLACK_MS = 5 * 60_000;
 const stateOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}`;
 
 /** What is written on an item: compared to see what to send when somebody edits a card or a question. */
-const CONTENT_KEYS = ["q", "a", "opts", "ans", "ex"] as const;
-const contentOf = (i: LearnItem) => ({ q: i.q, a: i.a, opts: i.opts ?? null, ans: i.ans ?? null, ex: i.ex ?? "" });
+const CONTENT_KEYS = ["q", "a", "opts", "ans", "multi", "ex"] as const;
+const contentOf = (i: LearnItem) => ({ q: i.q, a: i.a, opts: i.opts ?? null, ans: i.ans ?? null, multi: i.multi ?? null, ex: i.ex ?? "" });
 const contentKey = (i: LearnItem) => JSON.stringify(contentOf(i));
 /** The fields that differ, as the PATCH route takes them (an explanation taken away is ""; options never go away, a deck keeps its kind). */
 function contentPatch(now: LearnItem, was: LearnItem): Partial<ItemContent> {
@@ -80,6 +82,7 @@ function contentPatch(now: LearnItem, was: LearnItem): Partial<ItemContent> {
     if (JSON.stringify(n[key]) === JSON.stringify(w[key])) continue;
     if (key === "opts" && n.opts) out.opts = n.opts;
     else if (key === "ans" && n.ans !== null) out.ans = n.ans;
+    else if (key === "multi") out.multi = n.multi ?? [];
     else if (key === "q" || key === "a" || key === "ex") out[key] = n[key];
   }
   return out;
@@ -214,10 +217,12 @@ export function mergeDecks(base: Map<string, Deck>, local: Deck[], server: Deck[
           const pickc = <K extends keyof typeof lc>(k: K) => (JSON.stringify(lc[k]) !== JSON.stringify(bc[k]) ? lc[k] : sc[k]);
           const opts = pickc("opts");
           const ans = pickc("ans");
+          const multi = pickc("multi");
           const ex = pickc("ex");
-          out = { ...out, q: pickc("q") as string, a: pickc("a") as string, ...(opts ? { opts: opts as string[] } : {}), ...(ans !== null ? { ans: ans as number } : {}), ...(ex ? { ex: ex as string } : {}) };
+          out = { ...out, q: pickc("q") as string, a: pickc("a") as string, ...(opts ? { opts: opts as string[] } : {}), ...(ans !== null ? { ans: ans as number } : {}), ...(multi ? { multi: multi as number[] } : {}), ...(ex ? { ex: ex as string } : {}) };
           if (!opts) delete out.opts;
           if (ans === null) delete out.ans;
+          if (!multi) delete out.multi;
           if (!ex) delete out.ex;
         }
         if (stateOf(li) !== stateOf(bi)) out = { ...out, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay };

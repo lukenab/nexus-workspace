@@ -53,7 +53,7 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
       itemCount = items.length;
       payload = {
         kind: deck.kind === "quiz" ? "quiz" : "cards",
-        items: items.map((i) => ({ q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
+        items: items.map((i) => ({ q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.answerIndexes && i.answerIndexes.length >= 2 ? { multi: i.answerIndexes } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
       };
     } else {
       const [note] = await tx.select().from(notes).where(and(eq(notes.id, input.sourceId), eq(notes.userId, senderId), sql`${notes.deletedAt} is null`));
@@ -108,7 +108,7 @@ export async function acceptShare(db: Db, userId: string, id: string, now: Date 
       const [deck] = await tx.insert(decks).values({ userId, subjectId: null, title: share.title.slice(0, 300), kind }).returning({ id: decks.id });
       const today = welcomeDay(now);
       await tx.insert(deckItems).values(
-        items.map((i, position) => ({ userId, deckId: deck.id, position, question: i.q, answer: i.a, options: i.opts ?? null, answerIndex: i.ans ?? null, explanation: i.ex ?? null, ease: 2.5, intervalDays: 0, dueDate: today })),
+        items.map((i, position) => ({ userId, deckId: deck.id, position, question: i.q, answer: i.a, options: i.opts ?? null, answerIndex: i.ans ?? null, answerIndexes: i.multi ?? null, explanation: i.ex ?? null, ease: 2.5, intervalDays: 0, dueDate: today })),
       );
       made = { kind: "deck", id: deck.id };
     } else {

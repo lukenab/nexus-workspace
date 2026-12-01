@@ -11,6 +11,9 @@ import type { Grade } from "@/types/learn";
  * What goes to the schedule of the cards (Commit) is one result per card per round: right at the first try = Nhớ; wrong at the
  * first try and then cleared = Khó; wrong and not cleared when the round is left = Quên. The answers in between are not graded again.
  *
+ * A question can have two or more right answers (`multi`): it is answered once all of them are chosen (as many as there are right ones), and it
+ * is right only when the choice is exactly them. Until then the person may change what they chose; nothing is shown and nothing is graded.
+ *
  * The questions are `slots`: one place in the order for each time a card is asked. You can go back to the ones answered (to look,
  * not to change), skip one (it goes to the end) and jump to one you already answered.
  */
@@ -29,11 +32,27 @@ export type QuizSlot = {
   ans: number;
   /** The question when it is not the card's own (a round asked the other way round); null = the card's. */
   q: string | null;
-  /** The option chosen, null = not answered. */
+  /** Two or more right answers: all their positions, in order (`ans` is the first). Absent for one. */
+  multi?: number[];
+  /** The option chosen, null = not answered. With several right answers: the first of the ones chosen (they are all in `picks`). */
   picked: number | null;
+  /** A question with several right answers: what was chosen, in order, once it is answered. */
+  picks?: number[];
 };
 
-export type QuizSource = { deckId: string; itemId: string; opts: string[]; ans: number; q?: string | null };
+export type QuizSource = { deckId: string; itemId: string; opts: string[]; ans: number; multi?: number[]; q?: string | null };
+
+/** How many options have to be chosen to answer the question (1, or the number of right ones). */
+export const needed = (slot: Pick<QuizSlot, "multi">) => slot.multi?.length ?? 1;
+const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
+/** The question is answered and was answered right. */
+export const slotRight = (slot: Pick<QuizSlot, "ans" | "multi" | "picked" | "picks">) => slot.picked !== null && (slot.multi ? sameSet(slot.picks ?? [], slot.multi) : slot.picked === slot.ans);
+/** What an option looks like once the question is answered: a right one (also one that was missed), one chosen that is wrong, or neither; "idle" before. */
+export function optionState(slot: Pick<QuizSlot, "ans" | "multi" | "picked" | "picks">, i: number): "idle" | "right" | "wrong" {
+  if (slot.picked === null) return "idle";
+  if (slot.multi) return slot.multi.includes(i) ? "right" : (slot.picks ?? []).includes(i) ? "wrong" : "idle";
+  return i === slot.ans ? "right" : i === slot.picked ? "wrong" : "idle";
+}
 
 type ItemState = { asked: number; first: "right" | "wrong" | null; need: number; done: boolean };
 
@@ -51,11 +70,15 @@ export type Commit = { deckId: string; itemId: string; grade: Grade };
 
 const keyOf = (s: { deckId: string; itemId: string }) => `${s.deckId}/${s.itemId}`;
 
-function shuffledOptions(opts: string[], ans: number, rng: () => number): { opts: string[]; ans: number } {
+function shuffledOptions(opts: string[], ans: number, multi: number[] | undefined, rng: () => number): { opts: string[]; ans: number; multi?: number[] } {
   const order = opts.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (multi) {
+    const right = multi.map((m) => order.indexOf(m)).sort((x, y) => x - y);
+    return { opts: order.map((i) => opts[i]), ans: right[0], multi: right };
   }
   return { opts: order.map((i) => opts[i]), ans: order.indexOf(ans) };
 }
@@ -67,7 +90,7 @@ export function startRun(sources: QuizSource[], mode: QuizMode, reshuffle: boole
     const key = keyOf(s);
     if (items[key]) continue; // a card is asked once to begin with
     items[key] = { asked: 0, first: null, need: 0, done: false };
-    slots.push({ id: slots.length, deckId: s.deckId, itemId: s.itemId, opts: s.opts, ans: s.ans, q: s.q ?? null, picked: null });
+    slots.push({ id: slots.length, deckId: s.deckId, itemId: s.itemId, opts: s.opts, ans: s.ans, ...(s.multi && s.multi.length >= 2 ? { multi: s.multi } : {}), q: s.q ?? null, picked: null });
   }
   return { mode, reshuffle, slots, pos: 0, nextId: slots.length, items };
 }
@@ -130,11 +153,15 @@ export function jump(run: QuizRun, to: number): QuizRun {
   return { ...run, pos: to };
 }
 
-/** Answers the current question (once): the new state and what to put in the schedule of the cards. */
-export function answer(run: QuizRun, option: number, rng: () => number = Math.random): { run: QuizRun; commits: Commit[] } {
+/**
+ * Answers the current question (once): the new state and what to put in the schedule of the cards. With several right answers `option` is the
+ * list of everything chosen, which must be exactly as many as there are right ones (nothing happens until it is).
+ */
+export function answer(run: QuizRun, option: number | number[], rng: () => number = Math.random): { run: QuizRun; commits: Commit[] } {
   const slot = run.slots[run.pos];
-  if (!slot || slot.picked !== null || option < 0 || option >= slot.opts.length) return { run, commits: [] };
-  const right = option === slot.ans;
+  const chosen = (Array.isArray(option) ? [...new Set(option)] : [option]).sort((x, y) => x - y);
+  if (!slot || slot.picked !== null || chosen.length !== needed(slot) || chosen.some((o) => !Number.isInteger(o) || o < 0 || o >= slot.opts.length) || (Array.isArray(option) && !slot.multi && option.length !== 1)) return { run, commits: [] };
+  const right = slot.multi ? sameSet(chosen, slot.multi) : chosen[0] === slot.ans;
   const key = keyOf(slot);
   const st: ItemState = { ...run.items[key] };
   const commits: Commit[] = [];
@@ -167,13 +194,13 @@ export function answer(run: QuizRun, option: number, rng: () => number = Math.ra
     again = true;
   }
 
-  const slots = run.slots.map((s, i) => (i === run.pos ? { ...s, picked: option } : s));
+  const slots = run.slots.map((s, i) => (i === run.pos ? { ...s, picked: chosen[0], ...(slot.multi ? { picks: chosen } : {}) } : s));
   let nextId = run.nextId;
   if (again) {
     // in a "quick" round the card comes back at the end; in a "spaced" one after SPACING other questions (at the end if fewer are left)
     const at = run.mode === "quick" ? slots.length : Math.min(slots.length, run.pos + 1 + SPACING);
-    const options = run.reshuffle ? shuffledOptions(slot.opts, slot.ans, rng) : { opts: slot.opts, ans: slot.ans };
-    slots.splice(at, 0, { id: nextId++, deckId: slot.deckId, itemId: slot.itemId, opts: options.opts, ans: options.ans, q: slot.q, picked: null });
+    const options: { opts: string[]; ans: number; multi?: number[] } = run.reshuffle ? shuffledOptions(slot.opts, slot.ans, slot.multi, rng) : { opts: slot.opts, ans: slot.ans, multi: slot.multi };
+    slots.splice(at, 0, { id: nextId++, deckId: slot.deckId, itemId: slot.itemId, opts: options.opts, ans: options.ans, ...(options.multi ? { multi: options.multi } : {}), q: slot.q, picked: null });
   }
   return { run: { ...run, slots, nextId, items: { ...run.items, [key]: st } }, commits };
 }

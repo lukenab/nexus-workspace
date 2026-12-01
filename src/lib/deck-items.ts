@@ -5,7 +5,8 @@ import { z } from "zod";
  * `checkItem` takes what was given (any shape) and returns the clean item, or null when it cannot be used.
  */
 
-export type DraftItem = { q: string; a: string; ex?: string; src?: string; opts?: string[]; ans?: number };
+/** `multi` is a question with two or more right answers: all of their positions in `opts`, in order (`ans` is the first of them, and `a` their texts joined). */
+export type DraftItem = { q: string; a: string; ex?: string; src?: string; opts?: string[]; ans?: number; multi?: number[] };
 export type ItemKind = "cards" | "quiz";
 
 export type Limits = { q: number; a: number; opt: number; ex: number; src: number; minOpts: number; maxOpts: number };
@@ -28,12 +29,16 @@ export function checkItem(kind: ItemKind, raw: unknown, limits: Limits, opts: { 
   const m = opts.multiline ?? false;
   if (kind === "quiz") {
     const parsed = z
-      .object({ q: text(limits.q, m), opts: z.array(text(limits.opt, false)).min(limits.minOpts).max(limits.maxOpts), ans: z.number().int().min(0), ex: optionalText(limits.ex, m), src: optionalText(limits.src, false) })
+      .object({ q: text(limits.q, m), opts: z.array(text(limits.opt, false)).min(limits.minOpts).max(limits.maxOpts), ans: z.number().int().min(0), multi: z.array(z.number().int().min(0)).max(8).optional().catch(undefined), ex: optionalText(limits.ex, m), src: optionalText(limits.src, false) })
       .safeParse(raw);
     if (!parsed.success) return null;
     const { q, opts: options, ans, ex, src } = parsed.data;
     if (ans >= options.length || new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
-    return { q, a: options[ans], opts: options, ans, ...(ex ? { ex } : {}), ...(src ? { src } : {}) };
+    // two or more right answers: each one is an option, none twice; one right answer is an ordinary question
+    const right = [...new Set(parsed.data.multi ?? [])].sort((x, y) => x - y);
+    if (right.some((i) => i >= options.length)) return null;
+    if (right.length >= 2) return { q, a: right.map((i) => options[i]).join("; "), opts: options, ans: right[0], multi: right, ...(ex ? { ex } : {}), ...(src ? { src } : {}) };
+    return { q, a: options[right.length === 1 ? right[0] : ans], opts: options, ans: right.length === 1 ? right[0] : ans, ...(ex ? { ex } : {}), ...(src ? { src } : {}) };
   }
   const parsed = z.object({ q: text(limits.q, m), a: text(limits.a, m), ex: optionalText(limits.ex, m), src: optionalText(limits.src, false) }).safeParse(raw);
   if (!parsed.success) return null;

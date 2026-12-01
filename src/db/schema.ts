@@ -348,6 +348,8 @@ export const deckItems = pgTable(
     /** Quiz only: the options, which one is right, and why. */
     options: jsonb("options").$type<string[] | null>(),
     answerIndex: integer("answer_index"),
+    /** Quiz only: when two or more options are right, the positions of all of them (in order, `answer_index` is the first); null for one right answer. */
+    answerIndexes: smallint("answer_indexes").array(),
     explanation: text("explanation"),
     ease: doublePrecision("ease").notNull().default(2.5),
     intervalDays: integer("interval_days").notNull().default(0),
@@ -360,6 +362,7 @@ export const deckItems = pgTable(
     index("deck_items_user_idx").on(t.userId),
     index("deck_items_deck_idx").on(t.userId, t.deckId),
     check("deck_items_interval_check", sql`${t.intervalDays} between 0 and 36500`),
+    check("deck_items_answer_indexes_check", sql`${t.answerIndexes} is null or cardinality(${t.answerIndexes}) between 2 and 8`),
   ],
 );
 
