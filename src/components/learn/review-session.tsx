@@ -5,7 +5,6 @@ import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
-import { cn } from "@/lib/utils";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FLASH_COPY, GRADES, LEARN_COPY } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
@@ -171,155 +170,175 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   };
 
   const isQuiz = Boolean(item?.opts);
-  // a card is wide like a card on a table; a question and the result stay narrower
-  const wide = !done && item !== undefined && !isQuiz;
   const answered = run.picked !== null;
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  // after an answer the explanation is brought into view and the focus goes to the button that goes on, so Enter does it
+  useEffect(() => {
+    if (!answered) return;
+    feedback.current?.scrollIntoView({ block: "nearest" });
+    nextRef.current?.focus({ preventScroll: true });
+  }, [answered, run.pos]);
   const wasRight = item !== undefined && slotRight({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks });
   const lastQuestion = run.pos + 1 >= run.queue.length;
 
   return (
-    <DialogContent aria-describedby={undefined} onKeyDown={onKey} className={cn("gap-4 p-[22px_22px_22px]", wide ? "w-[min(780px,calc(100%-32px))]" : "w-[min(580px,calc(100%-32px))]")}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
-          <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
+    <DialogContent
+      aria-describedby={undefined}
+      onKeyDown={onKey}
+      className="h-[min(820px,calc(100dvh-24px))] w-[min(960px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+    >
+      <header className="flex flex-col gap-3 px-[22px] pt-5 pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
+            <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
+          </div>
+          <DialogCloseButton className="size-11" />
         </div>
-        <DialogCloseButton className="size-11" />
-      </div>
-      <div
-        role="progressbar"
-        aria-label="Tiến độ phiên học"
-        aria-valuemin={0}
-        aria-valuemax={run.queue.length}
-        aria-valuenow={Math.min(run.pos, run.queue.length)}
-        className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
-      >
-        <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(Math.min(run.pos, run.queue.length) / Math.max(1, run.queue.length)) * 100}%` }} />
-      </div>
-
-      {done && (
-        <div className="flex flex-col items-center gap-2.5 pt-5 pb-1 text-center">
-          <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
-          <div className="text-[22px] font-extrabold">{LEARN_COPY.sessionDone}</div>
-          <p className="m-0 text-sm text-muted">{LEARN_COPY.sessionDoneSub(total, run.right)}</p>
-          <Button variant="primary" className="mt-1.5 min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
-            Xong
-          </Button>
+        <div
+          role="progressbar"
+          aria-label="Tiến độ phiên học"
+          aria-valuemin={0}
+          aria-valuemax={run.queue.length}
+          aria-valuenow={Math.min(run.pos, run.queue.length)}
+          className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
+        >
+          <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(Math.min(run.pos, run.queue.length) / Math.max(1, run.queue.length)) * 100}%` }} />
         </div>
-      )}
+      </header>
 
-      {!done && item && !isQuiz && (
-        <>
-          {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. */}
-          <div className="[perspective:1400px]">
-            <button
-              key={run.pos}
-              type="button"
-              autoFocus
-              data-flipped={run.flipped}
-              aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
-              onClick={() => setRun({ ...run, flipped: !run.flipped })}
-              className="relative block aspect-[16/9] max-h-[min(390px,50dvh)] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
-            >
-              <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
-                <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
-                <span className="text-[22px] leading-snug font-bold whitespace-pre-line">{item.q}</span>
-              </span>
-              <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
-                <span className="text-[19px] leading-normal whitespace-pre-line">{item.a}</span>
-                {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
-              </span>
-            </button>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-card-line px-[22px] py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {done && (
+          <div className="my-auto flex flex-col items-center gap-2.5 pb-1 text-center">
+            <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
+            <div className="text-[22px] font-extrabold">{LEARN_COPY.sessionDone}</div>
+            <p className="m-0 text-sm text-muted">{LEARN_COPY.sessionDoneSub(total, run.right)}</p>
+            <Button variant="primary" className="mt-1.5 min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
+              Xong
+            </Button>
           </div>
+        )}
 
-          <div className="flex items-center justify-center gap-4">
-            <button
-              type="button"
-              aria-label="Thẻ trước"
-              title="Thẻ trước (←)"
-              disabled={run.pos === 0}
-              onClick={() => go(-1)}
-              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-card"
-            >
-              <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
-            </button>
-            <span className="min-w-24 text-center text-sm font-bold tabular-nums">
-              {run.pos + 1} / {run.queue.length}
-            </span>
-            <button
-              type="button"
-              aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
-              title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
-              onClick={() => go(1)}
-              className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"
-            >
-              <Icon d={ICONS.chevronRight} size={22} strokeWidth={2.2} />
-            </button>
-          </div>
-
-          <div className="flex min-h-[64px] items-center justify-center">
-            {run.graded[run.pos] !== undefined ? (
-              <p className="m-0 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
-            ) : run.flipped ? (
-              <div role="group" aria-label="Bạn nhớ được mức nào" className="grid w-full grid-cols-4 gap-2">
-                {GRADES.map((g) => (
-                  <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
-                    <span>{g.label}</span>
-                    <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="m-0 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
-            )}
-          </div>
-        </>
-      )}
-
-      {!done && item && isQuiz && item.opts && (
-        <>
-          <div className="flex flex-col gap-2 rounded-[18px] border border-card-line bg-card px-[22px] py-5">
-            <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
-            <div className="text-[19px] leading-snug font-bold">{item.q}</div>
-          </div>
-          {need > 1 && !answered && (
-            <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
-              {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(picks.length, need)}
-            </p>
-          )}
-          <div role="group" aria-label="Các đáp án" className="flex flex-col gap-2">
-            {item.opts.map((text, i) => {
-              const state = answered ? optionState({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks }, i) : picks.includes(i) ? "picked" : "idle";
-              return (
-                <button key={i} type="button" className="lr-choice" data-state={state} disabled={answered} onClick={() => pickOption(i)}>
-                  <b aria-hidden="true">{LETTERS[i]}</b>
-                  <span className="min-w-0 flex-1">{text}</span>
-                  {state === "right" && <span className="sr-only">Đáp án đúng</span>}
-                  {state === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
-                </button>
-              );
-            })}
-          </div>
-          {answered && (
-            <>
-              <div
-                role="status"
-                className={
-                  wasRight
-                    ? "rounded-[14px] border border-[rgba(47,143,85,.45)] bg-[rgba(47,143,85,.14)] px-3.5 py-3 text-sm leading-normal"
-                    : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
-                }
+        {!done && item && !isQuiz && (
+          <>
+            {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. */}
+            <div className="[perspective:1400px]">
+              <button
+                key={run.pos}
+                type="button"
+                autoFocus
+                data-flipped={run.flipped}
+                aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
+                onClick={() => setRun({ ...run, flipped: !run.flipped })}
+                className="relative block aspect-[16/9] max-h-[min(390px,50dvh)] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
               >
-                <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong>
-                {item.multi && !wasRight && ` ${MULTI_COPY.correctWere(item.multi.map((i) => LETTERS[i]).join(", "))}`} {item.ex}
-              </div>
-              <Button variant="primary" className="min-h-12 text-[15px]" autoFocus onClick={() => setRun(advance(run))}>
-                {lastQuestion ? "Xem kết quả" : "Câu tiếp"}
-              </Button>
-            </>
-          )}
-        </>
+                <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
+                  <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
+                  <span className="text-[22px] leading-snug font-bold whitespace-pre-line">{item.q}</span>
+                </span>
+                <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                  <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
+                  <span className="text-[19px] leading-normal whitespace-pre-line">{item.a}</span>
+                  {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center gap-4">
+              <button
+                type="button"
+                aria-label="Thẻ trước"
+                title="Thẻ trước (←)"
+                disabled={run.pos === 0}
+                onClick={() => go(-1)}
+                className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-card"
+              >
+                <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
+              </button>
+              <span className="min-w-24 text-center text-sm font-bold tabular-nums">
+                {run.pos + 1} / {run.queue.length}
+              </span>
+              <button
+                type="button"
+                aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
+                title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
+                onClick={() => go(1)}
+                className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"
+              >
+                <Icon d={ICONS.chevronRight} size={22} strokeWidth={2.2} />
+              </button>
+            </div>
+
+            <div className="flex min-h-[64px] items-center justify-center">
+              {run.graded[run.pos] !== undefined ? (
+                <p className="m-0 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
+              ) : run.flipped ? (
+                <div role="group" aria-label="Bạn nhớ được mức nào" className="grid w-full grid-cols-4 gap-2">
+                  {GRADES.map((g) => (
+                    <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
+                      <span>{g.label}</span>
+                      <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="m-0 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
+              )}
+            </div>
+          </>
+        )}
+
+        {!done && item && isQuiz && item.opts && (
+          <>
+            <div className="flex flex-col gap-2 rounded-[18px] border border-card-line bg-card px-[22px] py-5">
+              <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
+              <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{item.q}</div>
+            </div>
+            {need > 1 && !answered && (
+              <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
+                {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(picks.length, need)}
+              </p>
+            )}
+            <div role="group" aria-label="Các đáp án" className="flex flex-col gap-2">
+              {item.opts.map((text, i) => {
+                const state = answered ? optionState({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks }, i) : picks.includes(i) ? "picked" : "idle";
+                return (
+                  <button key={i} type="button" className="lr-choice" data-state={state} disabled={answered} onClick={() => pickOption(i)}>
+                    <b aria-hidden="true">{LETTERS[i]}</b>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text}</span>
+                    {state === "right" && <span className="sr-only">Đáp án đúng</span>}
+                    {state === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {answered && (
+              <>
+                <div
+                  ref={feedback}
+                  role="status"
+                  className={
+                    wasRight
+                      ? "rounded-[14px] border border-[rgba(47,143,85,.45)] bg-[rgba(47,143,85,.14)] px-3.5 py-3 text-sm leading-normal"
+                      : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
+                  }
+                >
+                  <strong>{wasRight ? LEARN_COPY.right : LEARN_COPY.wrong}</strong>
+                  {item.multi && !wasRight && ` ${MULTI_COPY.correctWere(item.multi.map((i) => LETTERS[i]).join(", "))}`} {item.ex}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      {!done && item && isQuiz && (
+        <footer className="flex items-center justify-end gap-2 px-[22px] py-3">
+          <Button ref={nextRef} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} onClick={() => setRun(advance(run))}>
+            {lastQuestion ? "Xem kết quả" : "Câu tiếp"}
+          </Button>
+        </footer>
       )}
     </DialogContent>
   );
