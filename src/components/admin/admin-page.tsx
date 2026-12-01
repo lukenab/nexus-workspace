@@ -85,9 +85,10 @@ export function AdminPage() {
                   <li key={p.email} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                     <div className="min-w-0 flex-[1_1_240px]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 truncate text-sm font-bold">{p.email}</span>
+                        <span className="min-w-0 truncate text-sm font-bold">{p.name || p.email}</span>
                         {isOwner && <span className="rounded-pill bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">{ADMIN_COPY.owner}</span>}
                       </div>
+                      {p.name && <div className="mt-0.5 truncate text-[13px] text-muted">{p.email}</div>}
                       {p.note && <div className="mt-0.5 truncate text-[13px] text-muted">{p.note}</div>}
                     </div>
                     <div className="text-[13px] whitespace-nowrap">
