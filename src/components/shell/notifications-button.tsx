@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ICONS } from "@/config/icons";
 import { NOTICE_COPY } from "@/config/notifications";
 import { useBell } from "@/hooks/use-notices";
+import { useIncomingShares } from "@/hooks/use-shares";
 import { useNotifications } from "@/stores/notifications-store";
 
 /**
@@ -15,13 +16,15 @@ import { useNotifications } from "@/stores/notifications-store";
  */
 export function NotificationsButton() {
   const bell = useBell();
+  const shares = useIncomingShares();
   const markRead = useNotifications((s) => s.markRead);
   const [open, setOpen] = useState(false);
 
   // Keeps the bar from shifting when the saved data arrives.
   if (!bell) return <span aria-hidden="true" className="size-11" />;
 
-  const label = bell.unreadAll > 0 ? `${NOTICE_COPY.button}, ${bell.unreadAll} chưa đọc` : NOTICE_COPY.button;
+  const unread = bell.unreadAll + shares.length;
+  const label = unread > 0 ? `${NOTICE_COPY.button}, ${unread} chưa đọc` : NOTICE_COPY.button;
 
   return (
     <Popover
@@ -39,12 +42,12 @@ export function NotificationsButton() {
         className="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6f78]"
       >
         <Icon d={ICONS.bellRing} size={20} />
-        {bell.unreadActions > 0 && (
+        {(bell.unreadActions > 0 || shares.length > 0) && (
           <span aria-hidden="true" data-testid="bell-dot" className="absolute top-[7px] right-[8px] size-[10px] rounded-full bg-(--dot-overdue) shadow-[0_0_0_2px_var(--panel-dense)]" />
         )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(420px,calc(100vw-24px))] max-h-[min(80dvh,680px)] gap-0 overflow-y-auto p-0">
-        <NotificationsPanel bell={bell} onLeave={() => setOpen(false)} />
+        <NotificationsPanel bell={bell} shares={shares} onLeave={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
