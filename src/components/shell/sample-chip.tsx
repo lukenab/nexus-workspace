@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/icon";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ICONS } from "@/config/icons";
 import { SAMPLE_COPY } from "@/config/sample";
+import { cn } from "@/lib/utils";
 import { useSampleData } from "@/hooks/use-sample-data";
 
 /**
- * Top-bar chip for a person who still has the sample data they were given at first sign-in: it says so, and "Xóa" asks once before
+ * Top-bar button "Xóa dữ liệu mẫu" (the danger look: red outline and text, no icon) for a person who still has the sample data they were given at first sign-in: it asks once before
  * deleting all of it in one go (what they made themselves stays). It is gone for good as soon as none of the sample data is in use.
  */
 export function SampleChip() {
@@ -18,16 +17,10 @@ export function SampleChip() {
   if (!has) return null;
 
   return (
-    <div className="inline-flex items-center rounded-pill border border-card-line bg-card">
-      <span className="pr-1 pl-3.5 text-sm font-semibold text-muted">{SAMPLE_COPY.chip}</span>
+    <div className="inline-flex items-center">
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          aria-label={SAMPLE_COPY.button}
-          title={SAMPLE_COPY.button}
-          className="mr-0.5 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-3 text-sm font-bold text-ink hover:bg-hover"
-        >
-          <Icon d={ICONS.trash} size={15} strokeWidth={2} />
-          Xóa
+        <PopoverTrigger className={cn(buttonVariants({ variant: "danger", size: "sm" }), "cursor-pointer border-danger bg-transparent px-4 font-bold hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]")}>
+          {SAMPLE_COPY.button}
         </PopoverTrigger>
         <PopoverContent align="end" aria-label={SAMPLE_COPY.title} className="w-[min(320px,calc(100vw-24px))] gap-3 p-4">
           <h2 className="m-0 text-base font-extrabold">{SAMPLE_COPY.title}</h2>
