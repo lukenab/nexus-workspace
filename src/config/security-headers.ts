@@ -2,8 +2,8 @@
  * The security headers every response carries (next.config.ts). Pure, so a test can read it.
  *
  * The content security policy lists the only places the app talks to or loads from: itself, Spotify (the player script, its
- * API and the cover art), Google (profile photos, the sign-in redirect) and the R2 bucket (documents are PUT there straight
- * from the browser). `'unsafe-inline'` stays for scripts and styles because Next.js writes small inline scripts for each page
+ * API and the cover art), Google (profile photos, the sign-in redirect) and the R2 bucket (documents and pictures of questions are PUT there straight
+ * from the browser, and the pictures are shown from there). `'unsafe-inline'` stays for scripts and styles because Next.js writes small inline scripts for each page
  * and the page needs the colour theme before paint (lib/boot-script.ts); a per-request nonce would turn off static rendering.
  * Everything else is closed: no plugins, no framing by other sites, no other base address, forms go only to this site and Google.
  */
@@ -14,7 +14,7 @@ export function contentSecurityPolicy({ dev }: { dev: boolean }): string {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", "https://sdk.scdn.co", ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", "https://*.googleusercontent.com", "https://*.scdn.co", "https://*.spotifycdn.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://*.googleusercontent.com", "https://*.scdn.co", "https://*.spotifycdn.com", "https://*.r2.cloudflarestorage.com"],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", "https://api.spotify.com", "https://*.spotify.com", "wss://*.spotify.com", "https://*.r2.cloudflarestorage.com", ...(dev ? ["ws:", "http:"] : [])],
     "media-src": ["'self'", "blob:", "data:", "https://*.scdn.co", "https://*.spotifycdn.com"],

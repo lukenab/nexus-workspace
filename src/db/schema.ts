@@ -335,6 +335,32 @@ export const decks = pgTable(
   ],
 );
 
+/**
+ * A picture of a question (a table, a diagram: whatever the text cannot say), kept in the private bucket under `storageKey` like a document.
+ * Not tied to a deck or an item by a foreign key at this end: the browser sends the picture first and the item later, so a row may wait for
+ * its item for a while. A row that no item (and no share waiting to be answered) uses, after two days, is swept by the daily cron route
+ * (`nexus_sweep_item_images`, drizzle/0041): that covers a question that was removed, a picture that was replaced, a deck wiped for good and an upload that was abandoned.
+ */
+export const itemImages = pgTable(
+  "item_images",
+  {
+    id: id(),
+    userId: owner(),
+    storageKey: text("storage_key").notNull(),
+    mime: text("mime").notNull(),
+    sizeBytes: integer("size_bytes").notNull().default(0),
+    /** 'uploading' until the browser says the file is there and the server has seen it, then 'ready'. */
+    status: text("status").notNull().default("uploading"),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    unique("item_images_user_id_key").on(t.userId, t.id),
+    index("item_images_user_idx").on(t.userId),
+    check("item_images_status_check", sql`${t.status} in ('uploading', 'ready')`),
+    check("item_images_mime_check", sql`${t.mime} in ('image/webp', 'image/jpeg', 'image/png')`),
+  ],
+);
+
 /** One card or question of a deck, with where it is in the spaced repetition (ease, interval in days, the day it is due). */
 export const deckItems = pgTable(
   "deck_items",
@@ -351,6 +377,8 @@ export const deckItems = pgTable(
     /** Quiz only: when two or more options are right, the positions of all of them (in order, `answer_index` is the first); null for one right answer. */
     answerIndexes: smallint("answer_indexes").array(),
     explanation: text("explanation"),
+    /** A question's picture (see `itemImages`); null for none. */
+    imageId: uuid("image_id"),
     ease: doublePrecision("ease").notNull().default(2.5),
     intervalDays: integer("interval_days").notNull().default(0),
     dueDate: date("due_date", { mode: "string" }).notNull(),
@@ -359,6 +387,7 @@ export const deckItems = pgTable(
   (t) => [
     unique("deck_items_user_id_key").on(t.userId, t.id),
     foreignKey({ columns: [t.userId, t.deckId], foreignColumns: [decks.userId, decks.id], name: "deck_items_deck_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.userId, t.imageId], foreignColumns: [itemImages.userId, itemImages.id], name: "deck_items_image_fk" }),
     index("deck_items_user_idx").on(t.userId),
     index("deck_items_deck_idx").on(t.userId, t.deckId),
     check("deck_items_interval_check", sql`${t.intervalDays} between 0 and 36500`),
@@ -596,6 +625,7 @@ export const USER_TABLES = [
   habitLogs,
   streakState,
   decks,
+  itemImages,
   deckItems,
   documents,
   reviewTally,

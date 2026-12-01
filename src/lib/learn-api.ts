@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api/client";
 import type { LifecycleAction } from "@/lib/tasks-api";
 
 /** A card or question as /api/decks sends it: the day it is due is a date ('YYYY-MM-DD'). */
-export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; ease: number; ivl: number; dueDate: string };
+export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; img?: string; ease: number; ivl: number; dueDate: string };
 export type ServerDeck = {
   id: string;
   subjectId: string | null;
@@ -38,7 +38,8 @@ export const deleteDeckRemote = (id: string) => apiFetch<{ ok: true }>(`/api/dec
 export const lifecycleDeckRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/deck/${id}/${action}`, { method: "POST" });
 /** What is written on an item (as opposed to where it is in the schedule). `ex: ""` takes the explanation away. */
 /** `multi` is the positions of two or more right answers; `[]` takes them away (back to the one in `ans`). */
-export type ItemContent = { q: string; a: string; opts: string[]; ans: number; multi: number[]; ex: string };
+/** `img` is the id of the question's picture; `""` takes it away. */
+export type ItemContent = { q: string; a: string; opts: string[]; ans: number; multi: number[]; ex: string; img: string };
 export const addItemRemote = (deckId: string, item: ServerItem) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items`, { method: "POST", body: item });
 export const patchItemRemote = (deckId: string, itemId: string, fields: Partial<ItemContent>) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PATCH", body: fields });
 export const deleteItemRemote = (deckId: string, itemId: string) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "DELETE" });
@@ -58,3 +59,11 @@ export const startDocumentRemote = (body: { id: string; name: string; subjectId:
 export const completeDocumentRemote = (id: string) => apiFetch<{ document: ServerDoc }>(`/api/documents/${id}/complete`, { method: "POST" });
 export const deleteDocumentRemote = (id: string) => apiFetch<{ ok: true }>(`/api/documents/${id}`, { method: "DELETE" });
 export const documentUrlRemote = async (id: string) => (await apiFetch<{ url: string }>(`/api/documents/${id}/url`)).url;
+
+/* ---------- pictures of questions: the file goes straight to the private bucket ---------- */
+
+export type ImageTicket = { image: { id: string }; upload: { url: string; method: "PUT"; headers: Record<string, string> } };
+export const startImageRemote = (body: { id: string; size: number; type: string }) => apiFetch<ImageTicket>("/api/learn-images", { method: "POST", body });
+export const completeImageRemote = (id: string) => apiFetch<{ image: { id: string } }>(`/api/learn-images/${id}/complete`, { method: "POST" });
+/** Signed addresses to show pictures, by id (at most 100 per call; the server leaves out the ones that are not the person's). */
+export const fetchImageUrls = async (ids: string[]) => (await apiFetch<{ urls: Record<string, string> }>(`/api/learn-images/urls?ids=${ids.join(",")}`)).urls;

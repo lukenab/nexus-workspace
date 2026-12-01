@@ -34,6 +34,8 @@ const removed: string[] = [];
 const store: ObjectStore = {
   presignUpload: async (key, o) => `https://r2.test/put/${key}?size=${o.size}&type=${encodeURIComponent(o.contentType)}`,
   presignDownload: async (key, name) => `https://r2.test/get/${key}?name=${encodeURIComponent(name)}`,
+  presignView: async (key) => `https://r2.test/view/${key}`,
+  copy: async (from, to) => void (files.set(to, files.get(from) ?? 0)),
   head: async (key) => (files.has(key) ? { size: files.get(key)! } : null),
   remove: async (key) => void (files.delete(key), removed.push(key)),
 };

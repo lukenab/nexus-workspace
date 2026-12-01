@@ -1,5 +1,6 @@
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { ITEM_IMAGE_MAX_BYTES, ITEM_IMAGE_TYPES } from "@/config/item-image";
 import { ApiError } from "@/lib/api/errors";
 
 /**
@@ -12,6 +13,10 @@ export type ObjectStore = {
   presignUpload(key: string, opts: { contentType: string; size: number }): Promise<string>;
   /** A signed address to open `key` (with `name` as the file name when saved). */
   presignDownload(key: string, name: string): Promise<string>;
+  /** A signed address to show `key` in a page (an <img>), not to save it. */
+  presignView(key: string): Promise<string>;
+  /** Copies a stored file to another key of the same bucket. */
+  copy(fromKey: string, toKey: string): Promise<void>;
   /** The size of the stored file, or null when there is none. */
   head(key: string): Promise<{ size: number } | null>;
   remove(key: string): Promise<void>;
@@ -57,6 +62,8 @@ export function getObjectStore(): ObjectStore {
       getSignedUrl(client, new PutObjectCommand({ Bucket: e.bucket, Key: key, ContentType: contentType, ContentLength: size }), { expiresIn: UPLOAD_URL_SECONDS }),
     presignDownload: (key, name) =>
       getSignedUrl(client, new GetObjectCommand({ Bucket: e.bucket, Key: key, ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(name)}` }), { expiresIn: DOWNLOAD_URL_SECONDS }),
+    presignView: (key) => getSignedUrl(client, new GetObjectCommand({ Bucket: e.bucket, Key: key, ResponseContentDisposition: "inline" }), { expiresIn: DOWNLOAD_URL_SECONDS }),
+    copy: async (fromKey, toKey) => void (await client.send(new CopyObjectCommand({ Bucket: e.bucket, Key: toKey, CopySource: `${e.bucket}/${fromKey.split("/").map(encodeURIComponent).join("/")}` }))),
     head: async (key) => {
       try {
         const res = await client.send(new HeadObjectCommand({ Bucket: e.bucket, Key: key }));
@@ -91,6 +98,11 @@ export const TASK_FILE_TYPES: Record<string, { ext: string; mime: string[] }> = 
   xlsx: { ext: "XLSX", mime: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] },
   txt: { ext: "TXT", mime: ["text/plain"] },
 };
+
+/** What may be sent as the picture of a question and the biggest size: config/item-image.ts, which the browser reads too. */
+export { ITEM_IMAGE_MAX_BYTES, ITEM_IMAGE_TYPES };
+/** The key of a question's picture: under the person's id, with a name that is only the id. */
+export const itemImageKey = (userId: string, imageId: string, mime: string): string => `u/${userId}/img/${imageId}.${ITEM_IMAGE_TYPES[mime] ?? "bin"}`;
 
 /** Removes files from the bucket without failing the caller: a file that cannot be removed now is left (and nothing points to it any more). Returns how many were removed. */
 export async function removeFilesQuietly(keys: string[]): Promise<number> {

@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
+import { assertOwnImages } from "@/db/repos/item-images";
 import { deckItems, decks, documents, subjects } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
 import { live } from "@/db/scope";
@@ -33,6 +34,8 @@ export type ItemRecord = {
   /** Two or more right answers: the positions of all of them (`ans` is the first). Absent for one. */
   multi?: number[];
   ex?: string;
+  /** A question's picture: the id of a row of `item_images` (db/repos/item-images.ts). */
+  img?: string;
   ease: number;
   ivl: number;
   /** The day it is due, 'YYYY-MM-DD'. */
@@ -60,6 +63,7 @@ const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   ...(r.answerIndex !== null ? { ans: r.answerIndex } : {}),
   ...(r.answerIndexes && r.answerIndexes.length >= 2 ? { multi: [...r.answerIndexes] } : {}),
   ...(r.explanation ? { ex: r.explanation } : {}),
+  ...(r.imageId ? { img: r.imageId } : {}),
   ease: r.ease,
   ivl: r.intervalDays,
   dueDate: r.dueDate,
@@ -95,6 +99,7 @@ const itemRow = (userId: string, deckId: string, i: ItemInput, position: number)
   answerIndex: i.ans ?? null,
   answerIndexes: i.multi && i.multi.length >= 2 ? i.multi : null,
   explanation: i.ex ?? null,
+  imageId: i.img ?? null,
   ease: i.ease,
   intervalDays: i.ivl,
   dueDate: i.dueDate,
@@ -125,6 +130,10 @@ export async function createDeck(db: Db, userId: string, input: DeckInput, opts:
   try {
     return await withUser(db, userId, async (tx) => {
       await assertOwnSubject(tx, userId, input.subjectId);
+      if (input.items.some((i) => i.img)) {
+        if (input.kind !== "quiz") throw new InvalidError("img", "Chỉ câu trắc nghiệm mới có hình.");
+        await assertOwnImages(tx, userId, input.items.map((i) => i.img));
+      }
       const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(decks).where(eq(decks.userId, userId));
       if (Number(count) >= MAX_DECKS) throw new InvalidError("title", "Bạn đã có quá nhiều bộ thẻ.");
       const [deck] = await tx
@@ -193,6 +202,10 @@ export async function addItem(db: Db, userId: string, deckId: string, input: Ite
       const [deck] = await tx.select().from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId), live(decks)));
       if (!deck) return null;
       assertItemFits(deck.kind, input);
+      if (input.img) {
+        if (deck.kind !== "quiz") throw new InvalidError("img", "Chỉ câu trắc nghiệm mới có hình.");
+        await assertOwnImages(tx, userId, [input.img]);
+      }
       const [{ count, next }] = await tx
         .select({ count: sql<number>`count(*)::int`, next: sql<number>`coalesce(max(${deckItems.position}), -1) + 1` })
         .from(deckItems)
@@ -207,8 +220,8 @@ export async function addItem(db: Db, userId: string, deckId: string, input: Ite
   }
 }
 
-/** `multi: []` goes back to one right answer; leaving `multi` out keeps what the item has. */
-export type ItemPatch = { q?: string; a?: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string };
+/** `multi: []` goes back to one right answer; leaving `multi` out keeps what the item has. `img: ""` takes the picture away. */
+export type ItemPatch = { q?: string; a?: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; img?: string };
 
 /** Changes what is written on an item (not where it is in the schedule). null when the deck or the item is not this person's. */
 export async function updateItem(db: Db, userId: string, deckId: string, itemId: string, patch: ItemPatch): Promise<ItemRecord | null> {
@@ -225,8 +238,13 @@ export async function updateItem(db: Db, userId: string, deckId: string, itemId:
       answerIndex: patch.ans ?? cur.answerIndex,
       answerIndexes: patch.multi === undefined ? cur.answerIndexes : patch.multi.length >= 2 ? patch.multi : null,
       explanation: patch.ex === undefined ? cur.explanation : patch.ex === "" ? null : patch.ex,
+      imageId: patch.img === undefined ? cur.imageId : patch.img === "" ? null : patch.img,
     };
     assertItemFits(deck.kind, { opts: next.options, ans: next.answerIndex, multi: next.answerIndexes });
+    if (next.imageId && next.imageId !== cur.imageId) {
+      if (deck.kind !== "quiz") throw new InvalidError("img", "Chỉ câu trắc nghiệm mới có hình.");
+      await assertOwnImages(tx, userId, [next.imageId]);
+    }
     const [row] = await tx.update(deckItems).set({ ...next, updatedAt: new Date() }).where(eq(deckItems.id, itemId)).returning();
     return toItem(row);
   });

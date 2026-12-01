@@ -22,6 +22,8 @@ describe("security headers", () => {
 
   it("allows what the features need: Spotify, the R2 bucket for uploads, Google profile photos", () => {
     expect(directive(prod, "connect-src")).toEqual(expect.arrayContaining(["https://api.spotify.com", "https://*.r2.cloudflarestorage.com"]));
+    // the pictures of questions are shown straight from the private bucket (signed addresses)
+    expect(directive(prod, "img-src")).toContain("https://*.r2.cloudflarestorage.com");
     expect(directive(prod, "img-src")).toContain("https://*.googleusercontent.com");
   });
 

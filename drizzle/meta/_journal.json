@@ -281,6 +281,20 @@
       "when": 1796110362586,
       "tag": "0039_multi_answer",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796133182544,
+      "tag": "0040_item_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796133189796,
+      "tag": "0041_item_images_rls",
+      "breakpoints": true
     }
   ]
 }

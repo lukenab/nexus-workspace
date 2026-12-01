@@ -343,7 +343,7 @@ export function fromJson(text: string): { kind: ItemKind; items: DraftItem[]; sk
       // "multi": true with a list of positions is a question with several right answers
       const right = Array.isArray(given) ? [...(given as number[])].sort((a, b) => a - b) : null;
       const ans = right ? right[0] : typeof given === "string" ? answerIndex(given, options!) : (given as number);
-      raw = { q, opts: options, ans, ...(right ? { multi: right } : {}), ex, src };
+      raw = { q, opts: options, ans, ...(right ? { multi: right } : {}), ex, src, ...(r.img === true ? { needsImage: true } : {}) };
     } else {
       const a = pick(r, ["a", "answer", "definition", "back"]);
       if (asText(a).trim() === "") return fail(`thiếu "a" (định nghĩa).`);

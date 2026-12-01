@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
+import { QuestionCard } from "@/components/learn/question-picture";
 import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { ICONS } from "@/config/icons";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FLASH_COPY, GRADES, LEARN_COPY } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
+import { useItemImageUrls } from "@/hooks/use-item-images";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
@@ -124,6 +126,9 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   // in a round made from cards, a card is asked as a question with its options
   const choice = entry ? session.choices?.[keyOf(entry)] : undefined;
   const item = rawItem && choice ? { ...rawItem, opts: choice.opts, ans: choice.ans, multi: undefined } : rawItem;
+  // the pictures of the questions of this round are asked for once, when it opens
+  const imageIds = useMemo(() => session.queue.flatMap((e) => { const img = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId)?.img; return img && !session.choices?.[keyOf(e)] ? [img] : []; }), [decks, session.queue, session.choices]);
+  const imageUrls = useItemImageUrls(imageIds);
 
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
@@ -291,10 +296,12 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
 
         {!done && item && isQuiz && item.opts && (
           <>
-            <div className="flex flex-col gap-2 rounded-[18px] border border-card-line bg-card px-[22px] py-5">
-              <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
-              <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{item.q}</div>
-            </div>
+            <QuestionCard key={`${run.pos}`} picture={item.img && !choice ? item.img : undefined} src={item.img ? imageUrls[item.img] : undefined}>
+              <div className="flex flex-col gap-2">
+                <div className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</div>
+                <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{item.q}</div>
+              </div>
+            </QuestionCard>
             {need > 1 && !answered && (
               <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
                 {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(picks.length, need)}

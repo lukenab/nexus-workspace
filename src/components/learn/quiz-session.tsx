@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { Icon } from "@/components/icon";
+import { QuestionCard } from "@/components/learn/question-picture";
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
 import { QUIZ_COPY } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
+import { useItemImageUrls } from "@/hooks/use-item-images";
 import type { Choice, QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
@@ -104,6 +106,10 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
       finishRef.current = null;
     };
   }, [finishRef, notify]);
+
+  // the pictures of the questions of this round are asked for once, when it opens
+  const imageIds = useMemo(() => session.queue.flatMap((e) => { const img = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId)?.img; return img ? [img] : []; }), [decks, session.queue]);
+  const imageUrls = useItemImageUrls(imageIds);
 
   const slot = done ? undefined : run.slots[run.pos];
   const item = slot ? decks.find((d) => d.id === slot.deckId)?.items.find((i) => i.id === slot.itemId) : undefined;
@@ -217,9 +223,9 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
 
         {!done && slot && (
           <>
-            <div className="rounded-[18px] border border-card-line bg-card px-[22px] py-5">
+            <QuestionCard key={slot.id} picture={item?.img} src={item?.img ? imageUrls[item.img] : undefined}>
               <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{slot.q ?? item?.q ?? ""}</div>
-            </div>
+            </QuestionCard>
             {need > 1 && !answered && (
               <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
                 {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(selected.length, need)}
