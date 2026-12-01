@@ -1,4 +1,4 @@
-/** The sample data a new person gets (db/repos/sample.ts) and the line of text in the top bar that lets them delete it. */
+/** The sample data a new person gets (db/repos/sample.ts) and the button in the top bar that lets them delete it. */
 export const SAMPLE_COPY = {
   button: "Xóa dữ liệu mẫu",
   title: "Xóa dữ liệu mẫu?",
