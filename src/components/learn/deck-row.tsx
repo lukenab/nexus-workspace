@@ -8,7 +8,7 @@ import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useIsOwner } from "@/hooks/use-shares";
-import { dueIn, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
+import { dueIn, lastStudiedText, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
@@ -43,7 +43,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
         <span className="lr-sub">
           <span aria-hidden="true" className="lr-dot" style={subject ? ({ "--hc": subject.color } as CSSProperties) : undefined} />
           <span className="truncate">
-            {subject ? subject.name : SUBJECT_COPY.noSubject} · {studyModes(deck).map((m) => (m === "quiz" ? KIND_LABEL.quiz : KIND_LABEL.cards)).join(", ")}
+            {subject ? subject.name : SUBJECT_COPY.noSubject} · {studyModes(deck).map((m) => (m === "quiz" ? KIND_LABEL.quiz : KIND_LABEL.cards)).join(", ")} · {lastStudiedText(deck.lastAt, today)}
           </span>
         </span>
       </div>

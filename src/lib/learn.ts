@@ -167,6 +167,11 @@ export function agoText(at: number, today: number): string {
   return weeks <= 1 ? "Tuần trước" : `${weeks} tuần trước`;
 }
 
+/** The line of a deck about when it was studied: "Ôn lần cuối: hôm qua", or "Chưa học" when it never was (`lastAt` 0). */
+export function lastStudiedText(lastAt: number, today: number): string {
+  return lastAt > 0 ? `Ôn lần cuối: ${agoText(lastAt, today).toLowerCase()}` : "Chưa học";
+}
+
 /* ---------- multiple choice made from a deck of cards (the way Quizlet's Learn and Test do) ---------- */
 
 /** `q` is the question when it is not the card's own (a round asked the other way round: the definition is the question, the terms are the options). */
