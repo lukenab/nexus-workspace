@@ -30,6 +30,8 @@ export type ItemRecord = {
   a: string;
   opts?: string[];
   ans?: number;
+  /** Two or more right answers: the positions of all of them (`ans` is the first). Absent for one. */
+  multi?: number[];
   ex?: string;
   ease: number;
   ivl: number;
@@ -56,6 +58,7 @@ const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   a: r.answer,
   ...(r.options ? { opts: r.options } : {}),
   ...(r.answerIndex !== null ? { ans: r.answerIndex } : {}),
+  ...(r.answerIndexes && r.answerIndexes.length >= 2 ? { multi: [...r.answerIndexes] } : {}),
   ...(r.explanation ? { ex: r.explanation } : {}),
   ease: r.ease,
   ivl: r.intervalDays,
@@ -90,6 +93,7 @@ const itemRow = (userId: string, deckId: string, i: ItemInput, position: number)
   answer: i.a,
   options: i.opts ?? null,
   answerIndex: i.ans ?? null,
+  answerIndexes: i.multi && i.multi.length >= 2 ? i.multi : null,
   explanation: i.ex ?? null,
   ease: i.ease,
   intervalDays: i.ivl,
@@ -167,12 +171,16 @@ export async function setItemState(db: Db, userId: string, deckId: string, itemI
   });
 }
 
-/** A card has no options; a question has two to eight and one right answer among them. */
-function assertItemFits(kind: string, i: { opts?: string[] | null; ans?: number | null }) {
+/** A card has no options; a question has two to eight and one right answer among them (or two or more: `multi`, in order, each one an option, the first one is `ans`). */
+function assertItemFits(kind: string, i: { opts?: string[] | null; ans?: number | null; multi?: number[] | null }) {
   const hasOpts = Boolean(i.opts && i.opts.length > 0);
   if (kind === "quiz") {
     if (!hasOpts || i.ans === undefined || i.ans === null || i.ans >= (i.opts as string[]).length) throw new InvalidError("opts", "Câu trắc nghiệm cần các phương án và một đáp án đúng.");
-  } else if (hasOpts || (i.ans !== undefined && i.ans !== null)) {
+    if (i.multi && i.multi.length > 0) {
+      const sorted = i.multi.every((x, k) => Number.isInteger(x) && x >= 0 && x < (i.opts as string[]).length && (k === 0 || x > (i.multi as number[])[k - 1]));
+      if (i.multi.length < 2 || !sorted || i.multi[0] !== i.ans) throw new InvalidError("multi", "Các đáp án đúng phải khác nhau, theo thứ tự và là các phương án có thật.");
+    }
+  } else if (hasOpts || (i.ans !== undefined && i.ans !== null) || (i.multi && i.multi.length > 0)) {
     throw new InvalidError("opts", "Thẻ ghi nhớ không có phương án.");
   }
 }
@@ -199,7 +207,8 @@ export async function addItem(db: Db, userId: string, deckId: string, input: Ite
   }
 }
 
-export type ItemPatch = { q?: string; a?: string; opts?: string[]; ans?: number; ex?: string };
+/** `multi: []` goes back to one right answer; leaving `multi` out keeps what the item has. */
+export type ItemPatch = { q?: string; a?: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string };
 
 /** Changes what is written on an item (not where it is in the schedule). null when the deck or the item is not this person's. */
 export async function updateItem(db: Db, userId: string, deckId: string, itemId: string, patch: ItemPatch): Promise<ItemRecord | null> {
@@ -214,9 +223,10 @@ export async function updateItem(db: Db, userId: string, deckId: string, itemId:
       answer: patch.a ?? cur.answer,
       options: patch.opts ?? cur.options,
       answerIndex: patch.ans ?? cur.answerIndex,
+      answerIndexes: patch.multi === undefined ? cur.answerIndexes : patch.multi.length >= 2 ? patch.multi : null,
       explanation: patch.ex === undefined ? cur.explanation : patch.ex === "" ? null : patch.ex,
     };
-    assertItemFits(deck.kind, { opts: next.options, ans: next.answerIndex });
+    assertItemFits(deck.kind, { opts: next.options, ans: next.answerIndex, multi: next.answerIndexes });
     const [row] = await tx.update(deckItems).set({ ...next, updatedAt: new Date() }).where(eq(deckItems.id, itemId)).returning();
     return toItem(row);
   });

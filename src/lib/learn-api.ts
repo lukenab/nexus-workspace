@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api/client";
 import type { LifecycleAction } from "@/lib/tasks-api";
 
 /** A card or question as /api/decks sends it: the day it is due is a date ('YYYY-MM-DD'). */
-export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; ex?: string; ease: number; ivl: number; dueDate: string };
+export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; ease: number; ivl: number; dueDate: string };
 export type ServerDeck = {
   id: string;
   subjectId: string | null;
@@ -37,7 +37,8 @@ export const patchDeckRemote = (id: string, patch: Partial<DeckFields> & { lastA
 export const deleteDeckRemote = (id: string) => apiFetch<{ ok: true }>(`/api/decks/${id}`, { method: "DELETE" });
 export const lifecycleDeckRemote = (id: string, action: LifecycleAction) => apiFetch<{ ok: true }>(`/api/archive/deck/${id}/${action}`, { method: "POST" });
 /** What is written on an item (as opposed to where it is in the schedule). `ex: ""` takes the explanation away. */
-export type ItemContent = { q: string; a: string; opts: string[]; ans: number; ex: string };
+/** `multi` is the positions of two or more right answers; `[]` takes them away (back to the one in `ans`). */
+export type ItemContent = { q: string; a: string; opts: string[]; ans: number; multi: number[]; ex: string };
 export const addItemRemote = (deckId: string, item: ServerItem) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items`, { method: "POST", body: item });
 export const patchItemRemote = (deckId: string, itemId: string, fields: Partial<ItemContent>) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PATCH", body: fields });
 export const deleteItemRemote = (deckId: string, itemId: string) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "DELETE" });

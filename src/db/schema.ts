@@ -348,6 +348,8 @@ export const deckItems = pgTable(
     /** Quiz only: the options, which one is right, and why. */
     options: jsonb("options").$type<string[] | null>(),
     answerIndex: integer("answer_index"),
+    /** Quiz only: when two or more options are right, the positions of all of them (in order, `answer_index` is the first); null for one right answer. */
+    answerIndexes: smallint("answer_indexes").array(),
     explanation: text("explanation"),
     ease: doublePrecision("ease").notNull().default(2.5),
     intervalDays: integer("interval_days").notNull().default(0),
@@ -360,6 +362,7 @@ export const deckItems = pgTable(
     index("deck_items_user_idx").on(t.userId),
     index("deck_items_deck_idx").on(t.userId, t.deckId),
     check("deck_items_interval_check", sql`${t.intervalDays} between 0 and 36500`),
+    check("deck_items_answer_indexes_check", sql`${t.answerIndexes} is null or cardinality(${t.answerIndexes}) between 2 and 8`),
   ],
 );
 
@@ -523,6 +526,63 @@ export const quizRuns = pgTable(
   ],
 );
 
+/**
+ * Which rows a person got as sample data when they first signed in (a task, a note, a habit, a deck): the page shows "Xóa dữ liệu mẫu" while
+ * any of them is still in use, and that button puts exactly these rows away. The rows themselves are ordinary rows of their own tables, so
+ * nothing else in the app knows about samples; the admin numbers leave them out (drizzle/0036). `row_id` points at a row of `table_name`
+ * (no foreign key: it is one of four tables), and a row that went with its target costs nothing: it is deleted with the person.
+ */
+export const sampleRows = pgTable(
+  "sample_rows",
+  {
+    userId: owner(),
+    tableName: text("table_name").notNull(),
+    rowId: uuid("row_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.tableName, t.rowId] }),
+    index("sample_rows_user_idx").on(t.userId),
+    check("sample_rows_table_check", sql`${t.tableName} in ('plan_tasks', 'notes', 'habits', 'decks')`),
+  ],
+);
+
+/**
+ * A deck or a note the owner of the project sent to another person: a copy made at the moment of sending (`payload`: the cards and their
+ * answers, or the blocks of the note; nothing of the sender's schedule or links), which the recipient adds to their own data or turns down.
+ * Nothing of the sender's own rows is shared, so row level security stays "a person reaches only their own rows": both ends see the share
+ * (policies in drizzle/0038), only the sender writes it and only the recipient answers it. Once answered, `payload` is emptied (what the
+ * recipient took is theirs now), and the row stays as the record. Not in USER_TABLES: it has two people, not one `user_id`. Names are kept
+ * as they were when it was sent, so neither end reads the other's row in `users`.
+ */
+export const shares = pgTable(
+  "shares",
+  {
+    id: id(),
+    senderId: uuid("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    senderName: text("sender_name").notNull().default(""),
+    recipientName: text("recipient_name").notNull().default(""),
+    /** 'deck' (cards or multiple choice) or 'note'. */
+    kind: text("kind").notNull(),
+    title: text("title").notNull().default(""),
+    /** How many cards or questions a deck has (0 for a note). */
+    itemCount: integer("item_count").notNull().default(0),
+    payload: jsonb("payload").$type<Record<string, unknown> | null>(),
+    /** 'pending' until the recipient answers: 'accepted' or 'declined'. */
+    status: text("status").notNull().default("pending"),
+    createdAt: at("created_at"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("shares_recipient_idx").on(t.recipientId, t.status),
+    index("shares_sender_idx").on(t.senderId),
+    check("shares_kind_check", sql`${t.kind} in ('deck', 'note')`),
+    check("shares_status_check", sql`${t.status} in ('pending', 'accepted', 'declined')`),
+    check("shares_not_self_check", sql`${t.senderId} <> ${t.recipientId}`),
+    check("shares_payload_size_check", sql`${t.payload} is null or pg_column_size(${t.payload}) <= 2097152`),
+  ],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
@@ -545,4 +605,5 @@ export const USER_TABLES = [
   feedback,
   taskFiles,
   quizRuns,
+  sampleRows,
 ] as const;

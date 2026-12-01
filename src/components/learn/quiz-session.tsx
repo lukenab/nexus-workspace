@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
 import { QUIZ_COPY } from "@/config/learn";
+import { MULTI_COPY } from "@/config/quiz-multi";
 import type { Choice, QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
-import { answer, canSkip, clearedCards, frontier, isDone, jump, move, progressSegments, rightFirstTry, skip, startRun, totalCards, wrongCards, wrongFirstTry, type Commit, type QuizMode, type QuizRun, type QuizSource } from "@/lib/quiz-run";
+import { answer, canSkip, clearedCards, frontier, isDone, jump, move, needed, optionState, progressSegments, rightFirstTry, skip, slotRight, startRun, totalCards, wrongCards, wrongFirstTry, type Commit, type QuizMode, type QuizRun, type QuizSource } from "@/lib/quiz-run";
 import { packRun } from "@/lib/quiz-save";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
@@ -65,10 +66,12 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
       const choice = session.choices?.[`${e.deckId}/${e.itemId}`];
       const opts = choice?.opts ?? item?.opts;
       const ans = choice?.ans ?? item?.ans;
-      if (item && opts && ans !== undefined) sources.push({ deckId: e.deckId, itemId: e.itemId, opts, ans, q: choice?.q ?? null });
+      if (item && opts && ans !== undefined) sources.push({ deckId: e.deckId, itemId: e.itemId, opts, ans, ...(!choice && item.multi ? { multi: item.multi } : {}), q: choice?.q ?? null });
     }
     return startRun(sources, session.mode, session.reshuffle);
   });
+  /** Options chosen so far in a question with several right answers (it is answered once there are as many as there are right ones). */
+  const [draft, setDraft] = useState<{ slotId: number; picks: number[] }>({ slotId: -1, picks: [] });
   const next = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -106,7 +109,9 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
   const item = slot ? decks.find((d) => d.id === slot.deckId)?.items.find((i) => i.id === slot.itemId) : undefined;
   const state = slot ? run.items[`${slot.deckId}/${slot.itemId}`] : undefined;
   const answered = slot !== undefined && slot.picked !== null;
-  const wasRight = slot !== undefined && slot.picked === slot.ans;
+  const wasRight = slot !== undefined && slotRight(slot);
+  const need = slot ? needed(slot) : 1;
+  const selected = slot && draft.slotId === slot.id ? draft.picks : [];
   const atFrontier = run.pos + 1 >= frontier(run);
   const last = run.pos + 1 >= run.slots.length;
   const retry = state && state.asked > 0 && state.need > 0 && !answered;
@@ -126,7 +131,16 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
 
   // handlers (not state updaters) save the grade, so it is stored exactly once
   const pick = (i: number) => {
-    const r = answer(run, i);
+    if (!slot || slot.picked !== null) return;
+    let choice: number | number[] = i;
+    if (need > 1) {
+      // several right answers: choosing again takes it back, and the question is answered when the last of them is chosen
+      const now = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
+      setDraft({ slotId: slot.id, picks: now });
+      if (now.length < need) return;
+      choice = now;
+    }
+    const r = answer(run, choice);
     r.commits.forEach(commit);
     setRun(r.run);
   };
@@ -141,7 +155,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
     <DialogContent
       aria-describedby={undefined}
       onKeyDown={onKey}
-      className="h-[min(600px,calc(100dvh-48px))] w-[min(880px,calc(100%-48px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+      className="h-[min(820px,calc(100dvh-24px))] w-[min(960px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
     >
       <header className="flex flex-col gap-2.5 px-[22px] pt-5 pb-3">
         <div className="flex items-center justify-between gap-3">
@@ -172,7 +186,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
         {!done && run.slots.length <= DOTS_MAX && (
           <div role="group" aria-label={QUIZ_COPY.dotsLabel} className="flex flex-wrap gap-1">
             {run.slots.map((s, i) => {
-              const st = s.picked === null ? "todo" : s.picked === s.ans ? "right" : "wrong";
+              const st = s.picked === null ? "todo" : slotRight(s) ? "right" : "wrong";
               return (
                 <button
                   key={s.id}
@@ -206,15 +220,20 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
             <div className="rounded-[18px] border border-card-line bg-card px-[22px] py-5">
               <div className="text-[19px] leading-snug font-bold [overflow-wrap:anywhere] whitespace-pre-line">{slot.q ?? item?.q ?? ""}</div>
             </div>
+            {need > 1 && !answered && (
+              <p role="status" className="m-0 -mb-1 text-[13px] font-bold text-muted tabular-nums">
+                {MULTI_COPY.choose(need)} · {MULTI_COPY.chosen(selected.length, need)}
+              </p>
+            )}
             <div role="group" aria-label={QUIZ_COPY.answers} className="flex flex-col gap-2">
               {slot.opts.map((text, i) => {
-                const optionState = !answered ? "idle" : i === slot.ans ? "right" : i === slot.picked ? "wrong" : "idle";
+                const state = answered ? optionState(slot, i) : selected.includes(i) ? "picked" : "idle";
                 return (
-                  <button key={`${slot.id}-${i}`} type="button" className="lr-choice" data-state={optionState} disabled={answered} onClick={() => pick(i)}>
+                  <button key={`${slot.id}-${i}`} type="button" className="lr-choice" data-state={state} disabled={answered} aria-pressed={need > 1 && !answered ? selected.includes(i) : undefined} onClick={() => pick(i)}>
                     <b aria-hidden="true">{LETTERS[i]}</b>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text}</span>
-                    {optionState === "right" && <span className="sr-only">Đáp án đúng</span>}
-                    {optionState === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
+                    {state === "right" && <span className="sr-only">Đáp án đúng</span>}
+                    {state === "wrong" && <span className="sr-only">Bạn đã chọn sai</span>}
                   </button>
                 );
               })}
@@ -229,7 +248,8 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
                     : "rounded-[14px] border border-[rgba(194,69,60,.45)] bg-[rgba(194,69,60,.14)] px-3.5 py-3 text-sm leading-normal"
                 }
               >
-                <strong>{wasRight ? QUIZ_COPY.right : QUIZ_COPY.wrong}</strong> {item?.ex}
+                <strong>{wasRight ? QUIZ_COPY.right : QUIZ_COPY.wrong}</strong>
+                {slot.multi && !wasRight && ` ${MULTI_COPY.correctWere(slot.multi.map((i) => LETTERS[i]).join(", "))}`} {item?.ex}
                 {!wasRight && atFrontier && <span className="mt-1 block text-[13px] text-muted">{session.mode === "spaced" ? QUIZ_COPY.wrongSpaced : state?.asked === 1 ? QUIZ_COPY.wrongQuick : ""}</span>}
               </div>
             )}

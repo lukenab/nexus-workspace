@@ -109,17 +109,59 @@ export const EDIT_COPY = {
   count: (n: number, quiz: boolean) => `${n} ${quiz ? "câu hỏi" : "thẻ"}`,
   save: "Lưu bộ thẻ",
   cancel: "Hủy",
-  import: "Nhập",
+  import: "Nhập hàng loạt",
   ai: "Tạo bằng AI",
   saved: (title: string) => `Đã lưu “${title}”`,
   tooMany: (max: number) => `Một bộ thẻ có tối đa ${max} mục.`,
   editDeck: "Sửa bộ thẻ",
 } as const;
 
+/** The prompt "Tạo nhanh bằng AI" copies on the Flashcard tab. Edit the text here; nothing else reads it. */
+export const FLASHCARD_PROMPT = `Bạn là công cụ soạn thẻ ôn tập. Từ NỘI DUNG ở cuối, hãy tạo bộ flashcard và chỉ trả về MỘT đối tượng JSON hợp lệ. Không viết lời dẫn, không giải thích, không dùng khối mã hay markdown.
+
+KHUÔN:
+{"title":"tên ngắn của bộ thẻ","kind":"cards","items":[{"q":"thuật ngữ hoặc câu hỏi","a":"định nghĩa hoặc đáp án","ex":"ghi chú ngắn"}]}
+
+SỐ THẺ: nếu nội dung đã là danh sách thuật ngữ và định nghĩa thì chuyển TẤT CẢ, không giới hạn; nếu là bài học thì tạo 20 thẻ (ít hơn nếu nội dung ít, không bịa thêm).
+
+QUY TẮC:
+1. Chỉ dùng thông tin có trong nội dung, không thêm kiến thức bên ngoài. Phần nào nội dung không nói rõ thì bỏ qua.
+2. Viết bằng ngôn ngữ của nội dung, giữ nguyên thuật ngữ gốc; nếu cần, ghi nghĩa trong "a" hoặc "ex".
+3. Mỗi thẻ chỉ một ý. "q" đủ rõ để hiểu mà không cần xem lại nội dung, không chứa sẵn đáp án.
+4. "a" ngắn gọn, 1-2 câu. "ex" ngắn (tối đa 2 câu), nêu ví dụ hoặc chỗ dễ nhầm; có thể bỏ trống nếu không cần.
+5. Không trùng ý giữa các thẻ, trải đều các phần của nội dung, ưu tiên ý quan trọng và dễ nhầm.
+6. JSON phải hợp lệ: nháy kép, thoát đúng ký tự đặc biệt, không có dấu phẩy thừa.
+
+NỘI DUNG:
+<dán nội dung vào đây>`;
+
+/** The prompt it copies on the Trắc nghiệm tab. */
+export const QUIZ_PROMPT = `Bạn là công cụ soạn câu hỏi trắc nghiệm. Từ NỘI DUNG ở cuối, hãy tạo bộ trắc nghiệm và chỉ trả về MỘT đối tượng JSON hợp lệ. Không viết lời dẫn, không giải thích, không dùng khối mã hay markdown.
+
+KHUÔN:
+{"title":"tên ngắn của bộ trắc nghiệm","kind":"quiz","items":[{"q":"câu hỏi","opts":["lựa chọn 1","lựa chọn 2","lựa chọn 3","lựa chọn 4"],"ans":1,"ex":"giải thích ngắn"}]}
+
+SỐ CÂU: nếu nội dung đã là một đề trắc nghiệm có sẵn thì chuyển TẤT CẢ câu, giữ nguyên câu hỏi và các lựa chọn của đề (không viết lại, không đổi thứ tự lựa chọn, không bỏ câu nào); nếu là bài học thì tạo 20 câu (ít hơn nếu nội dung ít, không bịa thêm).
+
+QUY TẮC:
+1. Chỉ dùng thông tin có trong nội dung, không thêm kiến thức bên ngoài.
+2. Viết bằng ngôn ngữ của nội dung, giữ nguyên thuật ngữ gốc.
+3. Mỗi câu chỉ hỏi một ý, đủ rõ để hiểu mà không cần xem lại nội dung. Không để đáp án đúng nằm sẵn trong câu hỏi. Không trùng ý giữa các câu.
+4. Mặc định mỗi câu có ĐÚNG MỘT đáp án đúng và "ans" là số nguyên đếm từ 0 (0 là lựa chọn đầu tiên). Nếu câu hỏi trong nội dung yêu cầu chọn 2 hoặc nhiều đáp án (ví dụ "Choose two", "Select all that apply", "Chọn 2 đáp án") thì thêm "multi":true và "ans" là MẢNG vị trí các đáp án đúng, tăng dần, không trùng. Ví dụ: {"q":"Chọn 2 đáp án: … (Chọn 2 đáp án)","multi":true,"opts":["a","b","c","d"],"ans":[0,2],"ex":"…"}. Chỉ làm vậy khi câu hỏi yêu cầu; không tự biến câu một đáp án thành nhiều đáp án.
+5. "opts": khi tự tạo câu từ bài học thì đúng 4 chuỗi; khi chuyển đề có sẵn thì đúng các lựa chọn của đề (2 đến 6 chuỗi). Câu đúng/sai thì 2 chuỗi: ["Đúng","Sai"]. Không đánh nhãn trong "opts" (không "A.", "B)", "1."). Không dùng "tất cả các đáp án trên" hay "không đáp án nào đúng".
+6. Khi tự tạo câu: ba đáp án sai phải hợp lý, cùng loại và độ dài gần với đáp án đúng, lấy từ các khái niệm dễ nhầm có trong nội dung.
+7. Khi tự tạo câu: phân bố vị trí đáp án đúng ngẫu nhiên, không dồn vào một vị trí. Luôn tự kiểm tra lại "ans" của từng câu trước khi trả lời.
+8. "ex" luôn có, tối đa 2 câu, nói vì sao đáp án đúng và chỗ dễ nhầm (đề có sẵn mà không có lời giải thì tự viết một câu ngắn).
+9. JSON phải hợp lệ: nháy kép, thoát đúng ký tự đặc biệt, không có dấu phẩy thừa.
+
+NỘI DUNG:
+<dán nội dung vào đây>`;
+
 export const IMPORT_COPY = {
   title: "Nhập từ văn bản hoặc tệp",
   paste: "Dán dữ liệu của bạn vào đây",
-  placeholder: "Mỗi dòng một thẻ, thuật ngữ và định nghĩa cách nhau bằng một dấu Tab.\nVí dụ:\napple\ttáo\nbanana\tchuối",
+  placeholder: "Dán nội dung từ AI (JSON) hoặc mỗi dòng một thẻ: thuật ngữ, Tab, định nghĩa",
+  placeholderQuiz: 'Dán JSON từ AI vào đây, ví dụ:\n{"title":"Design Pattern","kind":"quiz","items":[{"q":"Singleton đảm bảo điều gì?","opts":["A","B","C","D"],"ans":1,"ex":"Giải thích ngắn"}]}',
   pickFile: "Chọn tệp (.txt, .csv, .tsv, .json)",
   fileTooBig: "Tệp lớn quá (tối đa 2 MB).",
   fileError: "Không đọc được tệp này.",
@@ -140,15 +182,18 @@ export const IMPORT_COPY = {
   repeated: (n: number) => `${n} mục trùng lặp (cùng thuật ngữ và cùng định nghĩa).`,
   dropRepeated: "Bỏ các mục trùng, giữ mục đầu tiên",
   nothing: "Chưa có mục nào để nhập.",
-  apply: (n: number) => `Nhập ${n} mục`,
+  apply: (n: number, quiz: boolean) => `Thêm ${n} ${quiz ? "câu hỏi" : "thẻ"}`,
   back: "Quay lại",
+  quizJsonOnly: "Tab Trắc nghiệm chỉ nhận JSON. Hãy bấm “Tạo nhanh bằng AI”, gửi lời nhắc cho chatbot rồi dán kết quả vào đây.",
+  problemsTitle: (n: number) => `Dữ liệu có ${n} lỗi, hãy sửa rồi dán lại:`,
+  problemsMore: (n: number) => `và ${n} lỗi nữa.`,
+  kindAsk: (data: string, tab: string) => `Dữ liệu này là ${data}, còn bạn đang ở tab ${tab}. Chuyển sang tab ${data} và thêm vào đó?`,
+  kindSwitch: (data: string, n: number) => `Chuyển sang tab ${data} và thêm ${n} mục`,
   wrongKind: (deck: string, data: string) => `Bộ thẻ này là ${deck}, còn dữ liệu là ${data}. Hãy nhập vào một bộ thẻ cùng loại.`,
-  copyPrompt: "Sao chép lời nhắc cho chatbot",
-  copied: "Đã sao chép lời nhắc. Dán vào Gemini hoặc ChatGPT cùng nội dung bạn muốn học, rồi dán kết quả vào đây.",
-  prompt: `Hãy tạo bộ thẻ ôn tập từ nội dung tôi gửi bên dưới và chỉ trả về MỘT đối tượng JSON, không giải thích thêm, theo khuôn:
-{"title":"tên ngắn của bộ thẻ","kind":"cards","items":[{"q":"câu hỏi hoặc thuật ngữ","a":"đáp án hoặc định nghĩa","ex":"ghi chú ngắn (không bắt buộc)"}]}
-Nếu tôi muốn trắc nghiệm thì dùng "kind":"quiz" và mỗi mục có "opts" (các lựa chọn) cùng "ans" (vị trí đáp án đúng, bắt đầu từ 0), ví dụ: {"q":"Singleton đảm bảo điều gì?","opts":["A","B","C","D"],"ans":1,"ex":"giải thích ngắn"}.
-Chỉ dùng thông tin có trong nội dung. Viết bằng ngôn ngữ của nội dung. Mỗi mục chỉ hỏi một ý. Tạo khoảng 20 mục.`,
+  copyPrompt: "Tạo nhanh bằng AI",
+  copyTip: "Sao chép lời nhắc mẫu",
+  copyHelp: "Sao chép lời nhắc, gửi cho ChatGPT hoặc Claude cùng nội dung bài học, rồi dán kết quả vào ô bên dưới.",
+  copied: "Đã sao chép! Dán vào chatbot cùng nội dung bài học của bạn.",
 } as const;
 
 /** A round of multiple choice: the choices before it, and the screens of the round. */

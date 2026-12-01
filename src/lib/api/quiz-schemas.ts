@@ -16,7 +16,7 @@ export const savedRunBody = z.object({
     savedAt: z.number().int().min(0).max(8_640_000_000_000_000),
     texts: z.array(z.string().max(4000)).max(6000),
     slots: z
-      .array(z.object({ id: small, i: z.uuid(), o: z.array(small).min(2).max(8), a: z.number().int().min(0).max(7), q: z.number().int().min(-1).max(100_000), p: z.number().int().min(-1).max(7) }))
+      .array(z.object({ id: small, i: z.uuid(), o: z.array(small).min(2).max(8), a: z.number().int().min(0).max(7), q: z.number().int().min(-1).max(100_000), p: z.number().int().min(-1).max(7), m: z.array(z.number().int().min(0).max(7)).min(2).max(8).optional(), ps: z.array(z.number().int().min(0).max(7)).min(1).max(8).optional() }))
       .max(3000),
     pos: small,
     nextId: small,

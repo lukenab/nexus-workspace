@@ -1,0 +1,2 @@
+ALTER TABLE "deck_items" ADD COLUMN "answer_indexes" smallint[];--> statement-breakpoint
+ALTER TABLE "deck_items" ADD CONSTRAINT "deck_items_answer_indexes_check" CHECK ("deck_items"."answer_indexes" is null or cardinality("deck_items"."answer_indexes") between 2 and 8);

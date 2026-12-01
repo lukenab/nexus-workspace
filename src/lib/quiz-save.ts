@@ -22,8 +22,8 @@ export type SavedRun = {
   /** When it was last written, in milliseconds (the newer of a copy here and a copy on the server wins). */
   savedAt: number;
   texts: string[];
-  /** One for each time a card is asked: i = card, o = its options (indexes into texts), a = the right one, q = the question when it is not the card's own (-1: it is), p = the option chosen (-1: not answered). */
-  slots: { id: number; i: string; o: number[]; a: number; q: number; p: number }[];
+  /** One for each time a card is asked: i = card, o = its options (indexes into texts), a = the right one, q = the question when it is not the card's own (-1: it is), p = the option chosen (-1: not answered). A question with two or more right answers also has m = all the right ones and, once answered, ps = all the ones chosen. */
+  slots: { id: number; i: string; o: number[]; a: number; q: number; p: number; m?: number[]; ps?: number[] }[];
   pos: number;
   nextId: number;
   /** For each card: [times asked, first answer (0 none, 1 right, 2 wrong), right answers still needed, finished (0 or 1)]. */
@@ -60,7 +60,7 @@ export function packRun(run: QuizRun, meta: PackMeta): SavedRun {
     ...(meta.scope ? { scope: meta.scope } : {}),
     savedAt: meta.now ?? Date.now(),
     texts,
-    slots: run.slots.map((s) => ({ id: s.id, i: s.itemId, o: s.opts.map(text), a: s.ans, q: s.q === null ? -1 : text(s.q), p: s.picked ?? -1 })),
+    slots: run.slots.map((s) => ({ id: s.id, i: s.itemId, o: s.opts.map(text), a: s.ans, q: s.q === null ? -1 : text(s.q), p: s.picked ?? -1, ...(s.multi ? { m: s.multi } : {}), ...(s.picks ? { ps: s.picks } : {}) })),
     pos: run.pos,
     nextId: run.nextId,
     items: Object.fromEntries(
@@ -92,7 +92,9 @@ export function unpackRun(saved: SavedRun, valid: (itemId: string) => boolean): 
     if (opts.length < 2 || opts.some((x) => typeof x !== "string") || s.a < 0 || s.a >= opts.length || s.p >= opts.length) return null;
     const q = s.q < 0 ? null : saved.texts[s.q];
     if (q === undefined) return null;
-    slots.push({ id: s.id, deckId, itemId: s.i, opts, ans: s.a, q, picked: s.p < 0 ? null : s.p });
+    if (s.m && (s.m.length < 2 || s.m.some((x) => x < 0 || x >= opts.length) || s.m[0] !== s.a)) return null;
+    if (s.ps && s.ps.some((x) => x < 0 || x >= opts.length)) return null;
+    slots.push({ id: s.id, deckId, itemId: s.i, opts, ans: s.a, ...(s.m ? { multi: s.m } : {}), q, picked: s.p < 0 ? null : s.p, ...(s.m && s.ps && s.p >= 0 ? { picks: s.ps } : {}) });
     if (at < saved.pos) pos += 1;
   }
   if (slots.length === 0) return null;

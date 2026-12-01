@@ -1,4 +1,5 @@
 import { START_EASE } from "@/config/learn";
+import { MULTI_COPY } from "@/config/quiz-multi";
 import { checkItem, FULL_LIMITS, type DraftItem, type ItemKind } from "@/lib/deck-items";
 import type { LearnItem } from "@/types/learn";
 
@@ -13,6 +14,8 @@ export type EditRow = {
   /** A question's options (an empty list for a card) and the position of the right one. */
   opts: string[];
   ans: number;
+  /** A question with several right answers: the positions of the options that are right (null: one right answer, `ans`). */
+  multi: number[] | null;
   ex: string;
   /** Where the item is in the schedule (kept when it is edited). */
   ease?: number;
@@ -27,9 +30,9 @@ export const MAX_OPTIONS = 6;
 let counter = 0;
 export const newKey = () => `r${++counter}`;
 
-export const blankRow = (kind: ItemKind): EditRow => ({ key: newKey(), q: "", a: "", opts: kind === "quiz" ? Array.from({ length: QUIZ_OPTIONS }, () => "") : [], ans: 0, ex: "" });
+export const blankRow = (kind: ItemKind): EditRow => ({ key: newKey(), q: "", a: "", opts: kind === "quiz" ? Array.from({ length: QUIZ_OPTIONS }, () => "") : [], ans: 0, multi: null, ex: "" });
 
-export const rowFromItem = (item: LearnItem): EditRow => ({ key: newKey(), id: item.id, q: item.q, a: item.a, opts: item.opts ? [...item.opts] : [], ans: item.ans ?? 0, ex: item.ex ?? "", ease: item.ease, ivl: item.ivl, dueDay: item.dueDay });
+export const rowFromItem = (item: LearnItem): EditRow => ({ key: newKey(), id: item.id, q: item.q, a: item.a, opts: item.opts ? [...item.opts] : [], ans: item.ans ?? 0, multi: item.multi ? [...item.multi] : null, ex: item.ex ?? "", ease: item.ease, ivl: item.ivl, dueDay: item.dueDay });
 
 /** A row made from an imported (or AI-made) item. */
 export const rowFromDraft = (kind: ItemKind, d: DraftItem): EditRow => ({
@@ -38,6 +41,7 @@ export const rowFromDraft = (kind: ItemKind, d: DraftItem): EditRow => ({
   a: d.a,
   opts: kind === "quiz" ? [...(d.opts ?? [])] : [],
   ans: d.ans ?? 0,
+  multi: kind === "quiz" && d.multi ? [...d.multi] : null,
   ex: [d.ex, d.src ? `Nguồn: ${d.src}` : ""].filter(Boolean).join(" · "),
 });
 
@@ -67,20 +71,30 @@ export function buildItems(kind: ItemKind, rows: EditRow[], today: number, makeI
       }
       const options: string[] = [];
       let ans = -1;
+      const right: number[] = [];
       r.opts.forEach((o, i) => {
         if (o.trim() === "") return;
         if (i === r.ans) ans = options.length;
+        if (r.multi?.includes(i)) right.push(options.length);
         options.push(o);
       });
       if (options.length < MIN_OPTIONS) {
         problem(`cần ít nhất ${MIN_OPTIONS} lựa chọn.`);
         continue;
       }
-      if (ans < 0) {
-        problem("chưa có đáp án đúng: hãy chọn một lựa chọn đã điền.");
-        continue;
+      if (r.multi) {
+        if (right.length < 2) {
+          problem(MULTI_COPY.needTwo);
+          continue;
+        }
+        raw = { q: r.q, opts: options, ans: right[0], multi: right, ex: r.ex };
+      } else {
+        if (ans < 0) {
+          problem("chưa có đáp án đúng: hãy chọn một lựa chọn đã điền.");
+          continue;
+        }
+        raw = { q: r.q, opts: options, ans, ex: r.ex };
       }
-      raw = { q: r.q, opts: options, ans, ex: r.ex };
     } else {
       if (r.q.trim() === "") {
         problem("thiếu thuật ngữ.");
@@ -101,7 +115,7 @@ export function buildItems(kind: ItemKind, rows: EditRow[], today: number, makeI
       id: r.id ?? makeId(),
       q: checked.q,
       a: checked.a,
-      ...(checked.opts ? { opts: checked.opts, ans: checked.ans } : {}),
+      ...(checked.opts ? { opts: checked.opts, ans: checked.ans, ...(checked.multi ? { multi: checked.multi } : {}) } : {}),
       ...(checked.ex ? { ex: checked.ex } : {}),
       ease: r.ease ?? START_EASE,
       ivl: r.ivl ?? 0,

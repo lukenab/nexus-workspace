@@ -190,16 +190,16 @@ describe("the database itself (row level security), without the repositories", (
 });
 
 describe("first sign-in (onboarding)", () => {
-  it("marks the person as set up once and gives them empty screens: no sample data", async () => {
+  it("marks the person as set up once and gives them the sample data, with no subjects or categories of their own", async () => {
     const C = await upsertUser(t.db, { email: "c@example.com", name: "C" });
     expect(await onboardUser(t.db, C, new Date("2026-11-25T05:00:00Z"))).toBe(true);
     expect(await onboardUser(t.db, C)).toBe(false);
     expect((await getUser(t.db, C))?.onboardedAt).toBeInstanceOf(Date);
 
-    expect(await plansRepo.listTasks(t.db, C)).toEqual([]);
-    expect(await notesRepo.listNotes(t.db, C)).toEqual([]);
+    expect(await plansRepo.listTasks(t.db, C)).toHaveLength(3);
+    expect(await notesRepo.listNotes(t.db, C)).toHaveLength(1);
     expect(await notesRepo.listCategories(t.db, C)).toEqual([]);
-    expect(await habitsRepo.listHabits(t.db, C)).toEqual([]);
+    expect(await habitsRepo.listHabits(t.db, C)).toHaveLength(2);
     expect(await subjectsRepo.listSubjects(t.db, C)).toEqual([]);
     const settings = await settingsRepo.getSettings(t.db, C);
     expect(settings.quote).toMatch(/consistency/);
@@ -211,5 +211,6 @@ describe("first sign-in (onboarding)", () => {
     const D = await upsertUser(t.db, { email: "d@example.com", name: "D" });
     const results = await Promise.all([onboardUser(t.db, D), onboardUser(t.db, D)]);
     expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await notesRepo.listNotes(t.db, D)).toHaveLength(1); // and the sample data once
   });
 });

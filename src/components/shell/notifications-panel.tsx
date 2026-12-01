@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { DAY_COPY } from "@/config/day-summary";
 import { ICONS } from "@/config/icons";
+import { SharesSection } from "@/components/shell/shares-section";
 import { NOTICE_COPY, NOTICE_GROUPS } from "@/config/notifications";
 import type { Bell } from "@/hooks/use-notices";
+import type { Incoming } from "@/lib/shares-api";
 import type { DaySummary } from "@/lib/day-summary";
 import type { Notice } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
@@ -94,7 +96,7 @@ function NoticeRow({ notice, unread, onOpen }: { notice: Notice; unread: boolean
 }
 
 /** The content of the bell: the sum-up of today, then what needs doing, then the rest. */
-export function NotificationsPanel({ bell, onLeave }: { bell: Bell; onLeave: () => void }) {
+export function NotificationsPanel({ bell, shares = [], onLeave }: { bell: Bell; shares?: Incoming[]; onLeave: () => void }) {
   const read = bell.read;
   const markRead = useNotifications((s) => s.markRead);
   const actions = bell.notices.filter((n) => n.tier === "action");
@@ -125,7 +127,7 @@ export function NotificationsPanel({ bell, onLeave }: { bell: Bell; onLeave: () 
       <header className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <h2 id="nx-bell-h" className="m-0 flex items-center gap-2 text-base font-extrabold">
           {NOTICE_COPY.title}
-          {bell.unreadAll > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-ink tabular-nums">{bell.unreadAll} mới</span>}
+          {bell.unreadAll + shares.length > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-ink tabular-nums">{bell.unreadAll + shares.length} mới</span>}
         </h2>
         <div className="flex items-center gap-1">
           <button
@@ -151,11 +153,13 @@ export function NotificationsPanel({ bell, onLeave }: { bell: Bell; onLeave: () 
         </div>
       </header>
 
+      <SharesSection shares={shares} onLeave={onLeave} />
+
       {bell.summary && <TodayCard summary={bell.summary} onLeave={onLeave} />}
 
       {section(NOTICE_COPY.actionHeading, actions)}
       {section(NOTICE_COPY.infoHeading, infos)}
-      {bell.notices.length === 0 && <p className="m-0 px-[18px] py-3 text-sm text-muted">{NOTICE_COPY.empty}</p>}
+      {bell.notices.length === 0 && shares.length === 0 && <p className="m-0 px-[18px] py-3 text-sm text-muted">{NOTICE_COPY.empty}</p>}
     </section>
   );
 }

@@ -504,6 +504,10 @@
 .lr-choice:disabled {
   cursor: default;
 }
+.lr-choice[data-state="picked"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .lr-choice[data-state="right"] {
   border-color: #2f8f55;
   background: rgba(47, 143, 85, 0.16);

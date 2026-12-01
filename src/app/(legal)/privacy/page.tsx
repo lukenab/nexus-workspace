@@ -42,6 +42,10 @@ export default function PrivacyPage() {
           <li>Phản hồi bạn chủ động gửi cho Nexus qua mục Feedback Nexus (nội dung, trang bạn đang xem và thời điểm gửi).</li>
         </Ul>
         <P>Các dữ liệu này được lưu trữ riêng theo từng tài khoản trên hệ thống máy chủ của Nexus, bao gồm cơ sở dữ liệu và kho lưu trữ tệp riêng tư.</P>
+        <P>
+          Khi bạn tạo tài khoản, Nexus thêm sẵn một ít dữ liệu mẫu (một ghi chú, vài việc, thói quen và bộ thẻ có chữ “Mẫu”) để bạn làm quen; bạn có thể xóa toàn bộ bằng nút “Xóa dữ liệu mẫu” bất cứ lúc nào. Người vận hành
+          cũng có thể gửi cho bạn một bộ thẻ hoặc ghi chú: nó chỉ nằm trong thông báo của bạn cho đến khi bạn bấm “Thêm vào của tôi” (khi đó bạn nhận một bản sao) hoặc “Bỏ qua”.
+        </P>
 
         <P>
           <strong>1.3. Dữ liệu kỹ thuật và dữ liệu sử dụng</strong>
@@ -75,6 +79,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Quản lý dịch vụ:</strong> Cung cấp cho người vận hành các thông tin thống kê về số lượng tài khoản, thời điểm người dùng truy cập gần nhất và danh sách
             email được cấp quyền truy cập nhằm phục vụ công tác quản lý.
+          </li>
+          <li>
+            <strong>Gửi nội dung cho người dùng:</strong> Để chọn người nhận, người vận hành xem được tên hiển thị và email của các tài khoản, và sau khi gửi biết bạn đã thêm hay bỏ qua nội dung đó. Việc này không cho
+            người vận hành đọc nội dung cá nhân của bạn.
           </li>
         </Ul>
         <P>

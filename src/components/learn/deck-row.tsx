@@ -1,10 +1,13 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
+import { ShareDialog } from "@/components/share/share-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
+import { useIsOwner } from "@/hooks/use-shares";
 import { dueIn, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
@@ -23,6 +26,8 @@ type Props = {
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
 export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
+  const owner = useIsOwner();
+  const [sharing, setSharing] = useState(false);
   const due = dueIn(deck, today);
   const total = deck.items.length;
   const done = masteredIn(deck);
@@ -69,10 +74,12 @@ export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
             <DropdownMenuItem onClick={() => onEdit(deck)}>{EDIT_COPY.editDeck}</DropdownMenuItem>
+            {owner && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="deck" sourceId={deck.id} title={deck.title} itemCount={total} />}
     </div>
   );
 }
