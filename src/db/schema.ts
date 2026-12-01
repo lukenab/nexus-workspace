@@ -543,6 +543,43 @@ export const sampleRows = pgTable(
   ],
 );
 
+/**
+ * A deck or a note the owner of the project sent to another person: a copy made at the moment of sending (`payload`: the cards and their
+ * answers, or the blocks of the note; nothing of the sender's schedule or links), which the recipient adds to their own data or turns down.
+ * Nothing of the sender's own rows is shared, so row level security stays "a person reaches only their own rows": both ends see the share
+ * (policies in drizzle/0038), only the sender writes it and only the recipient answers it. Once answered, `payload` is emptied (what the
+ * recipient took is theirs now), and the row stays as the record. Not in USER_TABLES: it has two people, not one `user_id`. Names are kept
+ * as they were when it was sent, so neither end reads the other's row in `users`.
+ */
+export const shares = pgTable(
+  "shares",
+  {
+    id: id(),
+    senderId: uuid("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    senderName: text("sender_name").notNull().default(""),
+    recipientName: text("recipient_name").notNull().default(""),
+    /** 'deck' (cards or multiple choice) or 'note'. */
+    kind: text("kind").notNull(),
+    title: text("title").notNull().default(""),
+    /** How many cards or questions a deck has (0 for a note). */
+    itemCount: integer("item_count").notNull().default(0),
+    payload: jsonb("payload").$type<Record<string, unknown> | null>(),
+    /** 'pending' until the recipient answers: 'accepted' or 'declined'. */
+    status: text("status").notNull().default("pending"),
+    createdAt: at("created_at"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("shares_recipient_idx").on(t.recipientId, t.status),
+    index("shares_sender_idx").on(t.senderId),
+    check("shares_kind_check", sql`${t.kind} in ('deck', 'note')`),
+    check("shares_status_check", sql`${t.status} in ('pending', 'accepted', 'declined')`),
+    check("shares_not_self_check", sql`${t.senderId} <> ${t.recipientId}`),
+    check("shares_payload_size_check", sql`${t.payload} is null or pg_column_size(${t.payload}) <= 2097152`),
+  ],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,

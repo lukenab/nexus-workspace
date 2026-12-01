@@ -1,0 +1,246 @@
+import { PGlite } from "@electric-sql/pglite";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import fs from "node:fs";
+import path from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const session = vi.hoisted(() => ({ value: null as null | { user: { id: string; email: string } } }));
+const dbRef = vi.hoisted(() => ({ db: null as unknown, configured: true }));
+vi.mock("@/auth", () => ({ auth: async () => session.value }));
+vi.mock("@/db/client", () => ({ getDb: () => dbRef.db, databaseConfigured: () => dbRef.configured }));
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
+
+import { GET as listRoute, POST as sendRoute } from "@/app/api/shares/route";
+import { POST as acceptRoute } from "@/app/api/shares/[id]/accept/route";
+import { POST as declineRoute } from "@/app/api/shares/[id]/decline/route";
+import { GET as recipientsRoute } from "@/app/api/shares/recipients/route";
+import { createDeck, listDecks } from "@/db/repos/learn";
+import { createNote, listNotes } from "@/db/repos/notes";
+import { upsertUser } from "@/db/repos/users";
+import { createTestDb, type TestDb } from "@/db/test-db";
+import { withUser } from "@/db/with-user";
+import { MemoryLimiter } from "@/lib/api/rate-limit";
+
+let t: TestDb;
+let OWNER: string;
+let AN: string;
+let BINH: string;
+let cards: string;
+let quiz: string;
+let note: string;
+const EMAIL: Record<string, string> = {};
+
+beforeAll(async () => {
+  t = await createTestDb();
+  dbRef.db = t.db;
+  OWNER = await upsertUser(t.db, { email: "boss@example.com", name: "Boss" });
+  AN = await upsertUser(t.db, { email: "an@example.com", name: "An" });
+  BINH = await upsertUser(t.db, { email: "binh@example.com", name: "" });
+  EMAIL[OWNER] = "boss@example.com";
+  EMAIL[AN] = "an@example.com";
+  EMAIL[BINH] = "binh@example.com";
+  const item = (q: string, a: string) => ({ q, a, ease: 1.3, ivl: 9, dueDate: "2030-01-01" });
+  cards = (await createDeck(t.db, OWNER, { subjectId: null, title: "Từ vựng", kind: "cards", items: [item("dog", "chó"), item("cat", "mèo")] })).id;
+  quiz = (await createDeck(t.db, OWNER, { subjectId: null, title: "Trắc nghiệm", kind: "quiz", items: [{ q: "1+1?", a: "2", opts: ["1", "2", "3"], ans: 1, ex: "vì thế", ease: 2.5, ivl: 3, dueDate: "2030-01-01" }] })).id;
+  note = (await createNote(t.db, OWNER, { title: "Ghi chú gửi", blocks: [{ k: "p", text: "Xin chào" }, { k: "check", items: [{ t: "việc", done: true }] }], pinned: true })).id;
+}, 60_000);
+afterAll(() => t.close());
+beforeEach(() => {
+  (globalThis as unknown as { __nexusLimiter?: unknown }).__nexusLimiter = new MemoryLimiter();
+  dbRef.configured = true;
+  process.env.OWNER_EMAIL = "boss@example.com";
+  as(OWNER);
+});
+
+const as = (id: string | null) => (session.value = id ? { user: { id, email: EMAIL[id] } } : null);
+const req = (method: string, p: string, body?: unknown, headers: Record<string, string> = {}) =>
+  new Request(`https://nexus.test${p}`, { method, headers: { host: "nexus.test", "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+const json = async (res: Response) => (await res.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const send = (body: unknown) => sendRoute(req("POST", "/api/shares", body));
+const incoming = async (who: string) => {
+  as(who);
+  return (await json(await listRoute(req("GET", "/api/shares")))).incoming as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+};
+
+describe("who may send, and to whom", () => {
+  it("only the owner of the project sends (403), and a session is needed (401)", async () => {
+    as(AN);
+    expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(403);
+    as(null);
+    expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(401);
+  });
+
+  it("the owner picks from a list of the people who signed in, without themselves, by name", async () => {
+    const res = await recipientsRoute(req("GET", "/api/shares/recipients"));
+    expect(res.status).toBe(200);
+    expect((await json(res)).people).toEqual([
+      { id: AN, email: "an@example.com", name: "An" },
+      { id: BINH, email: "binh@example.com", name: "" },
+    ]);
+    as(AN);
+    expect((await recipientsRoute(req("GET", "/api/shares/recipients"))).status).toBe(403);
+  });
+
+  it("refuses oneself, somebody who does not exist, a source that is not the owner's and an empty deck", async () => {
+    expect((await send({ recipientId: OWNER, kind: "note", sourceId: note })).status).toBe(422);
+    expect((await send({ recipientId: crypto.randomUUID(), kind: "note", sourceId: note })).status).toBe(404);
+    expect((await send({ recipientId: AN, kind: "note", sourceId: crypto.randomUUID() })).status).toBe(404);
+    const empty = (await createDeck(t.db, OWNER, { subjectId: null, title: "Trống", kind: "cards", items: [] })).id;
+    expect((await send({ recipientId: AN, kind: "deck", sourceId: empty })).status).toBe(422);
+    expect((await send({ recipientId: AN, kind: "deck", sourceId: note })).status).toBe(404); // a note is not a deck
+    expect((await send({ recipientId: "nope", kind: "note", sourceId: note })).status).toBe(422);
+    expect((await send({ recipientId: AN, kind: "note", sourceId: note }, )).status).toBe(201); // and a good one goes
+    expect((await incoming(AN)).length).toBeGreaterThan(0);
+  });
+
+  it("is refused from another site", async () => {
+    expect((await sendRoute(req("POST", "/api/shares", { recipientId: BINH, kind: "note", sourceId: note }, { origin: "https://evil.example" }))).status).toBe(403);
+  });
+});
+
+describe("what the recipient sees and takes", () => {
+  it("sees what is waiting for them, with the sender's name, and nobody else sees it", async () => {
+    as(OWNER);
+    const res = await send({ recipientId: BINH, kind: "deck", sourceId: cards });
+    expect(res.status).toBe(201);
+    const sent = (await json(res)).share;
+    expect(sent).toMatchObject({ kind: "deck", title: "Từ vựng", itemCount: 2, status: "pending", recipientName: "binh@example.com" });
+    const mine = await incoming(BINH);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ id: sent.id, kind: "deck", title: "Từ vựng", senderName: "Boss", itemCount: 2 });
+    expect(mine[0]).not.toHaveProperty("payload");
+    expect((await incoming(AN)).some((s) => s.id === sent.id)).toBe(false);
+  });
+
+  it("accepting adds a copy of the deck to their own data, every card due today and with no schedule of the sender's", async () => {
+    const [{ id }] = await incoming(BINH);
+    as(BINH);
+    const res = await acceptRoute(req("POST", `/api/shares/${id}/accept`), ctx(id));
+    expect(res.status).toBe(200);
+    const made = await json(res);
+    expect(made.kind).toBe("deck");
+    const decks = await listDecks(t.db, BINH);
+    expect(decks).toHaveLength(1);
+    expect(decks[0]).toMatchObject({ id: made.id, title: "Từ vựng", kind: "cards", subjectId: null });
+    expect(decks[0].items.map((i) => [i.q, i.a])).toEqual([["dog", "chó"], ["cat", "mèo"]]);
+    expect(decks[0].items.every((i) => i.ease === 2.5 && i.ivl === 0 && i.dueDate !== "2030-01-01")).toBe(true);
+    // the owner's own deck is as it was
+    expect((await listDecks(t.db, OWNER)).find((d) => d.id === cards)?.items[0]).toMatchObject({ ease: 1.3, ivl: 9 });
+    expect(await incoming(BINH)).toEqual([]);
+  });
+
+  it("can be accepted once only", async () => {
+    as(OWNER);
+    const sent = (await json(await send({ recipientId: BINH, kind: "deck", sourceId: quiz }))).share;
+    as(BINH);
+    expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(200);
+    expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(404);
+    expect((await declineRoute(req("POST", `/api/shares/${sent.id}/decline`), ctx(sent.id))).status).toBe(404);
+    const decks = await listDecks(t.db, BINH);
+    const copy = decks.find((d) => d.kind === "quiz")!;
+    expect(copy.items[0]).toMatchObject({ q: "1+1?", a: "2", opts: ["1", "2", "3"], ans: 1, ex: "vì thế" });
+    expect(decks.filter((d) => d.kind === "quiz")).toHaveLength(1);
+  });
+
+  it("a note comes into Hộp thư with its blocks, not pinned", async () => {
+    as(OWNER);
+    const sent = (await json(await send({ recipientId: AN, kind: "note", sourceId: note }))).share;
+    as(AN);
+    const made = await json(await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id)));
+    expect(made.kind).toBe("note");
+    const mine = (await listNotes(t.db, AN)).find((n) => n.id === made.id)!;
+    expect(mine).toMatchObject({ title: "Ghi chú gửi", categoryId: null, pinned: false });
+    expect(mine.blocks).toEqual([{ k: "p", text: "Xin chào" }, { k: "check", items: [{ t: "việc", done: true }] }]);
+  });
+
+  it("turning it down adds nothing, and what was in it is forgotten", async () => {
+    as(OWNER);
+    const sent = (await json(await send({ recipientId: AN, kind: "deck", sourceId: cards }))).share;
+    as(AN);
+    const before = (await listDecks(t.db, AN)).length;
+    expect((await declineRoute(req("POST", `/api/shares/${sent.id}/decline`), ctx(sent.id))).status).toBe(200);
+    expect((await listDecks(t.db, AN)).length).toBe(before);
+    expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(404);
+    await t.asOwner();
+    const row = (await t.raw.execute(sql`select status, payload, responded_at from shares where id = ${sent.id}`)).rows[0] as { status: string; payload: unknown; responded_at: unknown };
+    await t.asApp();
+    expect(row.status).toBe("declined");
+    expect(row.payload).toBeNull();
+    expect(row.responded_at).not.toBeNull();
+  });
+
+  it("nobody but the recipient can answer a share", async () => {
+    as(OWNER);
+    const sent = (await json(await send({ recipientId: AN, kind: "note", sourceId: note }))).share;
+    for (const who of [OWNER, BINH]) {
+      as(who);
+      expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(404);
+      expect((await declineRoute(req("POST", `/api/shares/${sent.id}/decline`), ctx(sent.id))).status).toBe(404);
+    }
+    expect((await incoming(AN)).some((s) => s.id === sent.id)).toBe(true);
+  });
+
+  it("the sender sees what became of what they sent", async () => {
+    as(OWNER);
+    const out = (await json(await listRoute(req("GET", "/api/shares")))).outgoing as { title: string; status: string; recipientName: string }[];
+    expect(out.some((s) => s.status === "accepted" && s.recipientName === "binh@example.com")).toBe(true);
+    expect(out.some((s) => s.status === "declined")).toBe(true);
+    expect(out.some((s) => s.status === "pending")).toBe(true);
+    as(AN);
+    expect((await json(await listRoute(req("GET", "/api/shares")))).outgoing.every((s: { recipientName: string }) => s.recipientName !== "" )).toBe(true);
+  });
+
+  it("is 503 without a database", async () => {
+    dbRef.configured = false;
+    expect((await listRoute(req("GET", "/api/shares"))).status).toBe(503);
+  });
+});
+
+describe("the database itself (row level security)", () => {
+  const rows = (who: string, query: ReturnType<typeof sql>) => withUser(t.db, who, async (tx) => (await tx.execute(query)).rows as Record<string, any>[]); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it("a third person sees no share at all", async () => {
+    const third = await upsertUser(t.db, { email: "third@example.com", name: "Third" });
+    expect(await rows(third, sql`select id from shares`)).toEqual([]);
+  });
+
+  it("the recipient cannot make a share as the sender, and the sender cannot answer one", async () => {
+    await expect(rows(AN, sql`insert into shares (sender_id, recipient_id, kind, title) values (${OWNER}, ${AN}, 'note', 'x')`)).rejects.toThrow();
+    const [pending] = await rows(OWNER, sql`select id from shares where status = 'pending' limit 1`);
+    expect(await rows(OWNER, sql`update shares set status = 'accepted' where id = ${pending.id} returning id`)).toEqual([]);
+  });
+
+  it("nobody deletes a share, and a person cannot send to themselves", async () => {
+    await expect(rows(OWNER, sql`delete from shares`)).rejects.toThrow();
+    await expect(rows(OWNER, sql`insert into shares (sender_id, recipient_id, kind, title) values (${OWNER}, ${OWNER}, 'note', 'x')`)).rejects.toThrow();
+  });
+
+  it("goes with either person's account", async () => {
+    const gone = await upsertUser(t.db, { email: "gone@example.com", name: "Gone" });
+    as(OWNER);
+    await send({ recipientId: gone, kind: "note", sourceId: note });
+    await t.asOwner();
+    await t.raw.execute(sql`delete from users where id = ${gone}`);
+    const left = (await t.raw.execute(sql`select count(*)::int as n from shares where recipient_id = ${gone}`)).rows[0] as { n: number };
+    await t.asApp();
+    expect(left.n).toBe(0);
+  });
+});
+
+describe("migrations 0037 and 0038", () => {
+  it("are undone by the rollback script, which can be run twice", async () => {
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const exists = async () => (await db.execute(sql`select to_regclass('shares') as t, to_regproc('nexus_share_recipients') as f`)).rows[0] as { t: string | null; f: string | null };
+    expect(await exists()).toMatchObject({ t: "shares", f: expect.any(String) });
+    const down = fs.readFileSync(path.join(process.cwd(), "drizzle", "rollback", "0037_shares.down.sql"), "utf8");
+    await client.exec(down);
+    await client.exec(down);
+    expect(await exists()).toEqual({ t: null, f: null });
+    await client.close();
+  }, 60_000);
+});
