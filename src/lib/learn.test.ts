@@ -9,6 +9,7 @@ import {
   canChoose,
   isHard,
   agoText,
+  lastStudiedText,
   baseName,
   buildQueue,
   gradeItem,
@@ -51,6 +52,14 @@ describe("days", () => {
     expect(agoText(at(3), TODAY)).toBe("3 ngày trước");
     expect(agoText(at(8), TODAY)).toBe("Tuần trước");
     expect(agoText(at(22), TODAY)).toBe("3 tuần trước");
+  });
+  it("says when a deck was last studied, or that it never was", () => {
+    const at = (d: number) => new Date(2026, 10, 25 - d, 12).getTime();
+    expect(lastStudiedText(at(0), TODAY)).toBe("Ôn lần cuối: hôm nay");
+    expect(lastStudiedText(at(1), TODAY)).toBe("Ôn lần cuối: hôm qua");
+    expect(lastStudiedText(at(3), TODAY)).toBe("Ôn lần cuối: 3 ngày trước");
+    expect(lastStudiedText(at(8), TODAY)).toBe("Ôn lần cuối: tuần trước");
+    expect(lastStudiedText(0, TODAY)).toBe("Chưa học");
   });
 });
 
