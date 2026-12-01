@@ -18,7 +18,7 @@ describe("registerSignIn", () => {
     const user = await getUser(t.db, first);
     expect(user).toMatchObject({ email: "new.person@example.com", name: "New Person", image: "https://example.com/p.png" });
     expect(user?.onboardedAt).toBeInstanceOf(Date);
-    expect(await listHabits(t.db, first)).toEqual([]); // nobody gets sample habits
+    expect(await listHabits(t.db, first)).toHaveLength(2); // the sample habits
 
     const again = await registerSignIn(t.db, { email: "new.person@example.com", name: "Renamed", picture: null });
     expect(again).toBe(first);

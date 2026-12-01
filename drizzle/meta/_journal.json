@@ -239,6 +239,27 @@
       "when": 1795963359886,
       "tag": "0033_study_runs_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796108549439,
+      "tag": "0034_sample_rows",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796108551586,
+      "tag": "0035_sample_rows_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796108553783,
+      "tag": "0036_admin_usage_without_samples",
+      "breakpoints": true
     }
   ]
 }

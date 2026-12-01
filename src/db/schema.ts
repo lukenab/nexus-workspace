@@ -523,6 +523,26 @@ export const quizRuns = pgTable(
   ],
 );
 
+/**
+ * Which rows a person got as sample data when they first signed in (a task, a note, a habit, a deck): the page shows "Xóa dữ liệu mẫu" while
+ * any of them is still in use, and that button puts exactly these rows away. The rows themselves are ordinary rows of their own tables, so
+ * nothing else in the app knows about samples; the admin numbers leave them out (drizzle/0036). `row_id` points at a row of `table_name`
+ * (no foreign key: it is one of four tables), and a row that went with its target costs nothing: it is deleted with the person.
+ */
+export const sampleRows = pgTable(
+  "sample_rows",
+  {
+    userId: owner(),
+    tableName: text("table_name").notNull(),
+    rowId: uuid("row_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.tableName, t.rowId] }),
+    index("sample_rows_user_idx").on(t.userId),
+    check("sample_rows_table_check", sql`${t.tableName} in ('plan_tasks', 'notes', 'habits', 'decks')`),
+  ],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
@@ -545,4 +565,5 @@ export const USER_TABLES = [
   feedback,
   taskFiles,
   quizRuns,
+  sampleRows,
 ] as const;
