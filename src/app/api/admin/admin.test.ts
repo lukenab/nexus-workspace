@@ -134,7 +134,9 @@ describe("last seen and the numbers", () => {
     const people = await adminPeople(t.db);
     const by = (e: string) => people.find((p) => p.email === e)!;
     expect(people.map((p) => p.email).sort()).toEqual(["boss@example.com", "invited@example.com", "member@example.com"]);
-    expect(by("invited@example.com")).toMatchObject({ listed: true, joinedAt: null, lastSeenAt: null, spotify: true });
+    expect(by("invited@example.com")).toMatchObject({ listed: true, joinedAt: null, lastSeenAt: null, spotify: true, name: "" });
+    // the name the account has, and none for an address that was only invited
+    expect([by("member@example.com").name, by("boss@example.com").name]).toEqual(["Member", "Boss"]);
     expect(by("member@example.com")).toMatchObject({ listed: true, gmailBeta: true });
     expect(by("member@example.com").joinedAt).not.toBeNull();
     expect(by("boss@example.com")).toMatchObject({ listed: false, role: null }); // has an account, is not on the list (the owner comes in through OWNER_EMAIL)
