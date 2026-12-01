@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerIndex, detectFormat, detectSeparators, fromMcText, MAX_IMPORT_ITEMS, parseImport, splitRecords, withoutRepeats } from "@/lib/deck-import";
+import { answerIndex, detectFormat, extractJson, detectSeparators, fromMcText, MAX_IMPORT_ITEMS, parseImport, splitRecords, withoutRepeats } from "@/lib/deck-import";
 
 describe("what shape the text has", () => {
   it("recognises JSON, multiple-choice text, and everything else as terms and definitions", () => {
@@ -159,5 +159,83 @@ describe("the same card twice", () => {
   });
   it("nothing repeated, nothing left out", () => {
     expect(withoutRepeats([])).toEqual({ items: [], repeated: 0 });
+  });
+});
+
+const QUIZ_JSON = {
+  title: "Design Pattern",
+  kind: "quiz",
+  items: [
+    { q: "Singleton đảm bảo điều gì?", opts: ["Một thể hiện duy nhất", "Nhiều thể hiện", "Không có thể hiện", "Thể hiện tạm"], ans: 0, ex: "Chỉ một thể hiện." },
+    { q: "Pattern nào tạo đối tượng?", opts: ["Observer", "Factory", "Adapter", "Proxy"], ans: 1 },
+  ],
+};
+const CARDS_JSON = { title: "Từ vựng", kind: "cards", items: [{ q: "absorb (v.)", a: "hấp thụ" }, { q: "abstract (adj.)", a: "trừu tượng", ex: "ghi chú" }] };
+
+describe("JSON from a chatbot", () => {
+  it("reads a quiz file and a cards file by itself", () => {
+    const quiz = parseImport(JSON.stringify(QUIZ_JSON));
+    expect(quiz.format).toBe("json");
+    expect(quiz.kind).toBe("quiz");
+    expect(quiz.problems).toEqual([]);
+    expect(quiz.items.map((i) => i.ans)).toEqual([0, 1]);
+    expect(quiz.title).toBe("Design Pattern");
+    const cards = parseImport(JSON.stringify(CARDS_JSON));
+    expect(cards.kind).toBe("cards");
+    expect(cards.items).toHaveLength(2);
+    expect(cards.problems).toEqual([]);
+  });
+  it("finds the object inside a ``` block, or between a few words before and after it", () => {
+    const fenced = "```json\n" + JSON.stringify(CARDS_JSON, null, 2) + "\n```";
+    expect(parseImport(fenced).items).toHaveLength(2);
+    expect(parseImport(fenced).format).toBe("json");
+    const talk = "Đây là bộ thẻ của bạn { rất gọn }:\n" + JSON.stringify(QUIZ_JSON) + "\nChúc bạn học tốt! [1]";
+    const r = parseImport(talk);
+    expect(r.format).toBe("json");
+    expect(r.kind).toBe("quiz");
+    expect(r.items).toHaveLength(2);
+  });
+  it("keeps braces and quotes inside strings from ending the object early", () => {
+    const tricky = { kind: "cards", items: [{ q: 'Ký hiệu "}" là gì?', a: "đóng ngoặc {nhọn} \\ ]" }] };
+    const r = parseImport("Kết quả:\n```\n" + JSON.stringify(tricky) + "\n```");
+    expect(r.items).toEqual([{ q: 'Ký hiệu "}" là gì?', a: "đóng ngoặc {nhọn} \\ ]" }]);
+  });
+  it("does not take a bracket in ordinary text for JSON", () => {
+    expect(extractJson("[1] apple\ttáo")).toBeNull();
+    expect(detectFormat("[1] apple\ttáo\n[2] pear\tlê")).toBe("delimited");
+    expect(extractJson("không có gì ở đây")).toBeNull();
+  });
+  it("says which item is wrong, in Vietnamese", () => {
+    const bad = {
+      kind: "quiz",
+      items: [
+        { q: "ok", opts: ["a", "b"], ans: 1 },
+        { opts: ["a", "b"], ans: 0 },
+        { q: "ít lựa chọn", opts: ["a"], ans: 0 },
+        { q: "ans ngoài phạm vi", opts: ["a", "b", "c", "d"], ans: 4 },
+        { q: "thiếu ans", opts: ["a", "b"] },
+        { q: "hai lựa chọn giống nhau", opts: ["a", "A"], ans: 0 },
+      ],
+    };
+    const r = parseImport(JSON.stringify(bad));
+    expect(r.items).toHaveLength(1);
+    expect(r.problems).toEqual([
+      'Mục 2: thiếu "q" (câu hỏi).',
+      'Mục 3: "opts" có ít hơn 2 lựa chọn (hiện có 1).',
+      'Mục 4: "ans" là 4, ngoài phạm vi: có 4 lựa chọn nên "ans" chỉ từ 0 đến 3.',
+      'Mục 5: thiếu "ans" (vị trí đáp án đúng, đếm từ 0).',
+      "Mục 6: có hai lựa chọn giống nhau trong “opts”.",
+    ]);
+  });
+  it("asks for the term and the definition of a card", () => {
+    const r = parseImport(JSON.stringify({ kind: "cards", items: [{ q: "x" }, { a: "y" }] }));
+    expect(r.problems).toEqual(['Mục 1: thiếu "a" (định nghĩa).', 'Mục 2: thiếu "q" (thuật ngữ).']);
+  });
+  it("checks a list of answers: out of range, the same place twice, no multi flag", () => {
+    const item = (extra: object) => parseImport(JSON.stringify({ kind: "quiz", items: [{ q: "q", opts: ["a", "b", "c", "d"], ...extra }] })).problems[0];
+    expect(item({ multi: true, ans: [0, 5] })).toContain("ngoài phạm vi (5)");
+    expect(item({ multi: true, ans: [1, 1] })).toContain("trùng nhau (1)");
+    expect(item({ ans: [0, 2] })).toContain('thiếu "multi": true');
+    expect(item({ multi: true, ans: 1 })).toContain("phải là một mảng");
   });
 });
