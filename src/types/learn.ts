@@ -15,6 +15,8 @@ export type LearnItem = {
   /** A question with two or more right answers: all their positions in `opts`, in order (`ans` is the first). Absent for one right answer. */
   multi?: number[];
   ex?: string;
+  /** Quiz only: the picture of the question (a table, a diagram): the id of one kept for the person on the server (see lib/item-image.ts). */
+  img?: string;
   /** Spaced repetition: ease factor, current interval in days, and the day (see `learnDay`) it is due. */
   ease: number;
   ivl: number;

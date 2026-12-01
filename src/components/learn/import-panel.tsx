@@ -171,6 +171,7 @@ export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Pr
                   <span className="text-muted tabular-nums">{i + 1}</span>
                   <span className="min-w-0">
                     <span className="font-bold">{it.q}</span>
+                    {it.needsImage && <span className="ml-2 rounded-pill bg-track px-2 py-0.5 text-xs font-semibold">{IMPORT_COPY.needsImage}</span>}
                     <span className="block truncate text-muted">{it.opts ? it.opts.map((o, k) => `${String.fromCharCode(65 + k)}. ${o}${(it.multi ? it.multi.includes(k) : k === it.ans) ? " ✓" : ""}`).join("  ") : it.a}</span>
                   </span>
                 </li>
@@ -178,6 +179,7 @@ export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Pr
             </ol>
           )}
           {result.items.length > PREVIEW_ROWS && <p className="m-0 text-xs text-muted">{IMPORT_COPY.more(result.items.length - PREVIEW_ROWS)}</p>}
+          {result.items.some((it) => it.needsImage) && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.needsImages(result.items.filter((it) => it.needsImage).length)}</p>}
           {repeats.repeated > 0 && (
             <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[13px]">
               <input type="checkbox" checked={dropRepeats} onChange={(e) => setDropRepeats(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />

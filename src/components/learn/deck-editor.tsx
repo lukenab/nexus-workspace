@@ -1,18 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Icon } from "@/components/icon";
 import { ImportPanel } from "@/components/learn/import-panel";
 import { SubjectField } from "@/components/learn/subject-field";
 import { Button } from "@/components/ui/button";
+import { PictureField } from "@/components/learn/question-picture";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
+import { IMAGE_COPY } from "@/config/item-image";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
+import { useItemImageUrls } from "@/hooks/use-item-images";
 import { useSubjectList } from "@/hooks/use-subjects";
 import { blankRow, buildItems, MAX_OPTIONS, MIN_OPTIONS, rowFromDraft, rowFromItem, rowIsEmpty, type EditRow, type Problem } from "@/lib/deck-edit";
+import { ApiClientError } from "@/lib/api/client";
 import type { DraftItem, ItemKind } from "@/lib/deck-items";
+import { databaseOn } from "@/lib/db-flag";
+import { pickedImage, shrinkImage, uploadItemImage } from "@/lib/item-image";
 import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
 import { useSubjects } from "@/stores/subjects-store";
@@ -59,6 +65,15 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
   const [problems, setProblems] = useState<Problem[]>([]);
   const [titleError, setTitleError] = useState(false);
   const [noteOpen, setNoteOpen] = useState<Set<string>>(new Set());
+  // pictures: the rows that are sending one, and the picture of one just sent (shown from the file in this browser, no need to ask the server for its address)
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const previewsRef = useRef(previews);
+  useEffect(() => {
+    previewsRef.current = previews;
+  });
+  useEffect(() => () => Object.values(previewsRef.current).forEach((u) => URL.revokeObjectURL(u)), []);
+  const urls = useItemImageUrls(rows.map((r) => r.img).filter((x): x is string => !!x && !previews[x]));
 
   const quiz = kind === "quiz";
   const filled = rows.filter((r) => !rowIsEmpty(r)).length;
@@ -77,6 +92,38 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
     setRows([...rows, blankRow(kind)]);
   };
   const removeRow = (key: string) => setRows(rows.filter((r) => r.key !== key));
+
+  /** Shrinks a picture, sends it and puts it on the question; the question is told so nothing is lost if the person goes on typing meanwhile. */
+  const attach = async (key: string, file: Blob) => {
+    if (!databaseOn()) return notify(IMAGE_COPY.needsAccount);
+    setBusy((b) => new Set(b).add(key));
+    try {
+      const small = await shrinkImage(file);
+      const id = await uploadItemImage(small);
+      setPreviews((p) => ({ ...p, [id]: URL.createObjectURL(small) }));
+      setRows((rs) => rs.map((r) => (r.key === key ? { ...r, img: id, needsImage: false } : r)));
+    } catch (error) {
+      notify(error instanceof ApiClientError ? error.message : IMAGE_COPY.unreadable);
+    } finally {
+      setBusy((b) => {
+        const next = new Set(b);
+        next.delete(key);
+        return next;
+      });
+    }
+  };
+  const onPaste = (key: string) => (e: ClipboardEvent) => {
+    const file = pickedImage({ files: e.clipboardData.files, items: e.clipboardData.items });
+    if (!file) return; // text goes on as usual
+    e.preventDefault();
+    void attach(key, file);
+  };
+  const onDrop = (key: string) => (e: DragEvent) => {
+    const file = pickedImage({ files: e.dataTransfer.files, items: e.dataTransfer.items });
+    if (!file) return;
+    e.preventDefault();
+    void attach(key, file);
+  };
 
   const applyImport = (importKind: ItemKind, items: DraftItem[], importTitle?: string) => {
     let base = rows;
@@ -178,7 +225,13 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                 const problem = problemOf(n);
                 const showNote = r.ex !== "" || noteOpen.has(r.key);
                 return (
-                  <li key={r.key} className={cn("rounded-[16px] border bg-card p-3.5", problem ? "border-danger" : "border-card-line")}>
+                  <li
+                    key={r.key}
+                    className={cn("rounded-[16px] border bg-card p-3.5", problem ? "border-danger" : "border-card-line")}
+                    onPaste={quiz ? onPaste(r.key) : undefined}
+                    onDragOver={quiz ? (e) => e.dataTransfer.types.includes("Files") && e.preventDefault() : undefined}
+                    onDrop={quiz ? onDrop(r.key) : undefined}
+                  >
                     <div className="mb-2 flex items-center justify-between">
                       <span className="text-sm font-extrabold text-muted tabular-nums">{n}</span>
                       <button type="button" aria-label={EDIT_COPY.removeRow(n)} title={EDIT_COPY.removeRow(n)} onClick={() => removeRow(r.key)} className="grid size-9 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-danger">
@@ -188,6 +241,15 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                     {quiz ? (
                       <div className="flex flex-col gap-2.5">
                         <textarea aria-label={`${EDIT_COPY.question} ${n}`} placeholder={EDIT_COPY.question} value={r.q} rows={2} onChange={(e) => patch(r.key, { q: e.target.value })} className={AREA} />
+                        <PictureField
+                          n={n}
+                          hasImage={!!r.img}
+                          src={r.img ? (previews[r.img] ?? urls[r.img]) : undefined}
+                          needsImage={!!r.needsImage}
+                          busy={busy.has(r.key)}
+                          onFile={(file) => void attach(r.key, file)}
+                          onRemove={() => (patch(r.key, { img: undefined }), notify(IMAGE_COPY.removed))}
+                        />
                         <label className="flex min-h-9 cursor-pointer items-center gap-2 self-start text-[13px] font-bold">
                           <input
                             type="checkbox"

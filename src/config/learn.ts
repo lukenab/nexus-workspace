@@ -152,7 +152,8 @@ QUY TẮC:
 6. Khi tự tạo câu: ba đáp án sai phải hợp lý, cùng loại và độ dài gần với đáp án đúng, lấy từ các khái niệm dễ nhầm có trong nội dung.
 7. Khi tự tạo câu: phân bố vị trí đáp án đúng ngẫu nhiên, không dồn vào một vị trí. Luôn tự kiểm tra lại "ans" của từng câu trước khi trả lời.
 8. "ex" luôn có, tối đa 2 câu, nói vì sao đáp án đúng và chỗ dễ nhầm (đề có sẵn mà không có lời giải thì tự viết một câu ngắn).
-9. JSON phải hợp lệ: nháy kép, thoát đúng ký tự đặc biệt, không có dấu phẩy thừa.
+9. Nếu câu hỏi có kèm bảng, hình vẽ hoặc sơ đồ mà bạn không chép hết được bằng chữ, vẫn viết phần chữ của câu hỏi và thêm "img":true vào câu đó (tôi sẽ tự thêm hình vào sau). Câu chỉ có chữ thì không thêm "img".
+10. JSON phải hợp lệ: nháy kép, thoát đúng ký tự đặc biệt, không có dấu phẩy thừa.
 
 NỘI DUNG:
 <dán nội dung vào đây>`;
@@ -177,6 +178,9 @@ export const IMPORT_COPY = {
   customLabel: "Ký tự tùy chọn",
   preview: (n: number) => `Xem trước · ${n} mục`,
   more: (n: number) => `và ${n} mục nữa`,
+  /** In the preview: a question marked "img": true, and how many there are. */
+  needsImage: "cần hình",
+  needsImages: (n: number) => `${n} câu có bảng hoặc hình: sau khi thêm vào bộ, mở từng câu để thêm hình.`,
   skipped: (n: number) => `Bỏ qua ${n} dòng không dùng được (thiếu định nghĩa, hoặc câu trắc nghiệm không có đáp án đúng).`,
   truncated: (max: number) => `Chỉ nhập ${max} mục đầu.`,
   repeated: (n: number) => `${n} mục trùng lặp (cùng thuật ngữ và cùng định nghĩa).`,
