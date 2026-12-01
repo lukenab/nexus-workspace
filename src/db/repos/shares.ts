@@ -18,7 +18,7 @@ import type { NoteBlock } from "@/types/nexus";
 export type ShareKind = "deck" | "note";
 export type Recipient = { id: string; email: string; name: string };
 export type IncomingShare = { id: string; kind: ShareKind; title: string; senderName: string; itemCount: number; createdAt: string };
-export type OutgoingShare = { id: string; kind: ShareKind; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined"; createdAt: string };
+export type OutgoingShare = { id: string; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined"; createdAt: string };
 
 /** A picture of a question copied to the recipient's own folder of the bucket (by the route, before the share is accepted), by the key it had in the sender's. */
 export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: number };
@@ -26,7 +26,7 @@ export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: nu
 const iso = (d: Date) => d.toISOString();
 const kindOf = (k: string): ShareKind => (k === "note" ? "note" : "deck");
 const statusOf = (s: string): OutgoingShare["status"] => (s === "accepted" ? "accepted" : s === "declined" ? "declined" : "pending");
-const toOutgoing = (r: typeof shares.$inferSelect): OutgoingShare => ({ id: r.id, kind: kindOf(r.kind), title: r.title, recipientName: r.recipientName, itemCount: r.itemCount, status: statusOf(r.status), createdAt: iso(r.createdAt) });
+const toOutgoing = (r: typeof shares.$inferSelect): OutgoingShare => ({ id: r.id, kind: kindOf(r.kind), deckKind: r.deckKind === "quiz" ? "quiz" : r.deckKind === "cards" ? "cards" : null, title: r.title, recipientName: r.recipientName, itemCount: r.itemCount, status: statusOf(r.status), createdAt: iso(r.createdAt) });
 
 /** Everybody who has signed in except the caller, by name (through nexus_share_recipients, drizzle/0038). Call it only after `requireOwner()`. */
 export async function listRecipients(db: Db, userId: string): Promise<Recipient[]> {
@@ -46,6 +46,7 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
   return withUser(db, senderId, async (tx) => {
     let title: string;
     let itemCount = 0;
+    let deckKind: "cards" | "quiz" | null = null;
     let payload: Record<string, unknown>;
     if (input.kind === "deck") {
       const [deck] = await tx.select().from(decks).where(and(eq(decks.id, input.sourceId), eq(decks.userId, senderId), sql`${decks.deletedAt} is null`));
@@ -54,6 +55,7 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
       if (items.length === 0) throw new InvalidError("sourceId", "Bộ thẻ chưa có mục nào để gửi.");
       title = deck.title;
       itemCount = items.length;
+      deckKind = deck.kind === "quiz" ? "quiz" : "cards";
       // the pictures: the sender's own storage keys go into the copy (the recipient copies the files when they accept)
       const imageIds = [...new Set(items.map((i) => i.imageId).filter((x): x is string => !!x))];
       const keyOf = new Map(
@@ -72,7 +74,7 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
     if (JSON.stringify(payload).length > 1_500_000) throw new InvalidError("sourceId", "Nội dung quá lớn để gửi.");
     const [row] = await tx
       .insert(shares)
-      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title, itemCount, payload })
+      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title, itemCount, deckKind, payload })
       .returning();
     return toOutgoing(row);
   });

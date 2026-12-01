@@ -18,7 +18,7 @@ export function useIsOwner(): boolean {
 export function useIncomingShares(): Incoming[] {
   const hydrated = usePersistedHydrated();
   const enabled = hydrated && databaseOn();
-  const query = useQuery({ queryKey: ["shares"], queryFn: fetchShares, enabled, retry: false, staleTime: 30_000, refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const query = useQuery({ queryKey: ["shares"], queryFn: () => fetchShares(), enabled, retry: false, staleTime: 30_000, refetchInterval: 60_000, refetchOnWindowFocus: true });
   return enabled ? (query.data?.incoming ?? []) : [];
 }
 

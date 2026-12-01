@@ -107,7 +107,7 @@ describe("what the recipient sees and takes", () => {
     const res = await send({ recipientId: BINH, kind: "deck", sourceId: cards });
     expect(res.status).toBe(201);
     const sent = (await json(res)).share;
-    expect(sent).toMatchObject({ kind: "deck", title: "Từ vựng", itemCount: 2, status: "pending", recipientName: "binh@example.com" });
+    expect(sent).toMatchObject({ kind: "deck", deckKind: "cards", title: "Từ vựng", itemCount: 2, status: "pending", recipientName: "binh@example.com" });
     const mine = await incoming(BINH);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ id: sent.id, kind: "deck", title: "Từ vựng", senderName: "Boss", itemCount: 2 });
@@ -135,9 +135,14 @@ describe("what the recipient sees and takes", () => {
   it("can be accepted once only", async () => {
     as(OWNER);
     const sent = (await json(await send({ recipientId: BINH, kind: "deck", sourceId: quiz }))).share;
+    expect(sent.deckKind).toBe("quiz");
     as(BINH);
     expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(200);
     expect((await acceptRoute(req("POST", `/api/shares/${sent.id}/accept`), ctx(sent.id))).status).toBe(404);
+    // the sender can still tell which kind it was after the payload was emptied
+    as(OWNER);
+    expect((await json(await listRoute(req("GET", "/api/shares")))).outgoing.find((x: { id: string }) => x.id === sent.id)).toMatchObject({ status: "accepted", deckKind: "quiz" });
+    as(BINH);
     expect((await declineRoute(req("POST", `/api/shares/${sent.id}/decline`), ctx(sent.id))).status).toBe(404);
     const decks = await listDecks(t.db, BINH);
     const copy = decks.find((d) => d.kind === "quiz")!;
@@ -189,6 +194,10 @@ describe("what the recipient sees and takes", () => {
     expect(out.some((s) => s.status === "accepted" && s.recipientName === "binh@example.com")).toBe(true);
     expect(out.some((s) => s.status === "declined")).toBe(true);
     expect(out.some((s) => s.status === "pending")).toBe(true);
+    // the list can be longer than the usual thirty (the "Đã gửi" tab of the admin page asks for a hundred), or shorter; nonsense falls back to the usual
+    expect((await json(await listRoute(req("GET", "/api/shares?limit=1")))).outgoing).toHaveLength(1);
+    expect((await json(await listRoute(req("GET", "/api/shares?limit=100")))).outgoing.length).toBe(out.length);
+    expect((await json(await listRoute(req("GET", "/api/shares?limit=abc")))).outgoing.length).toBe(out.length);
     as(AN);
     expect((await json(await listRoute(req("GET", "/api/shares")))).outgoing.every((s: { recipientName: string }) => s.recipientName !== "" )).toBe(true);
   });

@@ -302,6 +302,13 @@
       "when": 1796136223676,
       "tag": "0042_admin_people_name",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796137786085,
+      "tag": "0043_shares_deck_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -596,6 +596,8 @@ export const shares = pgTable(
     title: text("title").notNull().default(""),
     /** How many cards or questions a deck has (0 for a note). */
     itemCount: integer("item_count").notNull().default(0),
+    /** For a deck: "cards" (flashcards) or "quiz" (multiple choice), kept after the payload is emptied so the sender can still tell which they sent; null for a note, and for a share made before this was kept. */
+    deckKind: text("deck_kind"),
     payload: jsonb("payload").$type<Record<string, unknown> | null>(),
     /** 'pending' until the recipient answers: 'accepted' or 'declined'. */
     status: text("status").notNull().default("pending"),
@@ -606,6 +608,7 @@ export const shares = pgTable(
     index("shares_recipient_idx").on(t.recipientId, t.status),
     index("shares_sender_idx").on(t.senderId),
     check("shares_kind_check", sql`${t.kind} in ('deck', 'note')`),
+    check("shares_deck_kind_check", sql`${t.deckKind} is null or ${t.deckKind} in ('cards', 'quiz')`),
     check("shares_status_check", sql`${t.status} in ('pending', 'accepted', 'declined')`),
     check("shares_not_self_check", sql`${t.senderId} <> ${t.recipientId}`),
     check("shares_payload_size_check", sql`${t.payload} is null or pg_column_size(${t.payload}) <= 2097152`),

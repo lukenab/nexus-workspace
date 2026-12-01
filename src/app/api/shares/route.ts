@@ -8,11 +8,12 @@ import { parseBody } from "@/lib/api/schemas";
 
 const sendBody = z.object({ recipientId: z.uuid(), kind: z.enum(["deck", "note"]), sourceId: z.uuid() });
 
-/** What was sent to the caller and waits for an answer (`incoming`), and what the caller sent with what became of it (`outgoing`, empty for anybody but the owner). */
+/** What was sent to the caller and waits for an answer (`incoming`), and what the caller sent with what became of it (`outgoing`, empty for anybody but the owner; the latest 30, or `?limit=` up to 100). */
 export function GET(req: Request) {
   return apiRoute(req, {}, async ({ userId }) => {
     const db = dbOrUnavailable();
-    const [incoming, outgoing] = await Promise.all([listIncoming(db, userId), listOutgoing(db, userId)]);
+    const asked = Number(new URL(req.url).searchParams.get("limit"));
+    const [incoming, outgoing] = await Promise.all([listIncoming(db, userId), listOutgoing(db, userId, Number.isFinite(asked) && asked > 0 ? asked : undefined)]);
     return { incoming, outgoing };
   });
 }
