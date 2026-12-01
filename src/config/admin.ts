@@ -3,7 +3,7 @@ export const ADMIN_COPY = {
   title: "Quản trị",
   subtitle: "Số liệu, người dùng và góp ý",
   tabsLabel: "Mục quản trị",
-  tabs: { dashboard: "Dashboard", users: "Người dùng", feedback: "Góp ý" },
+  tabs: { dashboard: "Dashboard", users: "Người dùng", sent: "Đã gửi", feedback: "Góp ý" },
   forbidden: "Chỉ chủ dự án mới xem được trang này.",
   loadError: "Chưa tải được dữ liệu quản trị. Hãy thử lại.",
   loading: "Đang tải…",

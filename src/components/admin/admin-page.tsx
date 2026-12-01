@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DashboardTab } from "@/components/admin/dashboard-tab";
 import { FeedbackSection } from "@/components/admin/feedback-section";
+import { SentSection } from "@/components/admin/sent-section";
 import { Icon } from "@/components/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +16,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { useUi } from "@/stores/ui-store";
 
 const QUERY_KEY = ["admin-overview"];
-type AdminTab = "dashboard" | "users" | "feedback";
+type AdminTab = "dashboard" | "users" | "sent" | "feedback";
 
 const errorText = (e: unknown) => (e instanceof ApiClientError ? e.message : ADMIN_COPY.loadError);
 
@@ -59,6 +60,9 @@ export function AdminPage() {
         </TabsTrigger>
         <TabsTrigger value="users" className="min-h-[34px] w-auto gap-0 rounded-[17px] px-4 text-[13px] font-bold">
           {ADMIN_COPY.tabs.users}
+        </TabsTrigger>
+        <TabsTrigger value="sent" className="min-h-[34px] w-auto gap-0 rounded-[17px] px-4 text-[13px] font-bold">
+          {ADMIN_COPY.tabs.sent}
         </TabsTrigger>
         <TabsTrigger value="feedback" className="min-h-[34px] w-auto gap-1.5 rounded-[17px] px-4 text-[13px] font-bold">
           {ADMIN_COPY.tabs.feedback}
@@ -127,6 +131,10 @@ export function AdminPage() {
             </ul>
           )}
         </section>
+      </TabsContent>
+
+      <TabsContent value="sent" className="glass flex flex-col">
+        <SentSection />
       </TabsContent>
 
       <TabsContent value="feedback" className="glass flex flex-col">

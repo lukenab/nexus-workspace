@@ -1,0 +1,2 @@
+ALTER TABLE "shares" ADD COLUMN "deck_kind" text;--> statement-breakpoint
+ALTER TABLE "shares" ADD CONSTRAINT "shares_deck_kind_check" CHECK ("shares"."deck_kind" is null or "shares"."deck_kind" in ('cards', 'quiz'));
