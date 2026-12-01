@@ -16,11 +16,13 @@ export const itemFields = {
   ivl: z.number().int().min(0).max(36_500),
   dueDate: day,
 };
+/** A question's picture: the id of one the person sent (see /api/learn-images). Not in an import of the browser's old decks (no picture was ever kept there). */
+const picture = { img: z.uuid().optional() };
 const itemRules = (i: { ans?: number; opts?: string[]; multi?: number[] }) =>
   (i.ans === undefined || (i.opts !== undefined && i.ans < i.opts.length)) &&
   (!i.multi || i.multi.length === 0 || (i.opts !== undefined && i.multi.length >= 2 && i.multi[0] === i.ans && i.multi.every((x, k) => x < i.opts!.length && (k === 0 || x > i.multi![k - 1]))));
 const itemRuleMessage = { message: "Đáp án đúng phải là các phương án có thật, khác nhau và theo thứ tự.", path: ["ans"] };
-const item = z.object({ id: z.uuid().optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
+const item = z.object({ id: z.uuid().optional(), ...itemFields, ...picture }).refine(itemRules, itemRuleMessage);
 /** An item of an import: its old id (whatever the browser used) is not kept, the server makes a new one. */
 const importItem = z.object({ id: z.string().max(80).optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
 
@@ -34,11 +36,11 @@ export const createDeckBody = z.object({
 });
 
 /** One more card or question in a deck that exists (the browser made it, so it sends its own id and where it starts in the schedule). */
-export const addItemBody = z.object({ id: z.uuid().optional(), ...itemFields }).refine(itemRules, itemRuleMessage);
+export const addItemBody = z.object({ id: z.uuid().optional(), ...itemFields, ...picture }).refine(itemRules, itemRuleMessage);
 
 /** A change to what is written on an item. `ex: ""` takes the explanation away. Where it is in the schedule is changed by another route (PUT). */
 export const patchItemBody = z
-  .object({ q: itemFields.q.optional(), a: itemFields.a.optional(), opts: itemFields.opts, ans: itemFields.ans, multi: itemFields.multi, ex: itemFields.ex })
+  .object({ q: itemFields.q.optional(), a: itemFields.a.optional(), opts: itemFields.opts, ans: itemFields.ans, multi: itemFields.multi, ex: itemFields.ex, img: z.union([z.uuid(), z.literal("")]).optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
 export const patchDeckBody = z
@@ -73,3 +75,6 @@ const tally = z.object({ day, subjectId: z.uuid().nullable(), n: z.number().int(
 export const putTallyBody = tally;
 /** A subject id that is not a uuid (an old one) is skipped by the route, not a reason to refuse every day. */
 export const importTallyBody = z.object({ entries: z.array(tally.extend({ subjectId: z.string().max(80).nullable() })).max(600) });
+
+/** A picture of a question about to be sent: its size in bytes and its type (WebP, JPEG or PNG). */
+export const createItemImageBody = z.object({ id: z.uuid().optional(), size: z.number().int().min(1), type: z.string().max(120) });

@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { MAX_DECKS, MAX_ITEMS_PER_DECK } from "@/db/repos/learn";
 import { welcomeDay } from "@/db/repos/sample";
-import { deckItems, decks, notes, shares } from "@/db/schema";
+import { deckItems, decks, itemImages, notes, shares } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { isUuid, withUser } from "@/db/with-user";
 import { checkItem, FULL_LIMITS, type DraftItem } from "@/lib/deck-items";
@@ -19,6 +19,9 @@ export type ShareKind = "deck" | "note";
 export type Recipient = { id: string; email: string; name: string };
 export type IncomingShare = { id: string; kind: ShareKind; title: string; senderName: string; itemCount: number; createdAt: string };
 export type OutgoingShare = { id: string; kind: ShareKind; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined"; createdAt: string };
+
+/** A picture of a question copied to the recipient's own folder of the bucket (by the route, before the share is accepted), by the key it had in the sender's. */
+export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: number };
 
 const iso = (d: Date) => d.toISOString();
 const kindOf = (k: string): ShareKind => (k === "note" ? "note" : "deck");
@@ -51,9 +54,14 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
       if (items.length === 0) throw new InvalidError("sourceId", "Bộ thẻ chưa có mục nào để gửi.");
       title = deck.title;
       itemCount = items.length;
+      // the pictures: the sender's own storage keys go into the copy (the recipient copies the files when they accept)
+      const imageIds = [...new Set(items.map((i) => i.imageId).filter((x): x is string => !!x))];
+      const keyOf = new Map(
+        imageIds.length ? (await tx.select({ id: itemImages.id, key: itemImages.storageKey }).from(itemImages).where(and(eq(itemImages.userId, senderId), eq(itemImages.status, "ready"), inArray(itemImages.id, imageIds)))).map((r) => [r.id, r.key] as const) : [],
+      );
       payload = {
         kind: deck.kind === "quiz" ? "quiz" : "cards",
-        items: items.map((i) => ({ q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.answerIndexes && i.answerIndexes.length >= 2 ? { multi: i.answerIndexes } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
+        items: items.map((i) => ({ ...(i.imageId && keyOf.has(i.imageId) ? { img: keyOf.get(i.imageId) } : {}), q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.answerIndexes && i.answerIndexes.length >= 2 ? { multi: i.answerIndexes } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
       };
     } else {
       const [note] = await tx.select().from(notes).where(and(eq(notes.id, input.sourceId), eq(notes.userId, senderId), sql`${notes.deletedAt} is null`));
@@ -86,12 +94,24 @@ export async function listOutgoing(db: Db, userId: string, limit = 30): Promise<
   });
 }
 
+/** The keys, in the sender's folder, of the pictures in a deck that was sent to the caller and still waits for an answer (none for a note, or for a key that is not the sender's). */
+export async function shareImageKeys(db: Db, userId: string, id: string): Promise<string[]> {
+  if (!isUuid(id)) return [];
+  return withUser(db, userId, async (tx) => {
+    const [share] = await tx.select().from(shares).where(and(eq(shares.id, id), eq(shares.recipientId, userId), eq(shares.status, "pending"), eq(shares.kind, "deck")));
+    const raw = Array.isArray((share?.payload as { items?: unknown } | null)?.items) ? ((share!.payload as { items: unknown[] }).items) : [];
+    const prefix = share ? `u/${share.senderId}/img/` : "";
+    const keys = raw.map((i) => (i && typeof i === "object" ? (i as { img?: unknown }).img : undefined)).filter((k): k is string => typeof k === "string" && k.startsWith(prefix) && !k.includes(".."));
+    return [...new Set(keys)];
+  });
+}
+
 /**
  * The recipient adds a copy to their own data: a deck becomes a deck of theirs with no subject, every card due today (nothing of the
  * sender's schedule comes along), a note becomes a note in Hộp thư. The share is claimed and answered in the same transaction, so it can be accepted
  * once. Returns what was made, or null when there is no such share waiting for the caller (not theirs, answered already).
  */
-export async function acceptShare(db: Db, userId: string, id: string, now: Date = new Date()): Promise<{ kind: ShareKind; id: string } | null> {
+export async function acceptShare(db: Db, userId: string, id: string, now: Date = new Date(), images: Map<string, CopiedImage> = new Map()): Promise<{ kind: ShareKind; id: string } | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
     const [share] = await tx.select().from(shares).where(and(eq(shares.id, id), eq(shares.recipientId, userId), eq(shares.status, "pending"))).for("update");
@@ -101,14 +121,18 @@ export async function acceptShare(db: Db, userId: string, id: string, now: Date 
     if (share.kind === "deck") {
       const kind = payload.kind === "quiz" ? "quiz" : "cards";
       const raw = Array.isArray(payload.items) ? payload.items : [];
-      const items = raw.map((i) => checkItem(kind, i, FULL_LIMITS, { multiline: true })).filter((i): i is DraftItem => i !== null).slice(0, MAX_ITEMS_PER_DECK);
+      const picture = (i: unknown) => (kind === "quiz" && i && typeof i === "object" && typeof (i as { img?: unknown }).img === "string" ? images.get((i as { img: string }).img) : undefined);
+      const pairs = raw.map((i) => ({ item: checkItem(kind, i, FULL_LIMITS, { multiline: true }), image: picture(i) })).filter((p): p is { item: DraftItem; image: CopiedImage | undefined } => p.item !== null).slice(0, MAX_ITEMS_PER_DECK);
+      const items = pairs.map((p) => p.item);
       if (items.length === 0) throw new InvalidError("id", "Không đọc được nội dung được gửi.");
       const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(decks).where(eq(decks.userId, userId));
       if (Number(count) >= MAX_DECKS) throw new ConflictError("Bạn đã có quá nhiều bộ thẻ.");
       const [deck] = await tx.insert(decks).values({ userId, subjectId: null, title: share.title.slice(0, 300), kind }).returning({ id: decks.id });
       const today = welcomeDay(now);
+      const used = [...new Map(pairs.flatMap((p) => (p.image ? [[p.image.id, p.image] as const] : []))).values()];
+      if (used.length) await tx.insert(itemImages).values(used.map((c) => ({ id: c.id, userId, storageKey: c.key, mime: c.mime, sizeBytes: c.sizeBytes, status: "ready" })));
       await tx.insert(deckItems).values(
-        items.map((i, position) => ({ userId, deckId: deck.id, position, question: i.q, answer: i.a, options: i.opts ?? null, answerIndex: i.ans ?? null, answerIndexes: i.multi ?? null, explanation: i.ex ?? null, ease: 2.5, intervalDays: 0, dueDate: today })),
+        pairs.map((p, position) => ({ userId, deckId: deck.id, position, question: p.item.q, answer: p.item.a, options: p.item.opts ?? null, answerIndex: p.item.ans ?? null, answerIndexes: p.item.multi ?? null, explanation: p.item.ex ?? null, imageId: p.image?.id ?? null, ease: 2.5, intervalDays: 0, dueDate: today })),
       );
       made = { kind: "deck", id: deck.id };
     } else {

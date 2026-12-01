@@ -29,6 +29,8 @@ const removedKeys: string[] = [];
 const store: ObjectStore = {
   presignUpload: async () => "",
   presignDownload: async () => "",
+  presignView: async () => "",
+  copy: async () => undefined,
   head: async () => null,
   remove: async (key) => void removedKeys.push(key),
 };
