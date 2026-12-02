@@ -167,14 +167,14 @@ export function agoText(at: number, today: number): string {
   return weeks <= 1 ? "Tuần trước" : `${weeks} tuần trước`;
 }
 
-/** The line of a deck about when it was studied: "Ôn lần cuối: hôm qua", "Ôn lần cuối: hôm nay lúc 14:30" (the time only for today), or "Chưa học" when it never was (`lastAt` 0). */
+/** The line of a deck about when it was studied: "Ôn lần cuối: hôm qua", "Ôn lần cuối: 14:30" (today shows just the time), or "Chưa học" when it never was (`lastAt` 0). */
 export function lastStudiedText(lastAt: number, today: number): string {
   if (!(lastAt > 0)) return "Chưa học";
   const when = agoText(lastAt, today).toLowerCase();
   if (when !== "hôm nay") return `Ôn lần cuối: ${when}`;
   const d = new Date(lastAt);
   const p = (n: number) => String(n).padStart(2, "0");
-  return `Ôn lần cuối: ${when} lúc ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `Ôn lần cuối: ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /* ---------- multiple choice made from a deck of cards (the way Quizlet's Learn and Test do) ---------- */
