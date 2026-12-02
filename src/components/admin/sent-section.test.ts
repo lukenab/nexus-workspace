@@ -29,3 +29,13 @@ describe("what the line under the title says", () => {
     expect(SENT_COPY.what("deck", null, 3)).toBe("Bộ thẻ · 3 mục");
   });
 });
+
+describe("the words about taking back", () => {
+  it("adds the taken-back count to the summary only when there is one", () => {
+    expect(SENT_COPY.summary(2, 1, 0)).toBe("2 đang chờ · 1 đã thêm · 0 đã bỏ qua");
+    expect(SENT_COPY.summary(2, 1, 0, 3)).toBe("2 đang chờ · 1 đã thêm · 0 đã bỏ qua · 3 đã thu hồi");
+    expect(SENT_COPY.revoked(1)).toBe("Đã thu hồi 1 mục.");
+    expect(SENT_COPY.revoked(4)).toBe("Đã thu hồi 4 mục.");
+    expect(SENT_COPY.revokeAll(7)).toBe("Thu hồi 7 mục đang chờ");
+  });
+});

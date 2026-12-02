@@ -15,9 +15,12 @@ vi.mock("next/server", async (original) => ({ ...(await original<typeof import("
 import { GET as listRoute, POST as sendRoute } from "@/app/api/shares/route";
 import { POST as acceptRoute } from "@/app/api/shares/[id]/accept/route";
 import { POST as declineRoute } from "@/app/api/shares/[id]/decline/route";
+import { POST as revokeRoute } from "@/app/api/shares/[id]/revoke/route";
+import { POST as revokeManyRoute } from "@/app/api/shares/revoke/route";
 import { GET as recipientsRoute } from "@/app/api/shares/recipients/route";
 import { createDeck, listDecks } from "@/db/repos/learn";
 import { createNote, listNotes } from "@/db/repos/notes";
+import { revokeShares } from "@/db/repos/shares";
 import { upsertUser } from "@/db/repos/users";
 import { createTestDb, type TestDb } from "@/db/test-db";
 import { withUser } from "@/db/with-user";
@@ -225,6 +228,115 @@ describe("what the recipient sees and takes", () => {
   });
 });
 
+describe("taking back what was sent while nobody has answered", () => {
+  const out = async () => (await json(await listRoute(req("GET", "/api/shares?limit=100")))).outgoing as { id: string; status: string }[];
+  const sendTo = async (to: string, kind: "deck" | "note" = "deck", source = cards) => (await json(await send({ recipientId: to, kind, sourceId: source }))).share as { id: string };
+  const revoke = (id: string) => revokeRoute(req("POST", `/api/shares/${id}/revoke`), ctx(id));
+  const revokeMany = (ids: unknown) => revokeManyRoute(req("POST", "/api/shares/revoke", { ids }));
+
+  it("only the owner takes back (403), and a session is needed (401)", async () => {
+    const share = await sendTo(AN);
+    as(AN);
+    expect((await revoke(share.id)).status).toBe(403);
+    expect((await revokeMany([share.id])).status).toBe(403);
+    as(null);
+    expect((await revoke(share.id)).status).toBe(401);
+    as(OWNER);
+    expect((await revoke(share.id)).status).toBe(200);
+  });
+
+  it("a taken-back share is gone from the recipient's bell, cannot be accepted, and what was in it is forgotten", async () => {
+    const share = await sendTo(AN);
+    expect((await incoming(AN)).some((s) => s.id === share.id)).toBe(true);
+    as(OWNER);
+    expect(await json(await revoke(share.id))).toEqual({ ok: true });
+    expect((await incoming(AN)).some((s) => s.id === share.id)).toBe(false);
+    as(AN);
+    expect((await acceptRoute(req("POST", `/api/shares/${share.id}/accept`), ctx(share.id))).status).toBe(404);
+    expect((await declineRoute(req("POST", `/api/shares/${share.id}/decline`), ctx(share.id))).status).toBe(404);
+    as(OWNER);
+    expect((await out()).find((s) => s.id === share.id)?.status).toBe("revoked");
+    await t.asOwner();
+    const row = (await t.raw.execute(sql`select status, payload, responded_at from shares where id = ${share.id}`)).rows[0] as { status: string; payload: unknown; responded_at: unknown };
+    await t.asApp();
+    expect(row.status).toBe("revoked");
+    expect(row.payload).toBeNull();
+    expect(row.responded_at).not.toBeNull();
+  });
+
+  it("is 404 the second time, and for what was already added, turned down or never existed", async () => {
+    const one = await sendTo(AN);
+    expect((await revoke(one.id)).status).toBe(200);
+    expect((await revoke(one.id)).status).toBe(404);
+    const added = await sendTo(BINH);
+    as(BINH);
+    expect((await acceptRoute(req("POST", `/api/shares/${added.id}/accept`), ctx(added.id))).status).toBe(200);
+    as(OWNER);
+    const refused = await sendTo(AN);
+    as(AN);
+    expect((await declineRoute(req("POST", `/api/shares/${refused.id}/decline`), ctx(refused.id))).status).toBe(200);
+    as(OWNER);
+    expect((await revoke(added.id)).status).toBe(404);
+    expect((await revoke(refused.id)).status).toBe(404);
+    expect((await revoke(crypto.randomUUID())).status).toBe(404);
+    expect((await revoke("nope")).status).toBe(404);
+    const now = await out();
+    expect(now.find((s) => s.id === added.id)?.status).toBe("accepted"); // what the person added stays theirs, and the record says so
+    expect(now.find((s) => s.id === refused.id)?.status).toBe("declined");
+  });
+
+  it("takes back several at once and counts only the ones that changed", async () => {
+    const a = await sendTo(AN);
+    const b = await sendTo(BINH);
+    const c = await sendTo(BINH, "note", note);
+    as(BINH);
+    expect((await acceptRoute(req("POST", `/api/shares/${c.id}/accept`), ctx(c.id))).status).toBe(200);
+    as(OWNER);
+    expect(await json(await revokeMany([a.id, b.id, c.id, crypto.randomUUID(), a.id]))).toEqual({ revoked: 2 });
+    expect(await json(await revokeMany([a.id, b.id]))).toEqual({ revoked: 0 });
+    const now = await out();
+    expect(now.find((s) => s.id === a.id)?.status).toBe("revoked");
+    expect(now.find((s) => s.id === b.id)?.status).toBe("revoked");
+    expect(now.find((s) => s.id === c.id)?.status).toBe("accepted");
+    expect((await revokeMany([])).status).toBe(422);
+    expect((await revokeMany(Array.from({ length: 101 }, () => crypto.randomUUID()))).status).toBe(422);
+    expect((await revokeMany(["nope"])).status).toBe(422);
+    expect((await revokeManyRoute(req("POST", "/api/shares/revoke", {}))).status).toBe(422);
+  });
+
+  it("is refused from another site, and nobody but the sender changes a share this way", async () => {
+    const share = await sendTo(AN);
+    expect((await revokeManyRoute(req("POST", "/api/shares/revoke", { ids: [share.id] }, { origin: "https://evil.example" }))).status).toBe(403);
+    // the repository itself, as the recipient and as a third person: nothing changes
+    expect(await revokeShares(t.db, AN, [share.id])).toBe(0);
+    expect(await revokeShares(t.db, BINH, [share.id])).toBe(0);
+    expect((await incoming(AN)).some((s) => s.id === share.id)).toBe(true);
+    as(OWNER);
+    expect(await revokeShares(t.db, OWNER, [share.id])).toBe(1);
+  });
+
+  it("when the recipient accepts at the very moment, one of the two wins and the record agrees", async () => {
+    const share = await sendTo(AN);
+    as(AN);
+    const accepting = acceptRoute(req("POST", `/api/shares/${share.id}/accept`), ctx(share.id));
+    const taking = revokeShares(t.db, OWNER, [share.id]);
+    const [accepted, taken] = [(await accepting).status, await taking];
+    expect([accepted === 200, taken === 1].filter(Boolean)).toHaveLength(1);
+    as(OWNER);
+    expect((await out()).find((s) => s.id === share.id)?.status).toBe(accepted === 200 ? "accepted" : "revoked");
+  });
+
+  it("the list of people no longer marks somebody whose share was taken back", async () => {
+    const title = "Chỉ gửi rồi thu hồi";
+    const lone = (await createDeck(t.db, OWNER, { subjectId: null, title, kind: "cards", items: [{ q: "a", a: "b", ease: 2.5, ivl: 0, dueDate: "2030-01-01" }] })).id;
+    const share = await sendTo(AN, "deck", lone);
+    const sentOf = async () => ((await json(await recipientsRoute(req("GET", `/api/shares/recipients?kind=deck&title=${encodeURIComponent(title)}`)))).sent as { recipientId: string }[]).map((s) => s.recipientId);
+    expect(await sentOf()).toEqual([AN]);
+    expect((await revoke(share.id)).status).toBe(200);
+    expect(await sentOf()).toEqual([]);
+  });
+});
+
 describe("the database itself (row level security)", () => {
   const rows = (who: string, query: ReturnType<typeof sql>) => withUser(t.db, who, async (tx) => (await tx.execute(query)).rows as Record<string, any>[]); // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -236,7 +348,20 @@ describe("the database itself (row level security)", () => {
   it("the recipient cannot make a share as the sender, and the sender cannot answer one", async () => {
     await expect(rows(AN, sql`insert into shares (sender_id, recipient_id, kind, title) values (${OWNER}, ${AN}, 'note', 'x')`)).rejects.toThrow();
     const [pending] = await rows(OWNER, sql`select id from shares where status = 'pending' limit 1`);
-    expect(await rows(OWNER, sql`update shares set status = 'accepted' where id = ${pending.id} returning id`)).toEqual([]);
+    await expect(rows(OWNER, sql`update shares set status = 'accepted' where id = ${pending.id} returning id`)).rejects.toThrow();
+    expect((await rows(OWNER, sql`select status from shares where id = ${pending.id}`))[0].status).toBe("pending");
+  });
+
+  it("the sender's one change is pending to revoked with the content emptied; no other change, and not on a share that was answered", async () => {
+    const [pending] = await rows(OWNER, sql`select id from shares where status = 'pending' limit 1`);
+    await expect(rows(OWNER, sql`update shares set status = 'revoked' where id = ${pending.id} returning id`)).rejects.toThrow(); // the content stays: refused
+    await expect(rows(OWNER, sql`update shares set title = 'x' where id = ${pending.id} returning id`)).rejects.toThrow();
+    const stranger = await upsertUser(t.db, { email: "stranger@example.com", name: "Stranger" });
+    await expect(rows(stranger, sql`update shares set status = 'revoked', payload = null where id = ${pending.id} returning id`)).resolves.toEqual([]); // somebody else's share: no row
+    expect((await rows(OWNER, sql`update shares set status = 'revoked', payload = null where id = ${pending.id} returning id`)).length).toBe(1);
+    expect(await rows(OWNER, sql`update shares set status = 'revoked', payload = null where id = ${pending.id} returning id`)).toEqual([]); // answered already
+    const [done] = await rows(OWNER, sql`select id from shares where status = 'accepted' limit 1`);
+    expect(await rows(OWNER, sql`update shares set status = 'revoked', payload = null where id = ${done.id} returning id`)).toEqual([]);
   });
 
   it("nobody deletes a share, and a person cannot send to themselves", async () => {
@@ -254,6 +379,21 @@ describe("the database itself (row level security)", () => {
     await t.asApp();
     expect(left.n).toBe(0);
   });
+});
+
+describe("migration 0044", () => {
+  it("is undone by the rollback script, which can be run twice, and a taken-back share becomes a turned-down one", async () => {
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const state = async () => (await db.execute(sql`select (select count(*)::int from pg_policies where tablename = 'shares' and policyname = 'shares_revoke') as policy, pg_get_constraintdef((select oid from pg_constraint where conname = 'shares_status_check')) as def`)).rows[0] as { policy: number; def: string };
+    expect(await state()).toMatchObject({ policy: 1, def: expect.stringContaining("revoked") });
+    const down = fs.readFileSync(path.join(process.cwd(), "drizzle", "rollback", "0044_shares_revoked.down.sql"), "utf8");
+    await client.exec(down);
+    await client.exec(down);
+    expect(await state()).toMatchObject({ policy: 0, def: expect.not.stringContaining("revoked") });
+    await client.close();
+  }, 60_000);
 });
 
 describe("migrations 0037 and 0038", () => {

@@ -15,7 +15,16 @@ export const SENT_COPY = {
   what: (kind: "deck" | "note", deckKind: "cards" | "quiz" | null, count: number) =>
     kind === "note" ? "Ghi chú" : deckKind === "quiz" ? `Trắc nghiệm · ${count} câu` : deckKind === "cards" ? `Flashcard · ${count} thẻ` : `Bộ thẻ · ${count} mục`,
   to: (name: string) => `Gửi cho ${name || "một người dùng"}`,
-  status: { pending: "Đang chờ", accepted: "Đã thêm", declined: "Đã bỏ qua" },
-  summary: (pending: number, accepted: number, declined: number) => `${pending} đang chờ · ${accepted} đã thêm · ${declined} đã bỏ qua`,
+  status: { pending: "Đang chờ", accepted: "Đã thêm", declined: "Đã bỏ qua", revoked: "Đã thu hồi" },
+  summary: (pending: number, accepted: number, declined: number, revoked = 0) => `${pending} đang chờ · ${accepted} đã thêm · ${declined} đã bỏ qua${revoked > 0 ? ` · ${revoked} đã thu hồi` : ""}`,
+  revoke: "Thu hồi",
+  revokeLabel: (title: string, to: string) => `Thu hồi “${title || "Chưa đặt tên"}” gửi cho ${to || "một người dùng"}`,
+  revokeAsk: "Thu hồi mục này? Người nhận sẽ không còn thấy nó.",
+  keep: "Giữ lại",
+  revokeAll: (n: number) => `Thu hồi ${n} mục đang chờ`,
+  revokeAllAsk: (n: number) => `Thu hồi ${n} mục đang chờ trong danh sách này? Người nhận sẽ không còn thấy chúng. Mục đã thêm hoặc đã bỏ qua không bị đụng tới.`,
+  revoked: (n: number) => (n === 1 ? "Đã thu hồi 1 mục." : `Đã thu hồi ${n} mục.`),
+  nothingToRevoke: "Mục này đã được trả lời nên không thu hồi được nữa.",
+  revokeFailed: "Chưa thu hồi được. Hãy thử lại.",
   limit: (n: number) => `Hiện ${n} lần gửi gần nhất.`,
 } as const;
