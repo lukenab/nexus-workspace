@@ -47,7 +47,7 @@ export function DecksTab({ decks, today, byId, subject, onStart, onEdit, merge }
         </div>
       )}
       {merge && (
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-card-line bg-menu px-4 py-3 shadow-[0_10px_30px_rgba(0,0,0,.16)]">
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-card-line bg-menu px-4 py-3 shadow-[0_2px_8px_rgba(0,0,0,.08)]">
           <span aria-live="polite" className="mr-auto text-sm font-bold">
             {chosen.length === 0 ? MERGE_COPY.needTwo : MERGE_COPY.picked(chosen.length, items, kind === "quiz")}
           </span>
