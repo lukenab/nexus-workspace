@@ -15,11 +15,11 @@ import { useUi } from "@/stores/ui-store";
 
 const FIELD = "min-h-10 min-w-0 rounded-xl border border-card-line bg-card px-3 text-[13px] text-ink";
 /** The state of a share: one quiet pill for all four, told apart by the little dot and, for the two that ended without anything added, the grey text. */
-const TAG = "inline-flex items-center gap-1.5 rounded-pill border border-card-line bg-track/60 px-2.5 py-1 text-[11.5px] leading-none font-bold whitespace-nowrap";
+const TAG = "inline-flex items-center gap-1.5 rounded-pill border border-card-line bg-track/60 px-3.5 py-2 text-[13px] leading-none font-bold whitespace-nowrap";
 const STATUS_TEXT: Record<Outgoing["status"], string> = { pending: "text-ink", accepted: "text-ink", declined: "text-muted", revoked: "text-muted" };
 const STATUS_DOT: Record<Outgoing["status"], string> = { pending: "bg-star-line", accepted: "bg-live", declined: "bg-muted", revoked: "border border-muted bg-transparent" };
 /** The columns of a row from the small breakpoint up: the same widths on every row, with or without a button. */
-const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:grid sm:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1fr)_6.75rem_5.5rem]";
+const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:grid sm:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1fr)_8rem_5rem]";
 
 /** What matches the words typed: the title of what was sent, or who it was sent to (capitals and accents do not matter). */
 export function matchesSent(s: Outgoing, query: string): boolean {
@@ -80,7 +80,7 @@ export function SentSection() {
   const shown = all.filter((s) => matchesSent(s, query));
   const count = (status: Outgoing["status"]) => all.filter((s) => s.status === status).length;
   const waiting = shown.filter((s) => s.status === "pending");
-  const rowButton = cn(buttonVariants({ variant: "secondary", size: "sm" }), "cursor-pointer px-3.5");
+  const rowButton = cn(buttonVariants({ variant: "secondary", size: "sm" }), "min-h-8 cursor-pointer px-3.5 text-[13px]");
 
   return (
     <section aria-labelledby="nx-ad-sent" className="flex flex-col gap-3 py-5">
@@ -130,7 +130,7 @@ export function SentSection() {
                 <div className="text-muted tabular-nums">{dateTimeText(s.createdAt)}</div>
               </div>
               <span className={cn(TAG, STATUS_TEXT[s.status], "justify-self-start")}>
-                <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[s.status])} />
+                <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[s.status])} />
                 {SENT_COPY.status[s.status]}
               </span>
               {s.status === "pending" && (
