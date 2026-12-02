@@ -2,7 +2,7 @@ import type { DeckKind, Grade, LearnTab } from "@/types/learn";
 
 export const LEARN_TABS: { id: LearnTab; label: string }[] = [
   { id: "review", label: "Ôn tập" },
-  { id: "decks", label: "Flashcard" },
+  { id: "decks", label: "Bộ thẻ" },
   { id: "docs", label: "Tài liệu" },
   { id: "progress", label: "Tiến độ" },
 ];
@@ -47,7 +47,7 @@ export const LEARN_COPY = {
   tabs: "Mục học tập",
   subject: "Môn",
   allSubjects: "Tất cả môn",
-  newDeck: "+ Flashcard mới",
+  newDeck: "+ Bộ thẻ mới",
   fromDoc: "+ Tạo từ tài liệu",
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
@@ -116,7 +116,7 @@ export const EDIT_COPY = {
   editDeck: "Sửa bộ thẻ",
 } as const;
 
-/** The prompt "Tạo nhanh bằng AI" copies on the Flashcard tab. Edit the text here; nothing else reads it. */
+/** The prompt "Tạo nhanh bằng AI" copies on the Bộ thẻ tab. Edit the text here; nothing else reads it. */
 export const FLASHCARD_PROMPT = `Bạn là công cụ soạn thẻ ôn tập. Từ NỘI DUNG ở cuối, hãy tạo bộ flashcard và chỉ trả về MỘT đối tượng JSON hợp lệ. Không viết lời dẫn, không giải thích, không dùng khối mã hay markdown.
 
 KHUÔN:
