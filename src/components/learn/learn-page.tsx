@@ -6,13 +6,14 @@ import { ModeDialog, type ModeRequest } from "@/components/learn/mode-dialog";
 import { FlashResumeDialog, type FlashResume } from "@/components/learn/flash-resume-dialog";
 import { QuizOptionsDialog, type QuizRequest } from "@/components/learn/quiz-options-dialog";
 import { DecksTab } from "@/components/learn/decks-tab";
+import { MergeDialog } from "@/components/learn/merge-dialog";
 import { RemoveDocDialog } from "@/components/learn/remove-doc-dialog";
 import { DocsTab } from "@/components/learn/docs-tab";
 import { ProgressTab } from "@/components/learn/progress-tab";
 import { ReviewSession, type Session } from "@/components/learn/review-session";
 import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
-import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS } from "@/config/learn";
+import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS, MERGE_COPY } from "@/config/learn";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
@@ -47,6 +48,9 @@ export function LearnPage() {
   const [mode, setMode] = useState<ModeRequest>(null);
   const [quizAsk, setQuizAsk] = useState<QuizRequest>(null);
   const [flashAsk, setFlashAsk] = useState<FlashResume>(null);
+  /** "Gộp đề": null = not picking; otherwise the ids ticked, in the order they were ticked. `merging` is the window that shows what comes out. */
+  const [picking, setPicking] = useState<string[] | null>(null);
+  const [merging, setMerging] = useState<Deck[] | null>(null);
   const runs = useRef(0);
   const tabButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -63,6 +67,7 @@ export function LearnPage() {
 
   const selectTab = (next: LearnTab) => {
     setSubjectOpen(false);
+    setPicking(null);
     setTab(next);
   };
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -258,7 +263,12 @@ export function LearnPage() {
           ))}
         </div>
         <div className="lr-tools">
-          <SubjectSelect subjects={subjects} value={activeSubject} onChange={setSubject} onCreate={onCreateSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
+          <SubjectSelect subjects={subjects} value={activeSubject} onChange={(v) => (setSubject(v), setPicking(null))} onCreate={onCreateSubject} open={subjectOpen} onOpenChange={setSubjectOpen} />
+          {tab === "decks" && decks.length >= 2 && (
+            <button type="button" className="lr-ghost" aria-pressed={picking !== null} onClick={() => setPicking(picking === null ? [] : null)}>
+              {picking === null ? MERGE_COPY.button : MERGE_COPY.done}
+            </button>
+          )}
           <button type="button" className="lr-ghost" onClick={() => openEditor(null)}>
             {LEARN_COPY.newDeck}
           </button>
@@ -267,7 +277,26 @@ export function LearnPage() {
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
         {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} onSeeAll={() => selectTab("decks")} />}
-        {tab === "decks" && <DecksTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} />}
+        {tab === "decks" && (
+          <DecksTab
+            decks={decks}
+            today={today}
+            byId={byId}
+            subject={activeSubject}
+            onStart={onStartDeck}
+            onEdit={(d) => openEditor(d.id)}
+            merge={
+              picking === null
+                ? null
+                : {
+                    picked: picking,
+                    onToggle: (id) => setPicking((cur) => (cur === null ? cur : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id])),
+                    onCancel: () => setPicking(null),
+                    onGo: () => setMerging(picking.flatMap((id) => decks.find((d) => d.id === id) ?? [])),
+                  }
+            }
+          />
+        )}
         {tab === "docs" && <DocsTab docs={docs} byId={byId} subject={activeSubject} today={today} onAdd={onAddDoc} onOpen={onOpenDoc} onRemove={setRemoving} />}
         {tab === "progress" && <ProgressTab decks={decks} log={log} today={today} subjects={subjects} subject={activeSubject} />}
       </div>
@@ -285,6 +314,7 @@ export function LearnPage() {
         onFlashcard={(deck, review) => (setMode(null), onStart(deck, review))}
         onQuiz={(deck, review) => (setMode(null), askQuiz(deck, review))}
       />
+      <MergeDialog decks={merging} today={today} onClose={() => setMerging(null)} onMerged={() => (setMerging(null), setPicking(null))} />
       <DeckEditor
         request={editor}
         today={today}

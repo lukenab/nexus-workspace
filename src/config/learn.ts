@@ -261,3 +261,36 @@ export const FLASH_COPY = {
   restartNote: "Điểm đã chấm cho các thẻ trước đó vẫn được giữ nguyên.",
   saved: (done: number, total: number) => `Đã lưu tiến độ: ${done}/${total} thẻ`,
 } as const;
+
+/** "Gộp đề" (tab Bộ thẻ): pick several decks of one kind and make one new deck of them with the repeated questions left out (lib/deck-merge.ts). */
+export const MERGE_COPY = {
+  button: "Gộp đề",
+  done: "Xong",
+  hint: "Chọn các đề muốn gộp (cùng loại), rồi bấm “Gộp thành đề mới”.",
+  kindNote: (kind: "cards" | "quiz") => `Đang chọn đề ${kind === "quiz" ? "trắc nghiệm" : "flashcard"}: chỉ gộp được các đề cùng loại, đề khác loại bị mờ.`,
+  pick: (title: string) => `Chọn ${title}`,
+  otherKind: "Khác loại với các đề đã chọn",
+  picked: (decks: number, items: number, quiz: boolean) => `Đã chọn ${decks} đề · ${items} ${quiz ? "câu" : "thẻ"}`,
+  needTwo: "Chọn ít nhất 2 đề.",
+  go: "Gộp thành đề mới",
+  cancel: "Hủy",
+  // the window
+  title: "Gộp thành đề mới",
+  name: "Tên đề mới",
+  nameMissing: "Hãy đặt tên cho đề mới.",
+  subject: "Môn",
+  summary: (total: number, kept: number, repeats: number, word: string) => `${total} ${word} → ${kept} ${word} sau khi bỏ trùng · ${repeats} ${word} trùng`,
+  noRepeats: (total: number, word: string) => `${total} ${word}, không có ${word} trùng.`,
+  seeDropped: (n: number, word: string) => `Xem ${n} ${word} bị bỏ`,
+  sameAs: (title: string) => `trùng với câu trong “${title}”`,
+  suspectDropped: (title: string) => `nghi trùng với câu trong “${title}”`,
+  from: (title: string) => `Ở “${title}”`,
+  suspects: (n: number) => `${n} câu nghi trùng: cùng câu hỏi nhưng khác đáp án hoặc khác đáp án đúng. Mặc định giữ cả hai, bạn nên xem lại.`,
+  seeSuspects: (n: number) => `Xem ${n} câu nghi trùng`,
+  suspectIn: (a: string, b: string) => `Có trong “${a}” và “${b}”`,
+  dropSuspects: "Bỏ luôn các câu nghi trùng",
+  tooMany: (n: number, max: number, word: string) => `Gộp ra ${n} ${word}, vượt giới hạn ${max} ${word} một đề. Hãy bỏ bớt một đề rồi gộp lại.`,
+  fresh: "Đề mới học từ đầu (đến hạn hôm nay). Các đề gốc giữ nguyên.",
+  create: "Tạo đề mới",
+  created: (title: string, decks: number, items: number, word: string) => `Đã gộp ${decks} đề thành “${title}” (${items} ${word}).`,
+} as const;

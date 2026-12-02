@@ -4,10 +4,11 @@ import { ShareDialog } from "@/components/share/share-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
-import { EDIT_COPY, KIND_LABEL, LEARN_COPY } from "@/config/learn";
+import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY } from "@/config/learn";
 import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useIsOwner } from "@/hooks/use-shares";
+import { cn } from "@/lib/utils";
 import { dueIn, lastStudiedText, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
@@ -22,10 +23,12 @@ type Props = {
   onStart: (deck: Deck, review: boolean) => void;
   /** "Sửa bộ thẻ": opens the editor. */
   onEdit: (deck: Deck) => void;
+  /** While decks are being picked to merge (lib/deck-merge.ts): the row is a tick box instead of "Học" and the menu; a deck of the other kind is dimmed and cannot be ticked. */
+  pick?: { checked: boolean; blocked: boolean; onToggle: () => void };
 };
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
-export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
+export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) {
   const owner = useIsOwner();
   const [sharing, setSharing] = useState(false);
   const due = dueIn(deck, today);
@@ -35,7 +38,10 @@ export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
   const review = reviewDueIn(deck, today) > 0;
   const verb = review ? LEARN_COPY.review : LEARN_COPY.study;
   return (
-    <div className="lr-row">
+    <div
+      className={cn("lr-row", pick && "cursor-pointer", pick?.checked && "bg-accent/10", pick?.blocked && "cursor-default opacity-45")}
+      onClick={pick && !pick.blocked ? pick.onToggle : undefined}
+    >
       <div className="lr-main">
         <span className="lr-name" title={deck.title}>
           {deck.title}
@@ -61,6 +67,23 @@ export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
       >
         <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
+      {pick ? (
+        <div className="flex items-center justify-end pr-2">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={pick.checked}
+            aria-label={MERGE_COPY.pick(deck.title)}
+            disabled={pick.blocked}
+            title={pick.blocked ? MERGE_COPY.otherKind : undefined}
+            className="grid size-11 cursor-pointer place-items-center border-0 bg-transparent p-0 disabled:cursor-default"
+          >
+            <span aria-hidden="true" className={cn("grid size-5 place-items-center rounded-md border-[1.5px] text-white", pick.checked ? "border-accent bg-accent" : "border-card-line")}>
+              {pick.checked && <Icon d="M5 12.5l4.5 4.5L19 7.5" size={14} strokeWidth={2.6} />}
+            </span>
+          </button>
+        </div>
+      ) : (
       <div className="flex items-center">
         <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
           {verb}
@@ -79,6 +102,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      )}
       {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="deck" sourceId={deck.id} title={deck.title} itemCount={total} />}
     </div>
   );
