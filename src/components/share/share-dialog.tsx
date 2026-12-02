@@ -134,20 +134,16 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
                 aria-checked={on}
                 disabled={!on && full}
                 onClick={() => toggle(p.id)}
-                className={cn("flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 text-left text-ink disabled:cursor-default disabled:opacity-45", on ? "border-selected bg-selected text-selected-ink" : "border-transparent bg-transparent enabled:hover:bg-hover")}
+                className={cn("flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 text-left text-ink transition-colors disabled:cursor-default disabled:opacity-45 motion-reduce:transition-none", on ? "border-accent/40 bg-accent/10" : "border-transparent bg-transparent enabled:hover:bg-hover")}
               >
-                <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-md border-[1.5px]", on ? "border-current" : "border-card-line")}>
+                <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] text-white", on ? "border-accent bg-accent" : "border-card-line")}>
                   {on && <Icon d={CHECK} size={14} strokeWidth={2.6} />}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="max-w-full truncate text-sm font-bold">{p.name || SHARE_COPY.anonymous}</span>
-                  <span className={cn("max-w-full truncate text-xs", on ? "opacity-80" : "text-muted")}>{p.email}</span>
+                  <span className="max-w-full truncate text-xs text-muted">{p.email}</span>
                 </span>
-                {before && (
-                  <span className={cn("shrink-0 rounded-pill border px-2 py-0.5 text-[11.5px] font-bold whitespace-nowrap", on ? "border-current opacity-80" : "border-card-line text-muted")}>
-                    {SHARE_COPY.alreadySent(dayMonth(before))}
-                  </span>
-                )}
+                {before && <span className="shrink-0 rounded-pill border border-card-line px-2 py-0.5 text-[11.5px] font-bold whitespace-nowrap text-muted">{SHARE_COPY.alreadySent(dayMonth(before))}</span>}
               </button>
             );
           })
