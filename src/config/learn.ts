@@ -35,8 +35,8 @@ export const START_EASE = 2.5;
 export const MASTERED_DAYS = 7;
 /** Estimated time for one item, for "Khoảng N phút" and "Thời gian học". */
 export const SECONDS_PER_ITEM = 25;
-/** "Tiếp tục học": how many recent decks. */
-export const RECENT_DECKS = 3;
+/** "Tiếp tục học": how many recent decks; the rest are one click away ("Xem tất cả"). */
+export const RECENT_DECKS = 5;
 /** Days of review history kept. */
 export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */
@@ -58,6 +58,7 @@ export const LEARN_COPY = {
   nothingDue: "Hôm nay không còn mục nào đến hạn.",
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
+  seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   noDecks: "Chưa có bộ thẻ nào cho môn này.",
   noDocs: "Không có tài liệu nào khớp.",
   searchDocs: "Tìm tài liệu",

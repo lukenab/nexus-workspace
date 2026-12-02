@@ -14,13 +14,16 @@ type Props = {
   /** `deck` null = everything due in the chosen subject. */
   onStart: (deck: Deck | null, review: boolean) => void;
   onEdit: (deck: Deck) => void;
+  /** Opens the tab "Bộ thẻ", where every deck is. */
+  onSeeAll: () => void;
 };
 
-/** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with. */
-export function ReviewTab({ decks, today, byId, subject, onStart, onEdit }: Props) {
+/** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with (the latest few, and a link to all of them when there are more). */
+export function ReviewTab({ decks, today, byId, subject, onStart, onEdit, onSeeAll }: Props) {
   const due = buildQueue(decks, today, { subject }).length;
-  const recent = decks
-    .filter((d) => d.lastAt > 0 && inSubject(d.subjectId, subject))
+  const inChosen = decks.filter((d) => inSubject(d.subjectId, subject));
+  const recent = inChosen
+    .filter((d) => d.lastAt > 0)
     .sort((a, b) => b.lastAt - a.lastAt)
     .slice(0, RECENT_DECKS);
 
@@ -50,6 +53,11 @@ export function ReviewTab({ decks, today, byId, subject, onStart, onEdit }: Prop
               <DeckRow key={deck.id} deck={deck} today={today} subject={byId(deck.subjectId)} onStart={onStart} onEdit={onEdit} />
             ))}
           </div>
+          {inChosen.length > recent.length && (
+            <button type="button" className="lr-ghost self-start" onClick={onSeeAll}>
+              {LEARN_COPY.seeAll(inChosen.length)}
+            </button>
+          )}
         </div>
       )}
     </div>
