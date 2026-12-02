@@ -28,6 +28,8 @@ import type { Deck } from "@/types/learn";
 const MAX_ITEMS = 500;
 const FIELD = "min-h-11 w-full rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
 const AREA = cn(FIELD, "min-h-[72px] resize-y py-2.5 leading-normal");
+/** The note under a question is often a few sentences (the explanation of the answer): it starts three lines high and grows with the text (where the browser knows `field-sizing`), up to half the window, so it needs no scrolling. */
+const NOTE_AREA = cn(AREA, "min-h-[96px] max-h-[50dvh] field-sizing-content");
 const CHOICE =
   "min-h-11 rounded-pill border border-card-line bg-card px-4 text-sm font-bold text-ink hover:bg-hover aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-selected-ink disabled:opacity-60";
 
@@ -293,7 +295,7 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                             {EDIT_COPY.addOption}
                           </button>
                         )}
-                        <textarea aria-label={`${EDIT_COPY.note} (mục ${n})`} placeholder={EDIT_COPY.note} value={r.ex} rows={1} onChange={(e) => patch(r.key, { ex: e.target.value })} className={cn(AREA, "min-h-11")} />
+                        <textarea aria-label={`${EDIT_COPY.note} (mục ${n})`} placeholder={EDIT_COPY.note} value={r.ex} rows={3} onChange={(e) => patch(r.key, { ex: e.target.value })} className={NOTE_AREA} />
                       </div>
                     ) : (
                       <div className="flex flex-col gap-2.5">
@@ -302,7 +304,7 @@ function Body({ deckId, today, onClose, onSaved }: { deckId: string | null; toda
                           <textarea aria-label={`${EDIT_COPY.definition} ${n}`} placeholder={EDIT_COPY.definition} value={r.a} rows={2} onChange={(e) => patch(r.key, { a: e.target.value })} className={AREA} />
                         </div>
                         {showNote ? (
-                          <textarea aria-label={`${EDIT_COPY.note} (mục ${n})`} placeholder={EDIT_COPY.note} value={r.ex} rows={1} onChange={(e) => patch(r.key, { ex: e.target.value })} className={cn(AREA, "min-h-11")} />
+                          <textarea aria-label={`${EDIT_COPY.note} (mục ${n})`} placeholder={EDIT_COPY.note} value={r.ex} rows={3} onChange={(e) => patch(r.key, { ex: e.target.value })} className={NOTE_AREA} />
                         ) : (
                           <button type="button" onClick={() => setNoteOpen(new Set(noteOpen).add(r.key))} className="self-start cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent dark:text-focus">
                             {EDIT_COPY.addNote}
