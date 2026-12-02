@@ -55,7 +55,9 @@ describe("days", () => {
   });
   it("says when a deck was last studied, or that it never was", () => {
     const at = (d: number) => new Date(2026, 10, 25 - d, 12).getTime();
-    expect(lastStudiedText(at(0), TODAY)).toBe("Ôn lần cuối: hôm nay");
+    expect(lastStudiedText(at(0), TODAY)).toBe("Ôn lần cuối: hôm nay lúc 12:00"); // only today shows the time
+    expect(lastStudiedText(new Date(2026, 10, 25, 9, 5).getTime(), TODAY)).toBe("Ôn lần cuối: hôm nay lúc 09:05");
+    expect(lastStudiedText(new Date(2026, 10, 25, 23, 59).getTime(), TODAY)).toBe("Ôn lần cuối: hôm nay lúc 23:59");
     expect(lastStudiedText(at(1), TODAY)).toBe("Ôn lần cuối: hôm qua");
     expect(lastStudiedText(at(3), TODAY)).toBe("Ôn lần cuối: 3 ngày trước");
     expect(lastStudiedText(at(8), TODAY)).toBe("Ôn lần cuối: tuần trước");
