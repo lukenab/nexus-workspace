@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SENT_COPY, SENT_LIMIT } from "@/config/admin-sent";
 import { SHARE_ICONS } from "@/config/shares";
 import { dateTimeText } from "@/lib/admin-api";
@@ -13,19 +14,39 @@ import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
 const FIELD = "min-h-10 min-w-0 rounded-xl border border-card-line bg-card px-3 text-[13px] text-ink";
-const TAG = "inline-flex items-center rounded-pill px-2.5 py-0.5 text-[11.5px] font-bold whitespace-nowrap";
-const STATUS_TAG: Record<Outgoing["status"], string> = {
-  pending: "border border-star-line/60 bg-star/25 text-ink",
-  accepted: "border border-live/50 text-live",
-  declined: "border border-card-line text-muted",
-  revoked: "border border-dashed border-card-line text-muted",
-};
+/** The state of a share: one quiet pill for all four, told apart by the little dot and, for the two that ended without anything added, the grey text. */
+const TAG = "inline-flex items-center gap-1.5 rounded-pill border border-card-line bg-track/60 px-2.5 py-1 text-[11.5px] leading-none font-bold whitespace-nowrap";
+const STATUS_TEXT: Record<Outgoing["status"], string> = { pending: "text-ink", accepted: "text-ink", declined: "text-muted", revoked: "text-muted" };
+const STATUS_DOT: Record<Outgoing["status"], string> = { pending: "bg-star-line", accepted: "bg-live", declined: "bg-muted", revoked: "border border-muted bg-transparent" };
+/** The columns of a row from the small breakpoint up: the same widths on every row, with or without a button. */
+const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:grid sm:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1fr)_6.75rem_5.5rem]";
 
 /** What matches the words typed: the title of what was sent, or who it was sent to (capitals and accents do not matter). */
 export function matchesSent(s: Outgoing, query: string): boolean {
   const plain = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
   const q = plain(query.trim());
   return q === "" || plain(s.title).includes(q) || plain(s.recipientName).includes(q);
+}
+
+/** The question before something is taken back: a small window under the button, like the one of "Xóa dữ liệu mẫu", so the rows do not move. */
+function RevokeAsk({ open, onOpenChange, trigger, title, text, busy, onConfirm, align = "end" }: { open: boolean; onOpenChange: (open: boolean) => void; trigger: { className: string; label?: string; text: string }; title: string; text: string; busy: boolean; onConfirm: () => void; align?: "start" | "end" }) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger aria-label={trigger.label} className={trigger.className}>
+        {trigger.text}
+      </PopoverTrigger>
+      <PopoverContent align={align} aria-label={title} className="w-[min(300px,calc(100vw-24px))] gap-3 p-4">
+        <h3 className="m-0 text-base font-extrabold">{title}</h3>
+        <p className="m-0 text-sm leading-snug text-muted">{text}</p>
+        <div className="flex gap-2">
+          <Button variant="danger" className="flex-1" disabled={busy} onClick={onConfirm}>
+            {SENT_COPY.revoke}
+          </Button>
+          <Button onClick={() => onOpenChange(false)}>{SENT_COPY.keep}</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 /**
@@ -37,22 +58,19 @@ export function SentSection() {
   const notify = useUi((s) => s.notify);
   const sent = useQuery({ queryKey: ["shares", "sent"], queryFn: () => fetchShares(SENT_LIMIT), retry: false, refetchOnWindowFocus: true });
   const [query, setQuery] = useState("");
-  /** What is being asked about: one share's id, "all" (the whole list), or nothing. */
+  /** What the open question is about: one share's id, "all" (the whole list), or nothing. */
   const [asking, setAsking] = useState<string | null>(null);
-  const [problem, setProblem] = useState("");
   const revoke = useMutation({
-    mutationFn: async (ids: string[]) => (ids.length === 1 ? ((await revokeShareRemote(ids[0])), 1) : revokeSharesRemote(ids)),
+    mutationFn: async (ids: string[]) => (ids.length === 1 ? (await revokeShareRemote(ids[0]), 1) : revokeSharesRemote(ids)),
     onSuccess: (n) => {
       setAsking(null);
-      setProblem("");
       void client.invalidateQueries({ queryKey: ["shares"] });
-      if (n > 0) notify(SENT_COPY.revoked(n));
-      else setProblem(SENT_COPY.nothingToRevoke);
+      notify(n > 0 ? SENT_COPY.revoked(n) : SENT_COPY.nothingToRevoke);
     },
     onError: (e) => {
       setAsking(null);
       void client.invalidateQueries({ queryKey: ["shares"] });
-      setProblem(e instanceof ApiClientError && e.status === 404 ? SENT_COPY.nothingToRevoke : SENT_COPY.revokeFailed);
+      notify(e instanceof ApiClientError && e.status === 404 ? SENT_COPY.nothingToRevoke : SENT_COPY.revokeFailed);
     },
   });
   if (sent.isPending) return <p className="m-0 px-[22px] py-6 text-sm text-muted">{SENT_COPY.loading}</p>;
@@ -62,10 +80,7 @@ export function SentSection() {
   const shown = all.filter((s) => matchesSent(s, query));
   const count = (status: Outgoing["status"]) => all.filter((s) => s.status === status).length;
   const waiting = shown.filter((s) => s.status === "pending");
-  const asked = (ids: string[]) => {
-    setProblem("");
-    revoke.mutate(ids);
-  };
+  const rowButton = cn(buttonVariants({ variant: "secondary", size: "sm" }), "cursor-pointer px-3.5");
 
   return (
     <section aria-labelledby="nx-ad-sent" className="flex flex-col gap-3 py-5">
@@ -76,28 +91,21 @@ export function SentSection() {
         {all.length > 0 && (
           <>
             <p className="m-0 text-[13px] text-muted tabular-nums">{SENT_COPY.summary(count("pending"), count("accepted"), count("declined"), count("revoked"))}</p>
-            <input type="search" aria-label={SENT_COPY.searchLabel} placeholder={SENT_COPY.searchPlaceholder} value={query} maxLength={100} onChange={(e) => { setQuery(e.target.value); setAsking(null); }} className={cn(FIELD, "max-w-[420px]")} />
-            {query.trim() !== "" && waiting.length > 0 &&
-              (asking === "all" ? (
-                <div role="group" aria-label={SENT_COPY.revokeAll(waiting.length)} className="flex flex-wrap items-center gap-2">
-                  <p className="m-0 min-w-0 flex-[1_1_260px] text-[13px] leading-snug">{SENT_COPY.revokeAllAsk(waiting.length)}</p>
-                  <Button variant="danger" size="sm" disabled={revoke.isPending} onClick={() => asked(waiting.map((s) => s.id))}>
-                    {SENT_COPY.revoke}
-                  </Button>
-                  <Button size="sm" disabled={revoke.isPending} onClick={() => setAsking(null)}>
-                    {SENT_COPY.keep}
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="danger" size="sm" className="self-start" onClick={() => setAsking("all")}>
-                  {SENT_COPY.revokeAll(waiting.length)}
-                </Button>
-              ))}
-            {problem && (
-              <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
-                {problem}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="search" aria-label={SENT_COPY.searchLabel} placeholder={SENT_COPY.searchPlaceholder} value={query} maxLength={100} onChange={(e) => { setQuery(e.target.value); setAsking(null); }} className={cn(FIELD, "w-full max-w-[420px] flex-[1_1_260px]")} />
+              {query.trim() !== "" && waiting.length > 0 && (
+                <RevokeAsk
+                  open={asking === "all"}
+                  onOpenChange={(o) => setAsking(o ? "all" : null)}
+                  trigger={{ className: cn(buttonVariants({ variant: "danger", size: "sm" }), "cursor-pointer px-4"), text: SENT_COPY.revokeAll(waiting.length) }}
+                  title={SENT_COPY.revokeAllTitle(waiting.length)}
+                  text={SENT_COPY.revokeAllAsk}
+                  busy={revoke.isPending}
+                  onConfirm={() => revoke.mutate(waiting.map((s) => s.id))}
+                  align="start"
+                />
+              )}
+            </div>
           </>
         )}
       </div>
@@ -109,7 +117,7 @@ export function SentSection() {
       ) : (
         <ul className="m-0 flex list-none flex-col divide-y divide-card-line p-0 px-[22px]">
           {shown.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <li key={s.id} className={ROW}>
               <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-track text-ink">
                 <Icon d={SHARE_ICONS[s.kind]} size={17} strokeWidth={1.9} />
               </span>
@@ -121,23 +129,23 @@ export function SentSection() {
                 <div className="truncate font-semibold">{SENT_COPY.to(s.recipientName)}</div>
                 <div className="text-muted tabular-nums">{dateTimeText(s.createdAt)}</div>
               </div>
-              <span className={cn(TAG, STATUS_TAG[s.status])}>{SENT_COPY.status[s.status]}</span>
-              {s.status === "pending" &&
-                (asking === s.id ? (
-                  <div role="group" aria-label={SENT_COPY.revokeLabel(s.title, s.recipientName)} className="flex basis-full flex-wrap items-center justify-end gap-2">
-                    <span className="mr-auto text-[13px]">{SENT_COPY.revokeAsk}</span>
-                    <Button variant="danger" size="sm" disabled={revoke.isPending} onClick={() => asked([s.id])}>
-                      {SENT_COPY.revoke}
-                    </Button>
-                    <Button size="sm" disabled={revoke.isPending} onClick={() => setAsking(null)}>
-                      {SENT_COPY.keep}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button size="sm" className="px-3.5" aria-label={SENT_COPY.revokeLabel(s.title, s.recipientName)} onClick={() => setAsking(s.id)}>
-                    {SENT_COPY.revoke}
-                  </Button>
-                ))}
+              <span className={cn(TAG, STATUS_TEXT[s.status], "justify-self-start")}>
+                <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[s.status])} />
+                {SENT_COPY.status[s.status]}
+              </span>
+              {s.status === "pending" && (
+                <span className="sm:justify-self-end">
+                  <RevokeAsk
+                    open={asking === s.id}
+                    onOpenChange={(o) => setAsking(o ? s.id : null)}
+                    trigger={{ className: rowButton, label: SENT_COPY.revokeLabel(s.title, s.recipientName), text: SENT_COPY.revoke }}
+                    title={SENT_COPY.revokeTitle}
+                    text={SENT_COPY.revokeAsk}
+                    busy={revoke.isPending}
+                    onConfirm={() => revoke.mutate([s.id])}
+                  />
+                </span>
+              )}
             </li>
           ))}
         </ul>
