@@ -2,10 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { SHARE_COPY } from "@/config/shares";
-import { ApiClientError } from "@/lib/api/client";
+import { dayMonth, MAX_SEND_AT_ONCE, SHARE_COPY } from "@/config/shares";
+import { sendToMany } from "@/lib/share-many";
 import { fetchRecipients, sendShare, type Recipient, type ShareKind } from "@/lib/shares-api";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
@@ -21,10 +22,12 @@ type Props = {
 };
 
 const label = (p: Recipient) => p.name || p.email;
+const CHECK = "M5 12.5l4.5 4.5L19 7.5";
 
 /**
- * "Gửi cho người dùng" (the owner only): pick one of the people who signed in, then send. The person gets a copy in their bell and decides
- * for themselves; nothing of the sender's own data is opened. The list is the owner's alone (GET /api/shares/recipients).
+ * "Gửi cho người dùng" (the owner only): tick one or several of the people who signed in (up to MAX_SEND_AT_ONCE), then send. Each person gets
+ * their own copy in their bell and decides for themselves; nothing of the sender's own data is opened. The list is the owner's alone
+ * (GET /api/shares/recipients), and marks who already got something with this title.
  */
 export function ShareDialog({ open, onClose, kind, sourceId, title, itemCount = 0 }: Props) {
   return (
@@ -40,21 +43,50 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
   const notify = useUi((s) => s.notify);
   const client = useQueryClient();
   const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<Recipient | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const people = useQuery({ queryKey: ["share-recipients"], queryFn: fetchRecipients, staleTime: 60_000, retry: false });
+  const people = useQuery({ queryKey: ["share-recipients", kind, title], queryFn: () => fetchRecipients({ kind, title }), staleTime: 0, retry: false });
+  const all = people.data?.people ?? [];
+  const sentOn = people.data?.sent ?? {};
+
   const send = useMutation({
-    mutationFn: sendShare,
-    onSuccess: (share) => {
+    mutationFn: (who: Recipient[]) => sendToMany(who, (p) => sendShare({ recipientId: p.id, kind, sourceId })),
+    onSuccess: ({ sent, failed, problem }, who) => {
       void client.invalidateQueries({ queryKey: ["shares"] });
-      notify(SHARE_COPY.sent(title, share.recipientName));
-      onClose();
+      void client.invalidateQueries({ queryKey: ["share-recipients"] });
+      if (failed.length === 0) {
+        notify(who.length === 1 ? SHARE_COPY.sent(title, label(who[0])) : SHARE_COPY.sentMany(title, sent.length));
+        onClose();
+        return;
+      }
+      // keep the dialog open with only the people it did not reach still ticked, so one more click tries them again
+      setPicked(failed.map((p) => p.id));
+      if (problem) setError(problem.status === 404 ? SHARE_COPY.notSynced : problem.message);
+      else setError(SHARE_COPY.partial(sent.length, failed.map(label)));
     },
-    onError: (e) => setError(e instanceof ApiClientError && e.status === 404 ? SHARE_COPY.notSynced : e instanceof ApiClientError && e.status === 422 ? e.message : SHARE_COPY.failed),
+    onError: () => setError(SHARE_COPY.failed),
   });
 
   const needle = q.trim().toLowerCase();
-  const shown = (people.data ?? []).filter((p) => !needle || label(p).toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle));
+  const shown = all.filter((p) => !needle || label(p).toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle));
+  const full = picked.length >= MAX_SEND_AT_ONCE;
+  const chosen = picked.flatMap((id) => all.find((p) => p.id === id) ?? []);
+
+  const toggle = (id: string) => {
+    setError("");
+    setNote("");
+    setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX_SEND_AT_ONCE ? cur : [...cur, id]));
+  };
+  /** Ticks everybody shown who has not got it yet, as many as there is room for. */
+  const pickAll = () => {
+    setError("");
+    const fresh = shown.filter((p) => !sentOn[p.id]);
+    const next = [...picked, ...fresh.map((p) => p.id).filter((id) => !picked.includes(id))].slice(0, MAX_SEND_AT_ONCE);
+    setPicked(next);
+    const skipped = shown.length - fresh.length;
+    setNote(skipped > 0 ? SHARE_COPY.pickAllNote(skipped) : "");
+  };
 
   return (
     <>
@@ -68,7 +100,20 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
         <DialogCloseButton />
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={SHARE_COPY.search} aria-label={SHARE_COPY.search} className="min-h-11 rounded-xl border border-card-line bg-card px-3 text-sm text-ink" />
-      <div role="radiogroup" aria-label={SHARE_COPY.title} className="nx-scroll flex max-h-[min(280px,40dvh)] flex-col gap-1 overflow-y-auto">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span aria-live="polite" className="text-[13px] font-semibold text-muted tabular-nums">
+          {SHARE_COPY.picked(picked.length, MAX_SEND_AT_ONCE)}
+        </span>
+        <span className="flex items-center gap-3">
+          <button type="button" onClick={pickAll} disabled={shown.length === 0 || full} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
+            {SHARE_COPY.pickAll}
+          </button>
+          <button type="button" onClick={() => { setPicked([]); setNote(""); setError(""); }} disabled={picked.length === 0} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
+            {SHARE_COPY.pickNone}
+          </button>
+        </span>
+      </div>
+      <div role="group" aria-label={SHARE_COPY.title} className="nx-scroll flex max-h-[min(280px,40dvh)] flex-col gap-1 overflow-y-auto">
         {people.isPending ? (
           <p className="m-0 py-3 text-sm text-muted">{SHARE_COPY.loading}</p>
         ) : people.isError ? (
@@ -76,29 +121,40 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
             {SHARE_COPY.loadFailed}
           </p>
         ) : shown.length === 0 ? (
-          <p className="m-0 py-3 text-sm text-muted">{people.data.length === 0 ? SHARE_COPY.noPeople : SHARE_COPY.noMatch}</p>
+          <p className="m-0 py-3 text-sm text-muted">{all.length === 0 ? SHARE_COPY.noPeople : SHARE_COPY.noMatch}</p>
         ) : (
           shown.map((p) => {
-            const on = picked?.id === p.id;
+            const on = picked.includes(p.id);
+            const before = sentOn[p.id];
             return (
               <button
                 key={p.id}
                 type="button"
-                role="radio"
+                role="checkbox"
                 aria-checked={on}
-                onClick={() => {
-                  setPicked(p);
-                  setError("");
-                }}
-                className={cn("flex min-h-12 w-full cursor-pointer flex-col items-start justify-center rounded-xl border px-3 py-1.5 text-left text-ink", on ? "border-selected bg-selected text-selected-ink" : "border-transparent bg-transparent hover:bg-hover")}
+                disabled={!on && full}
+                onClick={() => toggle(p.id)}
+                className={cn("flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 text-left text-ink disabled:cursor-default disabled:opacity-45", on ? "border-selected bg-selected text-selected-ink" : "border-transparent bg-transparent enabled:hover:bg-hover")}
               >
-                <span className="max-w-full truncate text-sm font-bold">{p.name || SHARE_COPY.anonymous}</span>
-                <span className={cn("max-w-full truncate text-xs", on ? "opacity-80" : "text-muted")}>{p.email}</span>
+                <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-md border-[1.5px]", on ? "border-current" : "border-card-line")}>
+                  {on && <Icon d={CHECK} size={14} strokeWidth={2.6} />}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="max-w-full truncate text-sm font-bold">{p.name || SHARE_COPY.anonymous}</span>
+                  <span className={cn("max-w-full truncate text-xs", on ? "opacity-80" : "text-muted")}>{p.email}</span>
+                </span>
+                {before && (
+                  <span className={cn("shrink-0 rounded-pill border px-2 py-0.5 text-[11.5px] font-bold whitespace-nowrap", on ? "border-current opacity-80" : "border-card-line text-muted")}>
+                    {SHARE_COPY.alreadySent(dayMonth(before))}
+                  </span>
+                )}
               </button>
             );
           })
         )}
       </div>
+      {full && <p className="m-0 text-xs text-muted">{SHARE_COPY.full(MAX_SEND_AT_ONCE)}</p>}
+      {note && <p className="m-0 text-xs text-muted">{note}</p>}
       <p className="m-0 text-xs leading-snug text-muted">{SHARE_COPY.hint}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">
@@ -109,8 +165,17 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
         <Button size="sm" className="px-3.5" onClick={onClose}>
           {SHARE_COPY.cancel}
         </Button>
-        <Button variant="primary" size="sm" className="px-4" disabled={!picked || send.isPending} onClick={() => picked && send.mutate({ recipientId: picked.id, kind, sourceId })}>
-          {send.isPending ? SHARE_COPY.sending : picked ? `${SHARE_COPY.send} cho ${label(picked)}` : SHARE_COPY.send}
+        <Button
+          variant="primary"
+          size="sm"
+          className="px-4"
+          disabled={chosen.length === 0 || send.isPending}
+          onClick={() => {
+            setError("");
+            send.mutate(chosen);
+          }}
+        >
+          {send.isPending ? SHARE_COPY.sending : chosen.length === 1 ? `${SHARE_COPY.send} cho ${label(chosen[0])}` : chosen.length > 1 ? SHARE_COPY.sendMany(chosen.length) : SHARE_COPY.send}
         </Button>
       </div>
     </>

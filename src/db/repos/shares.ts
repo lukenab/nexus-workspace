@@ -96,6 +96,22 @@ export async function listOutgoing(db: Db, userId: string, limit = 30): Promise<
   });
 }
 
+/**
+ * Who the caller has already sent a deck or a note with this title to, and when they last did (for the "Đã gửi" mark in the dialog that sends to
+ * several people). A share does not keep which deck or note it was made from, so the match is by kind and title: a rename after sending is not recognised,
+ * and two decks with one title look alike. It is only a hint, never a block.
+ */
+export async function listSentTo(db: Db, userId: string, kind: ShareKind, title: string): Promise<{ recipientId: string; sentAt: string }[]> {
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx
+      .select({ recipientId: shares.recipientId, sentAt: sql<Date>`max(${shares.createdAt})` })
+      .from(shares)
+      .where(and(eq(shares.senderId, userId), eq(shares.kind, kind), eq(shares.title, title)))
+      .groupBy(shares.recipientId);
+    return rows.map((r) => ({ recipientId: r.recipientId, sentAt: new Date(r.sentAt).toISOString() }));
+  });
+}
+
 /** The keys, in the sender's folder, of the pictures in a deck that was sent to the caller and still waits for an answer (none for a note, or for a key that is not the sender's). */
 export async function shareImageKeys(db: Db, userId: string, id: string): Promise<string[]> {
   if (!isUuid(id)) return [];

@@ -4,12 +4,31 @@ import { NOTE_ICONS } from "@/config/notes";
 /** The little picture of a deck (a book) and of a note (a page). */
 export const SHARE_ICONS = { deck: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13", note: NOTE_ICONS.doc } as const;
 
+/** How many people one send can go to: enough for a class, too few to send to everybody by a slip of the finger on "Chọn tất cả". */
+export const MAX_SEND_AT_ONCE = 20;
+
+/** The day, as "02/12", that the mark "Đã gửi" shows. */
+export const dayMonth = (iso: string): string => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
+};
+
 export const SHARE_COPY = {
   action: "Gửi cho người dùng",
   title: "Gửi cho người dùng",
   kinds: { deck: "Bộ thẻ", note: "Ghi chú" },
   what: (kind: "deck" | "note", title: string, count: number) => (kind === "deck" ? `Bộ thẻ “${title || "Chưa đặt tên"}” · ${count} mục` : `Ghi chú “${title || "Chưa đặt tên"}”`),
   search: "Tìm theo tên hoặc email",
+  picked: (n: number, max: number) => `Đã chọn ${n}/${max} người`,
+  pickAll: "Chọn tất cả",
+  pickNone: "Bỏ chọn",
+  pickAllNote: (skipped: number) => `Bỏ qua ${skipped} người đã nhận rồi. Muốn gửi lại thì tick từng người.`,
+  full: (max: number) => `Mỗi lần gửi tối đa ${max} người.`,
+  alreadySent: (day: string) => `Đã gửi ${day}`,
+  sentMany: (title: string, n: number) => `Đã gửi “${title || "Chưa đặt tên"}” cho ${n} người.`,
+  sendMany: (n: number) => `Gửi cho ${n} người`,
+  partial: (done: number, failed: string[]) => `${done > 0 ? `Đã gửi cho ${done} người. ` : ""}Chưa gửi được cho: ${failed.join(", ")}. Bấm gửi để thử lại những người này.`,
   noPeople: "Chưa có người dùng nào khác để gửi.",
   noMatch: "Không có ai khớp.",
   loading: "Đang tải danh sách…",

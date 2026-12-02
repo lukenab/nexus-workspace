@@ -202,6 +202,23 @@ describe("what the recipient sees and takes", () => {
     expect((await json(await listRoute(req("GET", "/api/shares")))).outgoing.every((s: { recipientName: string }) => s.recipientName !== "" )).toBe(true);
   });
 
+  it("the list of people says who already got something with this title (kind and title), whatever became of it", async () => {
+    const sent = async (query: string) => ((await json(await recipientsRoute(req("GET", `/api/shares/recipients${query}`)))).sent as { recipientId: string; sentAt: string }[]).sort((a, b) => a.recipientId.localeCompare(b.recipientId));
+    const deck = await sent(`?kind=deck&title=${encodeURIComponent("Từ vựng")}`);
+    expect(deck.map((s) => s.recipientId).sort()).toEqual([AN, BINH].sort()); // BINH accepted it, AN turned it down
+    expect(Number.isNaN(Date.parse(deck[0].sentAt))).toBe(false);
+    const noted = (await sent(`?kind=note&title=${encodeURIComponent("Ghi chú gửi")}`)).map((s) => s.recipientId);
+    expect(noted).toContain(AN);
+    expect(noted).not.toContain(BINH); // only the ones it was sent to
+    expect(await sent(`?kind=deck&title=${encodeURIComponent("Ghi chú gửi")}`)).toEqual([]); // the kind counts
+    expect(await sent(`?kind=deck&title=${encodeURIComponent("Chưa từng gửi")}`)).toEqual([]);
+    expect(await sent("")).toEqual([]); // nothing asked, nothing said
+    expect(await sent("?kind=other&title=x")).toEqual([]);
+    // one row per person, however many times it was sent
+    await send({ recipientId: AN, kind: "deck", sourceId: cards });
+    expect((await sent(`?kind=deck&title=${encodeURIComponent("Từ vựng")}`)).filter((s) => s.recipientId === AN)).toHaveLength(1);
+  });
+
   it("is 503 without a database", async () => {
     dbRef.configured = false;
     expect((await listRoute(req("GET", "/api/shares"))).status).toBe(503);
