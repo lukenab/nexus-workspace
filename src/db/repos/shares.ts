@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { MAX_DECKS, MAX_ITEMS_PER_DECK } from "@/db/repos/learn";
 import { welcomeDay } from "@/db/repos/sample";
@@ -18,14 +18,14 @@ import type { NoteBlock } from "@/types/nexus";
 export type ShareKind = "deck" | "note";
 export type Recipient = { id: string; email: string; name: string };
 export type IncomingShare = { id: string; kind: ShareKind; title: string; senderName: string; itemCount: number; createdAt: string };
-export type OutgoingShare = { id: string; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined"; createdAt: string };
+export type OutgoingShare = { id: string; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined" | "revoked"; createdAt: string };
 
 /** A picture of a question copied to the recipient's own folder of the bucket (by the route, before the share is accepted), by the key it had in the sender's. */
 export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: number };
 
 const iso = (d: Date) => d.toISOString();
 const kindOf = (k: string): ShareKind => (k === "note" ? "note" : "deck");
-const statusOf = (s: string): OutgoingShare["status"] => (s === "accepted" ? "accepted" : s === "declined" ? "declined" : "pending");
+const statusOf = (s: string): OutgoingShare["status"] => (s === "accepted" ? "accepted" : s === "declined" ? "declined" : s === "revoked" ? "revoked" : "pending");
 const toOutgoing = (r: typeof shares.$inferSelect): OutgoingShare => ({ id: r.id, kind: kindOf(r.kind), deckKind: r.deckKind === "quiz" ? "quiz" : r.deckKind === "cards" ? "cards" : null, title: r.title, recipientName: r.recipientName, itemCount: r.itemCount, status: statusOf(r.status), createdAt: iso(r.createdAt) });
 
 /** Everybody who has signed in except the caller, by name (through nexus_share_recipients, drizzle/0038). Call it only after `requireOwner()`. */
@@ -97,7 +97,7 @@ export async function listOutgoing(db: Db, userId: string, limit = 30): Promise<
 }
 
 /**
- * Who the caller has already sent a deck or a note with this title to, and when they last did (for the "Đã gửi" mark in the dialog that sends to
+ * Who the caller has already sent a deck or a note with this title to, and when they last did, leaving out what was taken back (for the "Đã gửi" mark in the dialog that sends to
  * several people). A share does not keep which deck or note it was made from, so the match is by kind and title: a rename after sending is not recognised,
  * and two decks with one title look alike. It is only a hint, never a block.
  */
@@ -106,7 +106,7 @@ export async function listSentTo(db: Db, userId: string, kind: ShareKind, title:
     const rows = await tx
       .select({ recipientId: shares.recipientId, sentAt: sql<Date>`max(${shares.createdAt})` })
       .from(shares)
-      .where(and(eq(shares.senderId, userId), eq(shares.kind, kind), eq(shares.title, title)))
+      .where(and(eq(shares.senderId, userId), eq(shares.kind, kind), eq(shares.title, title), ne(shares.status, "revoked")))
       .groupBy(shares.recipientId);
     return rows.map((r) => ({ recipientId: r.recipientId, sentAt: new Date(r.sentAt).toISOString() }));
   });
@@ -174,5 +174,24 @@ export async function declineShare(db: Db, userId: string, id: string, now: Date
       .where(and(eq(shares.id, id), eq(shares.recipientId, userId), eq(shares.status, "pending")))
       .returning({ id: shares.id });
     return res.length > 0;
+  });
+}
+
+/**
+ * The sender takes back what they sent while nobody has answered it: it goes from pending to revoked, what was in it is forgotten, and it is gone from the
+ * recipient's bell. Only the caller's own shares that are still pending change (the row level security of drizzle/0044 says the same); the others are
+ * left as they are, so it is the number that changed that tells what happened. When the recipient accepts at the very moment, one of the two
+ * wins: `acceptShare` locks the row, so this waits and then finds it answered.
+ */
+export async function revokeShares(db: Db, userId: string, ids: string[], now: Date = new Date()): Promise<number> {
+  const own = [...new Set(ids.filter(isUuid))];
+  if (own.length === 0) return 0;
+  return withUser(db, userId, async (tx) => {
+    const res = await tx
+      .update(shares)
+      .set({ status: "revoked", respondedAt: now, payload: null })
+      .where(and(inArray(shares.id, own), eq(shares.senderId, userId), eq(shares.status, "pending")))
+      .returning({ id: shares.id });
+    return res.length;
   });
 }

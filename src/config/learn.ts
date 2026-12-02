@@ -2,7 +2,7 @@ import type { DeckKind, Grade, LearnTab } from "@/types/learn";
 
 export const LEARN_TABS: { id: LearnTab; label: string }[] = [
   { id: "review", label: "Ôn tập" },
-  { id: "decks", label: "Flashcard" },
+  { id: "decks", label: "Bộ thẻ" },
   { id: "docs", label: "Tài liệu" },
   { id: "progress", label: "Tiến độ" },
 ];
@@ -35,8 +35,8 @@ export const START_EASE = 2.5;
 export const MASTERED_DAYS = 7;
 /** Estimated time for one item, for "Khoảng N phút" and "Thời gian học". */
 export const SECONDS_PER_ITEM = 25;
-/** "Tiếp tục học": how many recent decks. */
-export const RECENT_DECKS = 3;
+/** "Tiếp tục học": how many recent decks; the rest are one click away ("Xem tất cả"). */
+export const RECENT_DECKS = 5;
 /** Days of review history kept. */
 export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */
@@ -47,7 +47,7 @@ export const LEARN_COPY = {
   tabs: "Mục học tập",
   subject: "Môn",
   allSubjects: "Tất cả môn",
-  newDeck: "+ Flashcard mới",
+  newDeck: "+ Bộ thẻ mới",
   fromDoc: "+ Tạo từ tài liệu",
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
@@ -58,6 +58,7 @@ export const LEARN_COPY = {
   nothingDue: "Hôm nay không còn mục nào đến hạn.",
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
+  seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   noDecks: "Chưa có bộ thẻ nào cho môn này.",
   noDocs: "Không có tài liệu nào khớp.",
   searchDocs: "Tìm tài liệu",
@@ -116,7 +117,7 @@ export const EDIT_COPY = {
   editDeck: "Sửa bộ thẻ",
 } as const;
 
-/** The prompt "Tạo nhanh bằng AI" copies on the Flashcard tab. Edit the text here; nothing else reads it. */
+/** The prompt "Tạo nhanh bằng AI" copies on the Bộ thẻ tab. Edit the text here; nothing else reads it. */
 export const FLASHCARD_PROMPT = `Bạn là công cụ soạn thẻ ôn tập. Từ NỘI DUNG ở cuối, hãy tạo bộ flashcard và chỉ trả về MỘT đối tượng JSON hợp lệ. Không viết lời dẫn, không giải thích, không dùng khối mã hay markdown.
 
 KHUÔN:
@@ -259,4 +260,37 @@ export const FLASH_COPY = {
   restart: "Bắt đầu lại",
   restartNote: "Điểm đã chấm cho các thẻ trước đó vẫn được giữ nguyên.",
   saved: (done: number, total: number) => `Đã lưu tiến độ: ${done}/${total} thẻ`,
+} as const;
+
+/** "Gộp đề" (tab Bộ thẻ): pick several decks of one kind and make one new deck of them with the repeated questions left out (lib/deck-merge.ts). */
+export const MERGE_COPY = {
+  button: "Gộp đề",
+  done: "Xong",
+  hint: "Chọn các đề muốn gộp (cùng loại), rồi bấm “Gộp thành đề mới”.",
+  kindNote: (kind: "cards" | "quiz") => `Đang chọn đề ${kind === "quiz" ? "trắc nghiệm" : "flashcard"}: chỉ gộp được các đề cùng loại, đề khác loại bị mờ.`,
+  pick: (title: string) => `Chọn ${title}`,
+  otherKind: "Khác loại với các đề đã chọn",
+  picked: (decks: number, items: number, quiz: boolean) => `Đã chọn ${decks} đề · ${items} ${quiz ? "câu" : "thẻ"}`,
+  needTwo: "Chọn ít nhất 2 đề.",
+  go: "Gộp thành đề mới",
+  cancel: "Hủy",
+  // the window
+  title: "Gộp thành đề mới",
+  name: "Tên đề mới",
+  nameMissing: "Hãy đặt tên cho đề mới.",
+  subject: "Môn",
+  summary: (total: number, kept: number, repeats: number, word: string) => `${total} ${word} → ${kept} ${word} sau khi bỏ trùng · ${repeats} ${word} trùng`,
+  noRepeats: (total: number, word: string) => `${total} ${word}, không có ${word} trùng.`,
+  seeDropped: (n: number, word: string) => `Xem ${n} ${word} bị bỏ`,
+  sameAs: (title: string) => `trùng với câu trong “${title}”`,
+  suspectDropped: (title: string) => `nghi trùng với câu trong “${title}”`,
+  from: (title: string) => `Ở “${title}”`,
+  suspects: (n: number) => `${n} câu nghi trùng: cùng câu hỏi nhưng khác đáp án hoặc khác đáp án đúng. Mặc định giữ cả hai, bạn nên xem lại.`,
+  seeSuspects: (n: number) => `Xem ${n} câu nghi trùng`,
+  suspectIn: (a: string, b: string) => `Có trong “${a}” và “${b}”`,
+  dropSuspects: "Bỏ luôn các câu nghi trùng",
+  tooMany: (n: number, max: number, word: string) => `Gộp ra ${n} ${word}, vượt giới hạn ${max} ${word} một đề. Hãy bỏ bớt một đề rồi gộp lại.`,
+  fresh: "Đề mới học từ đầu (đến hạn hôm nay). Các đề gốc giữ nguyên.",
+  create: "Tạo đề mới",
+  created: (title: string, decks: number, items: number, word: string) => `Đã gộp ${decks} đề thành “${title}” (${items} ${word}).`,
 } as const;
