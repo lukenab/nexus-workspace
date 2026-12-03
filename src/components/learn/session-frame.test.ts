@@ -23,8 +23,8 @@ describe("a key held down in a round of study", () => {
 describe("the line of keys under a question", () => {
   it("says what the keys do on a question not answered, on one answered, and on the last", () => {
     expect(QUIZ_COPY.keys({ answered: false, last: false, options: 4, first: true })).toBe("1–4 chọn đáp án · → bỏ qua câu này");
-    expect(QUIZ_COPY.keys({ answered: false, last: false, options: 12, first: false })).toBe("1–9 chọn đáp án · → bỏ qua câu này · ← câu trước");
-    expect(QUIZ_COPY.keys({ answered: true, last: false, options: 4, first: false })).toBe("Enter hoặc → sang câu tiếp · ← câu trước");
+    expect(QUIZ_COPY.keys({ answered: false, last: false, options: 12, first: false })).toBe("← câu trước · 1–9 chọn đáp án · → bỏ qua câu này");
+    expect(QUIZ_COPY.keys({ answered: true, last: false, options: 4, first: false })).toBe("← câu trước · Enter hoặc → sang câu tiếp");
     expect(QUIZ_COPY.keys({ answered: true, last: true, options: 4, first: true })).toBe("Enter hoặc → xem kết quả");
   });
 });

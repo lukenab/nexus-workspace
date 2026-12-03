@@ -240,11 +240,9 @@ export const QUIZ_COPY = {
   results: "Xem kết quả",
   skip: "Bỏ qua",
   skipHint: "Chuyển câu này xuống cuối danh sách.",
-  /** The line of keys between the buttons of the footer (not on a small screen, which has no keyboard): what the keys do on this question now. */
+  /** The line of keys between the buttons of the footer (not on a small screen, which has no keyboard): what the keys do on this question now, in the order of the footer (the key to go back on the left, the ones that go on on the right). */
   keys: (state: { answered: boolean; last: boolean; options: number; first: boolean }) =>
-    state.answered
-      ? `Enter hoặc → ${state.last ? "xem kết quả" : "sang câu tiếp"}${state.first ? "" : " · ← câu trước"}`
-      : `1–${Math.min(9, state.options)} chọn đáp án · → bỏ qua câu này${state.first ? "" : " · ← câu trước"}`,
+    `${state.first ? "" : "← câu trước · "}${state.answered ? `Enter hoặc → ${state.last ? "xem kết quả" : "sang câu tiếp"}` : `1–${Math.min(9, state.options)} chọn đáp án · → bỏ qua câu này`}`,
   dotsLabel: "Danh sách câu hỏi",
   dot: (n: number, state: "right" | "wrong" | "todo") => `Câu ${n}${state === "right" ? ", đã đúng" : state === "wrong" ? ", đã sai" : ", chưa trả lời"}`,
   again: (need: number) => `Ôn lại · cần đúng thêm ${need} lần`,
