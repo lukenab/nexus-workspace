@@ -33,6 +33,28 @@ describe("grouping what was sent by document", () => {
     expect(old.people.map((p) => p.name).sort()).toEqual(["An", "Bình"]);
   });
 
+  it("joins what was sent before the source was kept to the document of that title sent since, when there is only one, so a deck is not on two lines", () => {
+    const legacy = (recipientId: string, name: string, at: string) => share({ recipientId, recipientName: name, createdAt: at, sourceId: null, title: "Đề FE", itemCount: 50 });
+    const sourced = (recipientId: string, name: string, at: string, sourceId = "deckFE") => share({ recipientId, recipientName: name, createdAt: at, sourceId, title: "Đề FE", itemCount: 50 });
+    // 29 people before, 1 person after: one line of 30
+    const old = Array.from({ length: 29 }, (_, i) => legacy(`p${i}`, `Người ${i}`, `2026-12-01T09:${String(i).padStart(2, "0")}:00Z`));
+    const groups = groupSent([...old, sourced("new", "Mới", "2026-12-03T09:00:00Z")]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].people).toHaveLength(30);
+    expect(groups[0].counts.pending).toBe(30);
+    // somebody on both sides is one person, and waiting wins
+    const both = groupSent([share({ recipientId: "a", recipientName: "An", createdAt: "2026-12-01T09:00:00Z", sourceId: null, title: "Đề FE", status: "accepted" }), sourced("a", "An", "2026-12-03T09:00:00Z")]);
+    expect(both).toHaveLength(1);
+    expect(both[0].people).toHaveLength(1);
+    expect(both[0].people[0].status).toBe("pending");
+    // two decks with one title, both sent since: nothing says which the old ones were, so they keep a line of their own
+    const ambiguous = groupSent([legacy("o", "Cũ", "2026-12-01T09:00:00Z"), sourced("a", "An", "2026-12-02T09:00:00Z", "deck1"), sourced("b", "Bình", "2026-12-03T09:00:00Z", "deck2")]);
+    expect(ambiguous).toHaveLength(3);
+    // another kind with the same title is another document
+    const note = groupSent([legacy("o", "Cũ", "2026-12-01T09:00:00Z"), share({ recipientId: "a", recipientName: "An", createdAt: "2026-12-02T09:00:00Z", sourceId: "n1", kind: "note", title: "Đề FE" })]);
+    expect(note).toHaveLength(2);
+  });
+
   it("gives a person one line: waiting wins over what became of an older send, and every waiting share is kept to be taken back", () => {
     const again = [
       share({ recipientId: "a", recipientName: "An", createdAt: "2026-12-01T09:00:00Z", status: "accepted", respondedAt: "2026-12-01T10:00:00Z" }),

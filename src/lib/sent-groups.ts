@@ -46,14 +46,27 @@ const rank = (s: SentStatus) => SENT_STATUSES.indexOf(s);
 const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
 /**
- * Groups the shares by the deck or note they were made from; a share made before that was kept (no `sourceId`) is grouped by kind and title instead, so two documents
- * with one title may share a line there. Inside a group each person has one line: "pending" when anything sent to them still waits, otherwise what became of the latest.
+ * Groups the shares by the deck or note they were made from. A share made before that was kept (no `sourceId`, from before drizzle/0045) has no source to go by, so it
+ * joins the document of the same kind and title when exactly one such document was sent since (otherwise it would show as a second line for the same deck, with the
+ * people of the first sends on one line and the newer ones on another); when no document with that title has a source it is grouped by kind and title, and when
+ * several do (two decks with one title) it cannot be told which and stays a line of its own. Inside a group each person has one line: "pending" when anything sent to
+ * them still waits, otherwise what became of the latest.
  */
 export function groupSent(list: Outgoing[]): SentGroup[] {
   const sorted = [...list].sort((a, b) => newestFirst(a.createdAt, b.createdAt));
+  const byTitle = (s: Outgoing) => `${s.kind}
+${s.title}`;
+  const sourcedKeys = new Map<string, Set<string>>();
+  for (const s of sorted) {
+    if (!s.sourceId) continue;
+    const keys = sourcedKeys.get(byTitle(s)) ?? new Set<string>();
+    keys.add(`${s.kind}:id:${s.sourceId}`);
+    sourcedKeys.set(byTitle(s), keys);
+  }
   const groups = new Map<string, { head: Outgoing; byPerson: Map<string, Outgoing[]> }>();
   for (const s of sorted) {
-    const key = s.sourceId ? `${s.kind}:id:${s.sourceId}` : `${s.kind}:title:${s.title}`;
+    const candidates = sourcedKeys.get(byTitle(s));
+    const key = s.sourceId ? `${s.kind}:id:${s.sourceId}` : candidates?.size === 1 ? [...candidates][0] : `${s.kind}:title:${s.title}`;
     const g = groups.get(key) ?? { head: s, byPerson: new Map<string, Outgoing[]>() };
     g.byPerson.set(s.recipientId, [...(g.byPerson.get(s.recipientId) ?? []), s]);
     groups.set(key, g);
