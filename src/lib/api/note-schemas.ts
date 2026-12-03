@@ -7,7 +7,7 @@ const mark = z.object({ s: z.number().int().min(0).max(20_000), e: z.number().in
 const block = z.union([
   z.object({ k: z.enum(["h", "p", "quote"]), text: z.string().max(20_000), marks: z.array(mark).max(1000).optional(), ...format }),
   z.object({ k: z.literal("code"), text: z.string().max(20_000) }),
-  z.object({ k: z.literal("check"), items: z.array(item).max(200) }),
+  z.object({ k: z.literal("check"), items: z.array(item).max(200), bullet: z.literal(true).optional() }),
   z.object({
     k: z.literal("table"),
     rows: z.array(z.array(z.string().max(500)).min(1).max(8)).min(1).max(30),

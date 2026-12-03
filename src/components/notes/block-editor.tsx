@@ -245,21 +245,35 @@ export function useNoteBlocks(note: Note) {
     return true;
   };
 
-  /** Enter on the empty last item of a checklist: the item goes, and a paragraph starts below the list. */
+  /** Enter on the empty last item of a checklist or a list with bullets: the item goes, and a paragraph starts below the list. */
   const exitList = (i: number, items: CheckItems) => {
-    if (full) return;
-    save(insertBlock(replaceBlock(blocks, i, { k: "check", items }), i + 1, emptyBlock("p")));
+    const block = blocks[i];
+    if (full || block?.k !== "check") return;
+    save(insertBlock(replaceBlock(blocks, i, { ...block, items }), i + 1, emptyBlock("p")));
     focusAt(i + 1);
   };
 
-  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList };
+  /**
+   * "- " (or "* ") typed at the start of a paragraph: the paragraph becomes a list with bullets, whose first item keeps what was written after the dash (`rest`), with the
+   * caret at its start. The marks of the paragraph are not kept (the items of a list are plain text).
+   */
+  /** "- " typed on the empty line at the end of the note: a list with bullets starts there, and the dash typed so far is cleared with the line. */
+  const startBullet = () => insert(emptyBlock("bullet"), blocks.length, true);
+
+  const toBullet = (i: number, rest: string) => {
+    if (!isFormattable(blocks[i]) || blocks[i].k !== "p") return;
+    save(replaceBlock(blocks, i, { k: "check", bullet: true, items: [{ t: rest.slice(0, CHECK_ITEM_MAX), done: false }] }));
+    focusAt(i, false, 0);
+  };
+
+  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList, toBullet, startBullet };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
 export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType<typeof useNoteBlocks> }) {
   const updateNote = useNotes((s) => s.updateNote);
   const { blocks, draft } = note;
-  const { request, setActive, setCell, removeAt, split, joinPrevious, exitList, focusAt, toggle, onSelect } = editing;
+  const { request, setActive, setCell, removeAt, split, joinPrevious, exitList, toBullet, startBullet, focusAt, toggle, onSelect } = editing;
   const root = useRef<HTMLDivElement>(null);
 
   // where the selection is inside the text of a block (the toolbar and the keys Ctrl+B, Ctrl+I, Ctrl+U act on it)
@@ -365,6 +379,12 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
     }
     if (mod || e.altKey) return;
     const at = getOffsets(e.currentTarget) ?? { s: 0, e: 0 };
+    // "- " or "* " at the start of a paragraph makes a list with bullets (what comes after the dash stays as the first item)
+    if (e.key === " " && !e.shiftKey && block.k === "p" && at.s === 1 && at.e === 1 && (block.text[0] === "-" || block.text[0] === "*")) {
+      e.preventDefault();
+      toBullet(i, block.text.slice(1).replace(/^\s+/, ""));
+      return;
+    }
     if (e.key === "Backspace" && block.text === "") {
       e.preventDefault();
       removeAt(i);
@@ -445,7 +465,11 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           id="nx-ed-draft"
           value={draft}
           maxLength={BLOCK_TEXT_MAX}
-          onChange={(e) => updateNote(note.id, { draft: e.target.value })}
+          onChange={(e) => {
+            // "- " or "* " typed on the empty line at the end starts a list with bullets
+            if (e.target.value === "- " || e.target.value === "* ") return startBullet();
+            updateNote(note.id, { draft: e.target.value });
+          }}
           onBlur={commitDraft}
           onSelect={(e) => onSelect(DRAFT, e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
           onKeyDown={(e) => {
@@ -471,12 +495,16 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
 
 type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void };
 
-/** A checklist: items are ticked with the box, written in place, added with Enter and removed with Backspace on an empty one (the last one takes the list with it). */
+/**
+ * A checklist: items are ticked with the box, written in place, added with Enter and removed with Backspace on an empty one (the last one takes the list with it).
+ * With `bullet` it is a list with a round bullet in place of each box, and nothing to tick.
+ */
 function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
   const { items } = block;
   const list = useRef<HTMLUListElement>(null);
   const focusField = useFocusField(list);
-  const set = (next: CheckItems) => onChange({ k: "check", items: next });
+  const set = (next: CheckItems) => onChange({ ...block, items: next });
+  const bullet = block.bullet === true;
 
   const onKey = (i: number, text: string) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
@@ -498,24 +526,30 @@ function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
     <ul ref={list} className="m-0 flex list-none flex-col gap-0.5 p-0">
       {items.map((item, i) => (
         <li key={i} className="flex items-start gap-2.5">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={item.done}
-            aria-label={item.t || EDITOR_COPY.itemLabel}
-            data-checked={item.done}
-            onClick={() => set(items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
-            className="group mt-[7px] grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 border-soft bg-transparent p-0 data-[checked=true]:border-accent data-[checked=true]:bg-accent"
-          >
-            <Icon d={ICONS.check} size={11} strokeWidth={3.5} className="text-white opacity-0 group-data-[checked=true]:opacity-100" />
-          </button>
+          {bullet ? (
+            <span aria-hidden="true" data-bullet className="mt-[7px] grid size-[18px] shrink-0 place-items-center">
+              <span className="size-[7px] rounded-full bg-ink" />
+            </span>
+          ) : (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={item.done}
+              aria-label={item.t || EDITOR_COPY.itemLabel}
+              data-checked={item.done}
+              onClick={() => set(items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)))}
+              className="group mt-[7px] grid size-[18px] shrink-0 place-items-center rounded-[5px] border-2 border-soft bg-transparent p-0 data-[checked=true]:border-accent data-[checked=true]:bg-accent"
+            >
+              <Icon d={ICONS.check} size={11} strokeWidth={3.5} className="text-white opacity-0 group-data-[checked=true]:opacity-100" />
+            </button>
+          )}
           <AutoText
             value={item.t}
             maxLength={CHECK_ITEM_MAX}
-            aria-label={EDITOR_COPY.itemLabel}
+            aria-label={bullet ? EDITOR_COPY.bulletItemLabel : EDITOR_COPY.itemLabel}
             onChange={(e) => set(items.map((it, j) => (j === i ? { ...it, t: e.target.value } : it)))}
             onKeyDown={onKey(i, item.t)}
-            className={cn("py-1", item.done && "line-through opacity-60")}
+            className={cn("py-1", !bullet && item.done && "line-through opacity-60")}
           />
         </li>
       ))}

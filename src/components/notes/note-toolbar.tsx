@@ -7,13 +7,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { PLAN_ICONS } from "@/config/plan";
-import { HIGHLIGHT_COLORS, defaultSizeOf, highlightCss, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { HIGHLIGHT_COLORS, defaultSizeOf, highlightCss, kindOf, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import type { CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 import type { BlockFormat, NoteBlock } from "@/types/nexus";
 
 const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "h", icon: NOTE_ICONS.h },
+  { kind: "bullet", icon: NOTE_ICONS.bullet },
   { kind: "check", icon: NOTE_ICONS.check },
   { kind: "quote", icon: NOTE_ICONS.quote },
   { kind: "code", icon: NOTE_ICONS.code },
@@ -80,7 +81,7 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
   const [sizeOpen, setSizeOpen] = useState(false);
   const [caseOpen, setCaseOpen] = useState(false);
   return (
-    <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-card p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
+    <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-menu p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
       <div role="group" aria-label={TOOLBAR_COPY.history} className="flex items-center gap-0.5">
         <Button label={TOOLBAR_COPY.undo} icon={NOTE_ICONS.undo} disabled={!canUndo} onClick={onUndo} />
         <Button label={TOOLBAR_COPY.redo} icon={NOTE_ICONS.redo} disabled={!canRedo} onClick={onRedo} />
@@ -88,7 +89,7 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
         {KINDS.map(({ kind, icon }) => (
-          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active?.k === kind} onClick={() => onChoose(kind)} />
+          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active !== undefined && kindOf(active) === kind} onClick={() => onChoose(kind)} />
         ))}
         <TableMenu onInsert={onInsertTable} readSelection={readTableSelection} className={BTN} />
       </div>

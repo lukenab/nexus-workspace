@@ -1,7 +1,10 @@
 import type { BlockFormat, NoteBlock, TextMark } from "@/types/nexus";
 
-/** The kinds of block a person can add to a note. */
-export type BlockKind = NoteBlock["k"];
+/** The kinds of block a person can add to a note. A list with bullets is stored as a checklist with `bullet` on (so older versions still show it), but it is a kind of its own for the person. */
+export type BlockKind = NoteBlock["k"] | "bullet";
+
+/** The kind a block is for the person: a checklist with `bullet` is a list with bullets. */
+export const kindOf = (b: NoteBlock): BlockKind => (b.k === "check" && b.bullet ? "bullet" : b.k);
 
 /** A new table starts with this many rows and columns. */
 export const TABLE_START_ROWS = 3;
@@ -16,9 +19,10 @@ export const emptyTable = (rows: number, cols: number): NoteBlock => ({
   rows: Array.from({ length: Math.max(1, Math.min(TABLE_ROWS_MAX, rows)) }, () => Array.from({ length: Math.max(1, Math.min(TABLE_COLS_MAX, cols)) }, () => "")),
 });
 
-/** An empty block of a kind (a checklist starts with one empty item, a table with empty cells). */
+/** An empty block of a kind (a checklist or a list with bullets starts with one empty item, a table with empty cells). */
 export function emptyBlock(kind: BlockKind): NoteBlock {
   if (kind === "check") return { k: "check", items: [{ t: "", done: false }] };
+  if (kind === "bullet") return { k: "check", bullet: true, items: [{ t: "", done: false }] };
   if (kind === "table") return { k: "table", rows: Array.from({ length: TABLE_START_ROWS }, () => Array.from({ length: TABLE_START_COLS }, () => "")) };
   return { k: kind, text: "" };
 }
@@ -52,18 +56,23 @@ export function blockText(block: NoteBlock): string {
  * has one item for each line. A table is never converted.
  */
 export function convertBlock(block: NoteBlock, kind: BlockKind): NoteBlock {
-  if (block.k === kind || block.k === "table" || kind === "table") return block;
+  if (kindOf(block) === kind || block.k === "table" || kind === "table") return block;
   const text = blockText(block);
-  if (kind === "check") {
+  if (kind === "check" || kind === "bullet") {
+    // between a checklist and a list with bullets the items stay (a ticked item is no longer ticked in a list that has no boxes)
+    if (block.k === "check") {
+      return kind === "bullet" ? { k: "check", bullet: true, items: block.items.map((it) => ({ t: it.t, done: false })) } : { k: "check", items: block.items };
+    }
     const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, CHECK_ITEMS_MAX);
-    return { k: "check", items: (lines.length > 0 ? lines : [""]).map((t) => ({ t: t.slice(0, CHECK_ITEM_MAX), done: false })) };
+    const items = (lines.length > 0 ? lines : [""]).map((t) => ({ t: t.slice(0, CHECK_ITEM_MAX), done: false }));
+    return kind === "bullet" ? { k: "check", bullet: true, items } : { k: "check", items };
   }
   if (kind === "code") return { k: "code", text };
   return { ...formatOf(block), ...(isFormattable(block) && block.marks ? { marks: block.marks } : {}), k: kind, text };
 }
 
 /** What a button of the toolbar does to the block being written: turns it into that kind, or back into a paragraph when it already is. */
-export const toggledKind = (block: NoteBlock, kind: BlockKind): NoteBlock => convertBlock(block, block.k === kind ? "p" : kind);
+export const toggledKind = (block: NoteBlock, kind: BlockKind): NoteBlock => convertBlock(block, kindOf(block) === kind ? "p" : kind);
 
 /** The colors of the palette (the first is "no color": the text color of the theme). Stored as hex, so they read the same on every device. */
 export const TEXT_COLORS = ["#c2453c", "#d9822b", "#3a8a5a", "#3a73b8", "#7a56c4", "#8a6a3c"] as const;
@@ -137,10 +146,13 @@ export const marksFit = (marks: CellMarks, rows: string[][]): CellMarks => noMar
 export const tableSetCell = (rows: string[][], r: number, c: number, text: string): string[][] => rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row));
 
 const ITEM = /^\s*(?:-\s*)?\[( |x|X)?\]\s?(.*)$/;
+/** A line that starts a bullet: `- `, `* ` or `• ` and then the text. */
+const BULLET = /^\s*[-*•]\s+(.*)$/;
 
 /**
  * Turns what was typed in "Viết tiếp…" into a block: `# ` a heading, `> ` a quote, a fenced ``` text a code block, lines that
- * start with `[] ` (or `- [ ] `, `[x] `) a checklist, anything else a paragraph. null when there is nothing but spaces.
+ * start with `[] ` (or `- [ ] `, `[x] `) a checklist, lines that all start with `- `, `* ` or `• ` a list with bullets, anything else a paragraph.
+ * null when there is nothing but spaces.
  */
 export function blockFromText(raw: string): NoteBlock | null {
   const text = raw.replace(/\s+$/, "");
@@ -154,6 +166,8 @@ export function blockFromText(raw: string): NoteBlock | null {
   const lines = text.split("\n").filter((l) => l.trim() !== "");
   const items = lines.map((l) => ITEM.exec(l));
   if (lines.length > 0 && items.every((m) => m !== null)) return { k: "check", items: items.map((m) => ({ t: (m as RegExpExecArray)[2].trim(), done: (m as RegExpExecArray)[1]?.toLowerCase() === "x" })) };
+  const bullets = lines.map((l) => BULLET.exec(l));
+  if (lines.length > 0 && bullets.every((m) => m !== null)) return { k: "check", bullet: true, items: bullets.slice(0, CHECK_ITEMS_MAX).map((m) => ({ t: (m as RegExpExecArray)[1].trim().slice(0, CHECK_ITEM_MAX), done: false })) };
   return { k: "p", text };
 }
 

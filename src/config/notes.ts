@@ -1,3 +1,4 @@
+import type { BlockKind } from "@/lib/note-blocks";
 import type { NoteBlock, NoteCategory, NoteTemplateId } from "@/types/nexus";
 
 export const NOTE_CATEGORIES: NoteCategory[] = [
@@ -55,8 +56,10 @@ export const NOTE_MESSAGES = {
 /** The note editor: the blocks of the text. */
 export const EDITOR_COPY = {
   draftLabel: "Viết tiếp",
-  add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
-  blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
+  add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", bullet: "Danh sách dấu chấm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
+  blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", bullet: "Danh sách dấu chấm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
+  /** The label of one item of a list with bullets. */
+  bulletItemLabel: "Mục trong danh sách",
   itemLabel: "Việc cần làm",
   edited: "Sửa lần cuối",
   linked: "Việc liên kết",
@@ -155,6 +158,8 @@ export const NOTE_ICONS = {
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
   plus: "M12 5v14M5 12h14",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  /** A list with round bullets. */
+  bullet: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   /** A paper plane: sending to other people. */
   send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z",
   /* the toolbar of the note editor */

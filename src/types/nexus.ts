@@ -74,7 +74,8 @@ export type TextMark = { s: number; e: number; b?: true; i?: true; u?: true; c?:
 export type NoteBlock =
   | ({ k: "h" | "p" | "quote"; text: string; marks?: TextMark[] } & BlockFormat)
   | { k: "code"; text: string }
-  | { k: "check"; items: SubTask[] }
+  /** A checklist, or (with `bullet`) a list of plain items with a round bullet each, which has no boxes to tick (`done` stays false). Older versions of the app show it as a checklist. */
+  | { k: "check"; items: SubTask[]; bullet?: true }
   /** `widths` are the widths of the columns in pixels once one was dragged; without them the columns share the width of the note. */
   | { k: "table"; rows: string[][]; widths?: number[]; /** formatting of the text of each cell: `marks[row][col]`, as for a paragraph */ marks?: TextMark[][][] };
 export type NoteCategory = { id: string; name: string; color: string };
