@@ -1,4 +1,4 @@
-import type { BlockFormat, ListStyle, NoteBlock, TextMark } from "@/types/nexus";
+import type { BlockFormat, FrameColor, ListStyle, NoteBlock, TextMark } from "@/types/nexus";
 
 /** The kinds of block a person can add to a note. A list with bullets or numbers is stored as a checklist with `list` (so older versions still show it), but it is a kind of its own for the person. */
 export type BlockKind = NoteBlock["k"] | "bullet" | "number";
@@ -77,8 +77,8 @@ export const isFormattable = (b: NoteBlock | undefined): b is Extract<NoteBlock,
 /** The format (bold, italic, underline, color, alignment) a block carries, and nothing else. */
 export function formatOf(block: NoteBlock): BlockFormat {
   if (!isFormattable(block)) return {};
-  const { b, i, u, c, a } = block;
-  return Object.fromEntries(Object.entries({ b, i, u, c, a }).filter(([, value]) => value !== undefined)) as BlockFormat;
+  const { b, i, u, c, a, f } = block;
+  return Object.fromEntries(Object.entries({ b, i, u, c, a, f }).filter(([, value]) => value !== undefined)) as BlockFormat;
 }
 
 /** What a block says as plain text (a checklist: one line per item; a table has none here). */
@@ -123,6 +123,12 @@ export const toggledKind = (block: NoteBlock, kind: BlockKind): NoteBlock => con
 
 /** The colors of the palette (the first is "no color": the text color of the theme). Stored as hex, so they read the same on every device. */
 export const TEXT_COLORS = ["#c2453c", "#d9822b", "#3a8a5a", "#3a73b8", "#7a56c4", "#8a6a3c"] as const;
+
+/** The colors of a frame around text (the first is the one the button gives): stored by name, drawn as a see-through tint with a bar of the color at the left, so the text stays readable in the dark theme too. */
+export const FRAME_COLORS: FrameColor[] = ["gray", "blue", "green", "yellow", "red", "purple"];
+export const FRAME_HEX: Record<FrameColor, string> = { gray: "#8a9592", blue: "#3a73b8", green: "#3a8a5a", yellow: "#d9a62b", red: "#c2453c", purple: "#7a56c4" };
+/** The frame a block stands in (none for a block that is not text). */
+export const frameOf = (b: NoteBlock | undefined): FrameColor | undefined => (isFormattable(b) ? b.f : undefined);
 
 /** The colors of the highlighter, stored as hex and drawn as a see-through tint, so the text stays readable in the dark theme too. */
 export const HIGHLIGHT_COLORS = ["#f2c94c", "#f2994a", "#6fcf97", "#56ccf2", "#bb6bd9", "#eb5757"] as const;

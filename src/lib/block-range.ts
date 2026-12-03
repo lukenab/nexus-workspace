@@ -1,6 +1,6 @@
-import { CHECK_ITEMS_MAX, CHECK_ITEM_MAX, blockText, convertBlock, isFormattable, withFormat, type BlockKind } from "@/lib/note-blocks";
+import { CHECK_ITEMS_MAX, CHECK_ITEM_MAX, blockText, convertBlock, frameOf, isFormattable, withFormat, type BlockKind } from "@/lib/note-blocks";
 import { applyStyle, joinBlocks, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
-import type { BlockFormat, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, FrameColor, NoteBlock } from "@/types/nexus";
 
 /**
  * A selection that goes over several blocks of a note (each paragraph is a box of its own in the page, so the browser keeps a selection inside one
@@ -42,8 +42,8 @@ export function splitAt(blocks: NoteBlock[], i: number, off: number): NoteBlock[
   const block = textAt(blocks, i);
   if (!block) return null;
   const [before, after] = splitMarks(block, off);
-  const { b, i: it, u, c, a } = block;
-  const keep: BlockFormat = block.k === "p" ? Object.fromEntries(Object.entries({ b, i: it, u, c, a }).filter(([, v]) => v !== undefined)) : {};
+  const { b, i: it, u, c, a, f } = block;
+  const keep: BlockFormat = block.k === "p" ? Object.fromEntries(Object.entries({ b, i: it, u, c, a, f }).filter(([, v]) => v !== undefined)) : f ? { f } : {}; // a new paragraph stays in the frame
   const left = withMarks<TextBlock>({ ...block, text: block.text.slice(0, off) }, before);
   const right = withMarks<TextBlock>({ k: "p", text: block.text.slice(off), ...keep }, after);
   return [...blocks.slice(0, i), left, right, ...blocks.slice(i + 1)];
@@ -64,7 +64,7 @@ export function partsOf(blocks: NoteBlock[], r: BlockRange): { i: number; s: num
 export function formatRange(blocks: NoteBlock[], r: BlockRange, key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined): NoteBlock[] {
   const next = [...blocks];
   for (const { i, s, e, block } of partsOf(blocks, r)) {
-    if (key === "a" || block.text.length === 0) {
+    if (key === "a" || key === "f" || block.text.length === 0) {
       next[i] = withFormat(block, key as keyof BlockFormat, value as never);
       continue;
     }
@@ -72,6 +72,12 @@ export function formatRange(blocks: NoteBlock[], r: BlockRange, key: keyof Block
     next[i] = applyStyle(block, s, e, key as StyleKey, value as never);
   }
   return next;
+}
+
+/** The frame every text block of the selection stands in, none when they differ or have none. */
+export function sharedFrame(blocks: NoteBlock[], r: BlockRange): FrameColor | undefined {
+  const frames = partsOf(blocks, r).map((p) => frameOf(p.block));
+  return frames.length > 0 && frames.every((f) => f === frames[0]) ? frames[0] : undefined;
 }
 
 /** What the toolbar shows for the selection: a flag is on when every selected character of every block has it, a color or size when they all share it. */

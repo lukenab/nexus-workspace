@@ -180,6 +180,15 @@ describe("create", () => {
     expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "star", items: [] }] }))).status).toBe(422);
     expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "decimal", start: "3", items: [] }] }))).status).toBe(422);
   });
+  it("keeps the frame of a block of text and a label on code, and refuses a frame color or a label that does not fit", async () => {
+    const blocks = [{ k: "p", text: "Trong khung", f: "blue" }, { k: "h", text: "Tiêu đề", f: "gray" }, { k: "quote", text: "Trích", f: "purple" }, { k: "code", text: '{ "a": 1 }', lang: "json" }];
+    const note = await make(A, { blocks });
+    expect(note.blocks).toEqual(blocks);
+    as(A);
+    const bad = (b: unknown) => POST(req("POST", { title: "x", blocks: [b] }));
+    expect((await bad({ k: "p", text: "x", f: "pink" })).status).toBe(422);
+    expect((await bad({ k: "code", text: "x", lang: "x".repeat(31) })).status).toBe(422);
+  });
   it("keeps the source of an email saved from the mailbox", async () => {
     expect((await make(A, { source: "gmail", title: "Mail" })).source).toBe("gmail");
   });

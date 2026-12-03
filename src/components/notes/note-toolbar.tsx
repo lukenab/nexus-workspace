@@ -4,13 +4,13 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { EDITOR_COPY, LIST_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
+import { EDITOR_COPY, FRAME_COPY, LIST_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { PLAN_ICONS } from "@/config/plan";
-import { BULLET_STYLES, HIGHLIGHT_COLORS, NUMBER_STYLES, defaultSizeOf, highlightCss, kindOf, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { BULLET_STYLES, FRAME_COLORS, FRAME_HEX, HIGHLIGHT_COLORS, NUMBER_STYLES, defaultSizeOf, highlightCss, kindOf, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import type { CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
-import type { BlockFormat, ListStyle, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, FrameColor, ListStyle, NoteBlock } from "@/types/nexus";
 
 const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "h", icon: NOTE_ICONS.h },
@@ -94,6 +94,8 @@ type Props = {
   canFormat: boolean;
   /** Turns the block being written (or the paragraphs selected) into this kind (heading, a list, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
+  /** The frame the block being written (or every block selected) stands in; the button puts the text in one or takes it out. */
+  frame: FrameColor | undefined;
   /** A style from the gallery of a list: the list being written changes its marks, or the block (the paragraphs selected) becomes a list in it. */
   onList: (style: ListStyle) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
@@ -119,12 +121,13 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, onList, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onCase, onInsertTable, readTableSelection }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, onList, frame, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onCase, onInsertTable, readTableSelection }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   // the size and case menus close when one is chosen (the color ones stay open to try several)
   const [sizeOpen, setSizeOpen] = useState(false);
   const [caseOpen, setCaseOpen] = useState(false);
+  const [frameOpen, setFrameOpen] = useState(false);
   return (
     <div role="toolbar" aria-label={TOOLBAR_COPY.label} className="nx-scroll mx-auto flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-card-line bg-menu p-1 shadow-[0_6px_22px_rgba(0,0,0,.12)]">
       <div role="group" aria-label={TOOLBAR_COPY.history} className="flex items-center gap-0.5">
@@ -266,6 +269,43 @@ export function NoteToolbar({ active, canFormat, onChoose, onList, style, onForm
                 <span aria-hidden="true" className="size-4 rounded-full" style={{ background: highlightCss(color) }} />
               </button>
             ))}
+          </PopoverContent>
+        </Popover>
+        <Popover open={frameOpen} onOpenChange={setFrameOpen}>
+          <PopoverTrigger disabled={!canFormat} aria-label={FRAME_COPY.button} title={FRAME_COPY.button} aria-pressed={frame !== undefined} className={cn(BTN, "relative")} {...keepFocus}>
+            <Icon d={NOTE_ICONS.frame} size={17} strokeWidth={2} />
+            <span aria-hidden="true" className="absolute bottom-1 h-[3px] w-4 rounded-full" style={{ background: frame ? FRAME_HEX[frame] : "transparent" }} />
+          </PopoverTrigger>
+          <PopoverContent aria-label={FRAME_COPY.button} className="w-[min(236px,calc(100vw-24px))] flex-row flex-wrap gap-1.5 p-2">
+            {FRAME_COLORS.map((color, i) => (
+              <button
+                key={color}
+                type="button"
+                aria-label={FRAME_COPY.colorLabel(FRAME_COPY.color[i])}
+                title={FRAME_COPY.color[i]}
+                aria-pressed={frame === color}
+                onClick={() => {
+                  onFormat("f", color);
+                  setFrameOpen(false);
+                }}
+                className="grid size-9 cursor-pointer place-items-center rounded-lg border border-card-line bg-card p-0 aria-pressed:ring-2 aria-pressed:ring-focus"
+                {...keepFocus}
+              >
+                <span aria-hidden="true" className="h-5 w-6 rounded-[4px] border-l-[3px]" style={{ borderColor: FRAME_HEX[color], background: `color-mix(in srgb, ${FRAME_HEX[color]} 22%, transparent)` }} />
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={frame === undefined}
+              onClick={() => {
+                onFormat("f", undefined);
+                setFrameOpen(false);
+              }}
+              className="flex min-h-9 w-full cursor-pointer items-center justify-center rounded-lg border border-card-line bg-card px-3 text-[13px] font-semibold text-ink hover:bg-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-card"
+              {...keepFocus}
+            >
+              {FRAME_COPY.none}
+            </button>
           </PopoverContent>
         </Popover>
       </div>

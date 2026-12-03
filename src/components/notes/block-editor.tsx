@@ -8,8 +8,8 @@ import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
-import { convertRange, deleteRange, formatRange, isCross, replaceRange, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
+import { convertRange, deleteRange, formatRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
 import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
 import { caretAtPoint, extendSelection, getOffsets, rangeOffsets, readBlockRange, readDom, richOf, selectBlockRange, setOffsets } from "@/lib/rich-dom";
@@ -230,6 +230,8 @@ export function useNoteBlocks(note: Note) {
   /** What the toolbar shows: for the selection (every character has it), or the whole block when nothing is selected. */
   const textNow: TextBlock | null = active !== null && isFormattable(current) ? current : cellText;
   const here = sel && sel.i === active && sel.cell === (current?.k === "table" ? cellKey : undefined) ? sel : null;
+  /** The frame the block being written (or all the blocks selected) stands in. */
+  const frame = range ? sharedFrame(blocks, range) : frameOf(current);
   const style = range ? styleOfBlocks(blocks, range) : textNow ? styleOfRange(textNow, here ? here.s : 0, here ? here.e : 0) : NO_STYLE;
 
   /**
@@ -243,15 +245,15 @@ export function useNoteBlocks(note: Note) {
       reselect(over);
       return;
     }
-    const range = (block: TextBlock, i: number): [number, number] | null => (key === "a" || block.text.length === 0 ? null : rangeOf(i));
+    const range = (block: TextBlock, i: number): [number, number] | null => (key === "a" || key === "f" || block.text.length === 0 ? null : rangeOf(i));
     const apply = (block: TextBlock, r: [number, number] | null): NoteBlock => {
       if (key === "h" || key === "z") return r ? applyStyle(block, r[0], r[1], key, value as never) : applyStyle(block, 0, block.text.length, key, value as never);
-      if (key === "a" || block.text.length === 0) return withFormat(block, key, value as never);
+      if (key === "a" || key === "f" || block.text.length === 0) return withFormat(block, key, value as never);
       return applyStyle(block, r ? r[0] : 0, r ? r[1] : block.text.length, key as StyleKey, value as never);
     };
     if (active !== null && current?.k === "table") {
       // the text of a cell: bold, italic, underline, color, highlight on the selection or the whole cell (alignment is not for cells)
-      if (!cell || !cellText || key === "a" || cellText.text.length === 0) return;
+      if (!cell || !cellText || key === "a" || key === "f" || cellText.text.length === 0) return;
       const r = rangeOf(active, cellKey);
       const next = applyStyle(cellText, r ? r[0] : 0, r ? r[1] : cellText.text.length, key as StyleKey, value as never) as TextBlock;
       const grid = marksSetCell(current.marks, current.rows, cell.r, cell.c, marksOf(shownStyles(next)));
@@ -334,7 +336,7 @@ export function useNoteBlocks(note: Note) {
     const cut = spliceText(block, s, e, "");
     const [before, after] = splitMarks(cut, s);
     const left = withMarks({ ...cut, text: cut.text.slice(0, s) }, before);
-    const right = withMarks<TextBlock>({ k: "p", text: cut.text.slice(s), ...(block.k === "p" ? formatOf(block) : {}) }, after);
+    const right = withMarks<TextBlock>({ k: "p", text: cut.text.slice(s), ...(block.k === "p" ? formatOf(block) : block.f ? { f: block.f } : {}) }, after);
     save(insertBlock(replaceBlock(blocks, i, left), i + 1, right));
     focusAt(i + 1);
   };
@@ -370,7 +372,7 @@ export function useNoteBlocks(note: Note) {
     focusAt(i, false, 0);
   };
 
-  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList, toList, startList, range, onRange, chooseList, selectAll, overwrite, enterOver, selectedText };
+  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList, toList, startList, range, onRange, frame, chooseList, selectAll, overwrite, enterOver, selectedText };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
@@ -603,6 +605,26 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
     placeCaret(target, at.x, up ? "last" : "first");
   };
 
+  /** Enter: cuts the paragraph at the caret; on an empty paragraph that stands in a frame it leaves the frame instead (as Enter on an empty item leaves a list). */
+  const enter = (i: number, s: number, e: number) => {
+    const block = blocks[i];
+    if (isFormattable(block) && block.f && block.text === "") {
+      setBlocks(replaceBlock(blocks, i, withFormat(block, "f", undefined)));
+      return;
+    }
+    split(i, s, e);
+  };
+
+  /** "Đổi thành khung chữ" in a frame of code: each line becomes a paragraph in a gray frame (empty lines go), with the same text, so it can be formatted and read in the usual type. */
+  const codeToFrame = (i: number, text: string) => {
+    const lines = text.split("\n").filter((l) => l.trim() !== "");
+    const paragraphs: NoteBlock[] = (lines.length > 0 ? lines : [""]).map((t) => ({ k: "p", text: t, f: "gray" }));
+    const next = [...blocks.slice(0, i), ...paragraphs, ...blocks.slice(i + 1)];
+    if (next.length > BLOCKS_MAX) return;
+    setBlocks(next);
+    focusAt(i + paragraphs.length - 1, true);
+  };
+
   /** Keys in a paragraph, heading or quote: Ctrl+B / I / U, Backspace on an empty one or at its start, Enter (splits it at the caret). */
   const onTextKey = (i: number, block: TextBlock) => (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return;
@@ -634,7 +656,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
       if (joinPrevious(i)) e.preventDefault();
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      split(i, at.s, at.e);
+      enter(i, at.s, at.e);
     }
   };
   /** Backspace in an empty code block removes it. */
@@ -648,11 +670,17 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
 
   return (
     <div ref={root} data-block-editor="" onKeyDown={onArrow} className="flex flex-1 flex-col text-[16px] leading-[1.65]">
-      {blocks.map((block, i) => (
+      {blocks.map((block, i) => {
+        // blocks of text next to each other in the same frame are one frame: the tint and the bar run through them, the corners are round at its first and last
+        const f = frameOf(block);
+        const inFrame = f !== undefined;
+        return (
         <div
           key={i}
           data-block={i}
-          className={cn("py-0.5", block.k !== "table" && "max-w-[1100px]")}
+          data-frame={f}
+          style={f ? ({ "--fr": FRAME_HEX[f] } as CSSProperties) : undefined}
+          className={cn("py-0.5", block.k !== "table" && "max-w-[1100px]", inFrame && "border-l-[3px] border-(--fr) bg-[color-mix(in_srgb,var(--fr)_14%,transparent)] px-4", inFrame && frameOf(blocks[i - 1]) !== f && "rounded-t-lg pt-2.5", inFrame && frameOf(blocks[i + 1]) !== f && "rounded-b-lg pb-2.5")}
           onFocusCapture={() => {
             setActive(i);
             setCell(null);
@@ -670,7 +698,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
             />
           ) : (
             block.k === "code" ? (
-              <CodeFrame block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onKeyDown={onCodeKey(i)} onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))} />
+              <CodeFrame block={block} onToText={() => codeToFrame(i, block.text)} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onKeyDown={onCodeKey(i)} onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))} />
             ) : (
               <RichText
                 block={block}
@@ -680,7 +708,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
                   setBlocks(replaceBlock(blocks, i, next));
                   if (caret !== undefined) focusAt(i, false, caret);
                 }}
-                onEnter={(at) => split(i, at.s, at.e)}
+                onEnter={(at) => enter(i, at.s, at.e)}
                 onKeyDown={onTextKey(i, block)}
                 onBlur={(e) => isEmptyBlock(block) && !e.relatedTarget && setBlocks(removeBlock(blocks, i))}
                 style={formatStyle(block)}
@@ -689,7 +717,8 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
             )
           )}
         </div>
-      ))}
+        );
+      })}
 
       <div className="flex max-w-[1100px] flex-1 flex-col py-0.5" onFocusCapture={() => setActive(null)}>
         <label htmlFor="nx-ed-draft" className="sr-only">
@@ -734,7 +763,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
  * A frame of code (or any text that must stay as typed): its own background, the text in a fixed-width font, a small label for what it is ("json") and a button that copies the
  * text, which shows when the pointer or the focus is in the frame (always on a phone).
  */
-function CodeFrame({ block, onChange, onKeyDown, onBlur }: { block: Extract<NoteBlock, { k: "code" }>; onChange: (next: NoteBlock) => void; onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onBlur: (e: FocusEvent<HTMLTextAreaElement>) => void }) {
+function CodeFrame({ block, onToText, onChange, onKeyDown, onBlur }: { block: Extract<NoteBlock, { k: "code" }>; onToText: () => void; onChange: (next: NoteBlock) => void; onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onBlur: (e: FocusEvent<HTMLTextAreaElement>) => void }) {
   const notify = useUi((s) => s.notify);
   const copy = async () => {
     try {
@@ -760,13 +789,14 @@ function CodeFrame({ block, onChange, onKeyDown, onBlur }: { block: Extract<Note
           }}
           className="h-6 w-36 min-w-0 rounded-md border-0 bg-transparent px-1 font-mono text-xs text-muted placeholder:opacity-0 focus:placeholder:opacity-60 group-hover:placeholder:opacity-60 focus-visible:outline-2 focus-visible:outline-focus"
         />
-        <button
-          type="button"
-          onClick={copy}
-          className="h-6 cursor-pointer rounded-md border-0 bg-transparent px-2 text-xs font-semibold text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 compact:opacity-100"
-        >
-          {EDITOR_COPY.copyCode}
-        </button>
+        <span className="flex items-center gap-1">
+          <button type="button" onClick={onToText} className="h-6 cursor-pointer rounded-md border-0 bg-transparent px-2 text-xs font-semibold text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 compact:opacity-100">
+            {EDITOR_COPY.codeToText}
+          </button>
+          <button type="button" onClick={copy} className="h-6 cursor-pointer rounded-md border-0 bg-transparent px-2 text-xs font-semibold text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 compact:opacity-100">
+            {EDITOR_COPY.copyCode}
+          </button>
+        </span>
       </div>
       <AutoText
         value={block.text}
@@ -775,7 +805,7 @@ function CodeFrame({ block, onChange, onKeyDown, onBlur }: { block: Extract<Note
         onChange={(e) => onChange({ ...block, text: e.target.value })}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
-        className="px-4 pt-1 pb-3.5 font-mono text-[13.5px] leading-[1.55]"
+        className="px-4 pt-1 pb-3.5 font-mono text-[14.5px] leading-[1.6]"
       />
     </div>
   );

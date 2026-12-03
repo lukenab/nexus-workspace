@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertRange, deleteRange, formatRange, isCross, partsOf, replaceRange, splitAt, styleOfBlocks, textOfRange, type BlockRange } from "@/lib/block-range";
+import { convertRange, deleteRange, formatRange, isCross, partsOf, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, type BlockRange } from "@/lib/block-range";
 import { listBlock } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
@@ -109,5 +109,35 @@ describe("turning the selected text into another kind of block", () => {
 
   it("makes no list from a selection of nothing but empty lines", () => {
     expect(convertRange([p(""), p("")], range(0, 0, 1, 0), "number", make).blocks).toEqual([p(""), p("")]);
+  });
+});
+
+describe("frames around text", () => {
+  const text: NoteBlock[] = [p("một"), p("hai"), { k: "h", text: "Ba" }, p("bốn")];
+
+  it("puts every block the selection touches in the frame (the whole block, not the selected part), and takes it out", () => {
+    const framed = formatRange(text, range(0, 1, 2, 1), "f", "blue");
+    expect(framed.map((b) => (b as { f?: string }).f)).toEqual(["blue", "blue", "blue", undefined]);
+    expect(framed[0]).toEqual(p("một", { f: "blue" }));
+    const bare = formatRange(framed, range(0, 0, 3, 2), "f", undefined);
+    expect(bare).toEqual(text);
+  });
+
+  it("tells what the toolbar shows: the frame when every block has the same one", () => {
+    const framed = formatRange(text, range(0, 0, 2, 1), "f", "green");
+    expect(sharedFrame(framed, range(0, 0, 2, 1))).toBe("green");
+    expect(sharedFrame(framed, range(0, 0, 3, 1))).toBeUndefined(); // the last one has none
+    expect(sharedFrame(framed, range(1, 0, 2, 1))).toBe("green");
+  });
+
+  it("a paragraph cut by Enter stays in the frame, whatever kind it was", () => {
+    expect(splitAt([p("abcd", { f: "red" })], 0, 2)).toEqual([p("ab", { f: "red" }), p("cd", { f: "red" })]);
+    expect(splitAt([{ k: "h", text: "abcd", f: "red" }], 0, 2)).toEqual([{ k: "h", text: "ab", f: "red" }, p("cd", { f: "red" })]);
+    expect(splitAt([p("abcd")], 0, 2)).toEqual([p("ab"), p("cd")]);
+  });
+
+  it("is kept when a block of text turns into another (heading, quote)", () => {
+    const res = convertRange([p("a", { f: "yellow" })], range(0, 0, 0, 1), "quote", (items) => listBlock(items, "disc"));
+    expect(res.blocks).toEqual([{ k: "quote", text: "a", f: "yellow" }]);
   });
 });

@@ -59,6 +59,7 @@ export const EDITOR_COPY = {
   add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", bullet: "Danh sách dấu chấm", number: "Danh sách đánh số", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
   blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", bullet: "Danh sách dấu chấm", number: "Danh sách đánh số", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
   /** The frame of code: the small label (the language), and the button that copies it. */
+  codeToText: "Đổi thành khung chữ",
   codeLang: "Ngôn ngữ",
   codeLangPlaceholder: "Nhãn (json, text…)",
   copyCode: "Sao chép",
@@ -88,6 +89,14 @@ export const LIST_COPY = {
     lroman: { name: "La Mã thường i. ii. iii.", sample: ["i.", "ii.", "iii."] },
     uroman: { name: "La Mã hoa I. II. III.", sample: ["I.", "II.", "III."] },
   },
+} as const;
+
+/** The frame around text (the button of the toolbar and its colors). */
+export const FRAME_COPY = {
+  button: "Khung",
+  none: "Bỏ khung",
+  color: ["Xám", "Xanh dương", "Xanh lá", "Vàng", "Đỏ", "Tím"],
+  colorLabel: (name: string) => `Khung màu ${name.toLowerCase()}`,
 } as const;
 
 export const TOOLBAR_COPY = {
@@ -181,6 +190,8 @@ export const NOTE_ICONS = {
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
   plus: "M12 5v14M5 12h14",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  /** A box with a bar at its left: the frame around text. */
+  frame: "M4 5h16v14H4zM4 5v14M8 10h8M8 14h5",
   /** A list with bullets. */
   bullet: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   /** A list with numbers. */

@@ -176,7 +176,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       </div>
 
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
-        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onList={editing.chooseList} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onCase={editing.changeCase} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
+        <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onList={editing.chooseList} frame={editing.frame} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onCase={editing.changeCase} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
       </div>
       {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="note" sourceId={note.id} title={note.title} />}
     </div>

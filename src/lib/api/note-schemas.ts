@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const item = z.object({ t: z.string().max(300), done: z.boolean() });
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const format = { b: z.boolean().optional(), i: z.boolean().optional(), u: z.boolean().optional(), c: hex.optional(), a: z.enum(["left", "center", "right", "justify"]).optional() };
+const format = { b: z.boolean().optional(), i: z.boolean().optional(), u: z.boolean().optional(), c: hex.optional(), a: z.enum(["left", "center", "right", "justify"]).optional(), f: z.enum(["gray", "blue", "green", "yellow", "red", "purple"]).optional() };
 const mark = z.object({ s: z.number().int().min(0).max(20_000), e: z.number().int().min(0).max(20_000), b: z.literal(true).optional(), i: z.literal(true).optional(), u: z.literal(true).optional(), c: hex.optional(), h: hex.optional(), z: z.number().int().min(8).max(72).optional() });
 const block = z.union([
   z.object({ k: z.enum(["h", "p", "quote"]), text: z.string().max(20_000), marks: z.array(mark).max(1000).optional(), ...format }),

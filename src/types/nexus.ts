@@ -67,8 +67,10 @@ export type PlanTask = {
 export type Quote = { text: string };
 
 /* ===== Ghi chú ===== */
-/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify). */
-export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify" };
+/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify, a frame). */
+export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify"; /** The frame the block stands in: a tinted background with a bar at its left (blocks next to each other in the same frame are one frame). */ f?: FrameColor };
+/** The colors of a frame around text. */
+export type FrameColor = "gray" | "blue" | "green" | "yellow" | "red" | "purple";
 /** Part of a text formatted on its own: characters `s` up to (not including) `e`, bold / italic / underline / a color from the palette. Marks never overlap (lib/note-marks.ts). */
 export type TextMark = { s: number; e: number; b?: true; i?: true; u?: true; c?: string; /** highlight: the color behind the text */ h?: string; /** font size in pixels */ z?: number };
 /** How the items of a list are marked: a round, hollow or square bullet; `1.`, `1)`, `a.`, `A.`, `i.` or `I.`. */
