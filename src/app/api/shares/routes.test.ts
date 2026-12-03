@@ -17,9 +17,10 @@ import { POST as acceptRoute } from "@/app/api/shares/[id]/accept/route";
 import { POST as declineRoute } from "@/app/api/shares/[id]/decline/route";
 import { POST as revokeRoute } from "@/app/api/shares/[id]/revoke/route";
 import { POST as revokeManyRoute } from "@/app/api/shares/revoke/route";
+import { POST as batchRoute } from "@/app/api/shares/batch/route";
 import { GET as recipientsRoute } from "@/app/api/shares/recipients/route";
 import { createDeck, listDecks, updateDeck } from "@/db/repos/learn";
-import { createNote, listNotes } from "@/db/repos/notes";
+import { createCategory, createNote, listNotes } from "@/db/repos/notes";
 import { revokeShares } from "@/db/repos/shares";
 import { upsertUser } from "@/db/repos/users";
 import { createTestDb, type TestDb } from "@/db/test-db";
@@ -164,6 +165,38 @@ describe("what the recipient sees and takes", () => {
     expect(mine.blocks).toEqual([{ k: "p", text: "Xin chào" }, { k: "check", items: [{ t: "việc", done: true }] }]);
   });
 
+  it("a note goes into the category the person chooses, and Hộp thư when it is not theirs, is gone, or none was chosen", async () => {
+    const give = async (to: string, kind: "note" | "deck" = "note", source = note) => {
+      as(OWNER);
+      const share = (await json(await send({ recipientId: to, kind, sourceId: source }))).share as { id: string };
+      as(to);
+      return share.id;
+    };
+    const accept = (id: string, body?: unknown) => acceptRoute(req("POST", `/api/shares/${id}/accept`, body), ctx(id));
+    const cat = (await createCategory(t.db, AN, { name: "PMG201c" })).id;
+    const others = (await createCategory(t.db, BINH, { name: "Của Bình" })).id;
+    // chosen
+    const res = await accept(await give(AN), { categoryId: cat });
+    let made = await json(res);
+    expect(res.status).toBe(200);
+    expect(made).toMatchObject({ kind: "note", categoryId: cat });
+    expect((await listNotes(t.db, AN)).find((n) => n.id === made.id)).toMatchObject({ categoryId: cat, pinned: false });
+    // another person's category, one that does not exist, null, and nothing at all: Hộp thư, and the answer says so
+    for (const body of [{ categoryId: others }, { categoryId: "00000000-0000-4000-8000-000000000000" }, { categoryId: null }, {}, undefined]) {
+      made = await json(await accept(await give(AN), body));
+      expect(made.categoryId).toBeNull();
+      expect((await listNotes(t.db, AN)).find((n) => n.id === made.id)?.categoryId).toBeNull();
+    }
+    // not an id at all is refused, and the share still waits
+    const id = await give(AN);
+    expect((await accept(id, { categoryId: "nope" })).status).toBe(422);
+    expect((await accept(id)).status).toBe(200);
+    // a deck takes no category
+    made = await json(await accept(await give(AN, "deck", cards), { categoryId: cat }));
+    expect(made).toMatchObject({ kind: "deck" });
+    expect(made.categoryId).toBeUndefined();
+  });
+
   it("turning it down adds nothing, and what was in it is forgotten", async () => {
     as(OWNER);
     const sent = (await json(await send({ recipientId: AN, kind: "deck", sourceId: cards }))).share;
@@ -288,6 +321,88 @@ describe("what the sender is told about each send", () => {
     const again = await sentOf(ask("deck", "Trạng thái", deck));
     expect(again.filter((s) => s.recipientId === AN)).toEqual([expect.objectContaining({ status: "pending" })]);
     expect(again).toHaveLength(2);
+  });
+});
+
+describe("sending several documents to several people at once", () => {
+  const item = { q: "a", a: "b", ease: 2.5, ivl: 0, dueDate: "2030-01-01" };
+  /** As the owner (the checks of `incoming` leave the session as somebody else), unless a test says otherwise by setting it right before. */
+  const batch = (body: unknown, headers: Record<string, string> = {}, asWho: string | null | undefined = OWNER) => {
+    if (asWho !== undefined) as(asWho);
+    return batchRoute(req("POST", "/api/shares/batch", body, headers));
+  };
+  const mkNote = async (title: string) => (await createNote(t.db, OWNER, { title, blocks: [{ k: "p", text: title }] })).id;
+  const titles = async (who: string) => (await incoming(who)).map((s) => s.title as string);
+
+  it("only the owner sends (403), a session is needed (401), and it is refused from another site", async () => {
+    const n = await mkNote("Chỉ chủ gửi");
+    expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, {}, AN)).status).toBe(403);
+    expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, {}, null)).status).toBe(401);
+    expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, { origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("makes a copy for each pair: everybody gets every note, each in their own bell, with the source kept for the sender", async () => {
+    const [a, b, c] = [await mkNote("Lô A"), await mkNote("Lô B"), await mkNote("Lô C")];
+    const res = await batch({ recipientIds: [AN, BINH], kind: "note", sourceIds: [a, b, c] });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ sent: 6, failed: [] });
+    for (const who of [AN, BINH]) expect((await titles(who)).filter((x) => x.startsWith("Lô ")).sort()).toEqual(["Lô A", "Lô B", "Lô C"]);
+    as(OWNER);
+    const out = (await json(await listRoute(req("GET", "/api/shares?limit=300")))).outgoing as { sourceId: string; recipientId: string; title: string; status: string }[];
+    const mine = out.filter((s) => s.title.startsWith("Lô "));
+    expect(mine).toHaveLength(6);
+    expect(mine.every((s) => s.status === "pending")).toBe(true);
+    expect(new Set(mine.map((s) => s.sourceId))).toEqual(new Set([a, b, c]));
+    // what the recipient accepts is the note as it was
+    const first = (await incoming(AN)).find((s) => s.title === "Lô A")!;
+    expect((await acceptRoute(req("POST", `/api/shares/${first.id}/accept`), ctx(first.id))).status).toBe(200);
+    expect((await listNotes(t.db, AN)).find((n) => n.title === "Lô A")!.blocks).toEqual([{ k: "p", text: "Lô A" }]);
+  });
+
+  it("repeats nothing for a person or a document named twice", async () => {
+    const n = await mkNote("Hai lần");
+    expect(await json(await batch({ recipientIds: [AN, AN], kind: "note", sourceIds: [n, n] }))).toEqual({ sent: 1, failed: [] });
+    expect((await titles(AN)).filter((x) => x === "Hai lần")).toHaveLength(1);
+  });
+
+  it("reports the pairs that were not sent and goes on with the rest: a person or a document that does not exist, one that is not the owner's, an empty deck", async () => {
+    const ok = await mkNote("Còn lại");
+    const ghost = "00000000-0000-4000-8000-000000000000";
+    const empty = (await createDeck(t.db, OWNER, { subjectId: null, title: "Rỗng", kind: "cards", items: [] })).id;
+    const mine = await createNote(t.db, AN, { title: "Của An", blocks: [] });
+    const res = await json(await batch({ recipientIds: [BINH, ghost], kind: "note", sourceIds: [ok, ghost, mine.id] }));
+    expect(res.sent).toBe(1); // "Còn lại" to Bình
+    const f = res.failed as { recipientId: string; sourceId: string; status: number }[];
+    expect(f).toHaveLength(5);
+    expect(f.filter((x) => x.recipientId === ghost).every((x) => x.status === 404)).toBe(true);
+    expect(f.find((x) => x.sourceId === ghost && x.recipientId === BINH)?.status).toBe(404);
+    expect(f.find((x) => x.sourceId === mine.id && x.recipientId === BINH)?.status).toBe(404);
+    expect((await titles(BINH)).filter((x) => x === "Còn lại")).toHaveLength(1);
+    expect(await titles(BINH)).not.toContain("Của An");
+    // an empty deck is 422 for everybody
+    const decks = await json(await batch({ recipientIds: [AN, BINH], kind: "deck", sourceIds: [empty, cards] }));
+    expect(decks.sent).toBe(2);
+    expect(decks.failed).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId: empty, status: 422 })]));
+    expect(decks.failed).toHaveLength(2);
+    // oneself is not a person to send to
+    expect((await json(await batch({ recipientIds: [OWNER], kind: "note", sourceIds: [ok] }))).failed).toEqual([{ recipientId: OWNER, sourceId: ok, status: 404 }]);
+    void item;
+  });
+
+  it("takes at most 20 people and 10 documents, and at least one of each", async () => {
+    const n = await mkNote("Giới hạn");
+    const ids = (k: number) => Array.from({ length: k }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect((await batch({ recipientIds: ids(21), kind: "note", sourceIds: [n] })).status).toBe(422);
+    expect((await batch({ recipientIds: [AN], kind: "note", sourceIds: ids(11) })).status).toBe(422);
+    expect((await batch({ recipientIds: [], kind: "note", sourceIds: [n] })).status).toBe(422);
+    expect((await batch({ recipientIds: [AN], kind: "note", sourceIds: [] })).status).toBe(422);
+    expect((await batch({ recipientIds: [AN], kind: "other", sourceIds: [n] })).status).toBe(422);
+    expect((await batch({ recipientIds: ["x"], kind: "note", sourceIds: [n] })).status).toBe(422);
+  });
+
+  it("is 503 without a database", async () => {
+    dbRef.configured = false;
+    expect((await batch({ recipientIds: [AN], kind: "note", sourceIds: ["00000000-0000-4000-8000-000000000000"] })).status).toBe(503);
   });
 });
 

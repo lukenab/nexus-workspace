@@ -155,6 +155,8 @@ export const NOTE_ICONS = {
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
   plus: "M12 5v14M5 12h14",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  /** A paper plane: sending to other people. */
+  send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z",
   /* the toolbar of the note editor */
   p: "M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13",
   h: "M6 4v16M18 4v16M6 12h12",

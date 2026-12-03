@@ -6,8 +6,10 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { dayMonth, MAX_SEND_AT_ONCE, SHARE_COPY } from "@/config/shares";
+import { useNotesWithFiles } from "@/hooks/use-task-files";
+import { ApiClientError } from "@/lib/api/client";
 import { sendToMany } from "@/lib/share-many";
-import { fetchRecipients, sendShare, type Recipient, type ShareKind } from "@/lib/shares-api";
+import { fetchRecipients, sendShare, sendSharesBatch, type Recipient, type ShareKind } from "@/lib/shares-api";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
@@ -19,6 +21,10 @@ type Props = {
   sourceId: string;
   title: string;
   itemCount?: number;
+  /** Several notes to send together (two or more; the owner picked them in the list): the people are asked once and every note goes to every one of them, in one request. */
+  many?: { sourceId: string; title: string }[];
+  /** Called when everything was sent (just before the dialog closes), so the page can leave the state of picking. */
+  onSent?: () => void;
 };
 
 const label = (p: Recipient) => p.name || p.email;
@@ -30,41 +36,57 @@ const SENT_DOT = { pending: "bg-star-line", accepted: "bg-live", declined: "bg-m
  * "Gửi cho người dùng" (the owner only): tick one or several of the people who signed in (up to MAX_SEND_AT_ONCE), then send. Each person gets
  * their own copy in their bell and decides for themselves; nothing of the sender's own data is opened. The list is the owner's alone
  * (GET /api/shares/recipients), and says for each person who already got this deck or note what became of it (waiting, added, turned down), with one button to tick everybody who has not got it yet.
+ * With `many` (notes) it sends all of them to all the people at once, and says when a note has files attached, which do not go with it.
  */
-export function ShareDialog({ open, onClose, kind, sourceId, title, itemCount = 0 }: Props) {
+export function ShareDialog({ open, onClose, kind, sourceId, title, itemCount = 0, many, onSent }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent aria-labelledby="nx-share-h" className="w-[min(480px,calc(100%-32px))] gap-3.5 px-6 py-[22px]">
-        {open && <ShareForm onClose={onClose} kind={kind} sourceId={sourceId} title={title} itemCount={itemCount} />}
+        {open && <ShareForm onClose={onClose} kind={kind} sourceId={sourceId} title={title} itemCount={itemCount} many={many && many.length > 1 ? many : undefined} onSent={onSent} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "open"> & { itemCount: number }) {
+function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: Omit<Props, "open"> & { itemCount: number }) {
   const notify = useUi((s) => s.notify);
   const client = useQueryClient();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const people = useQuery({ queryKey: ["share-recipients", kind, sourceId, title], queryFn: () => fetchRecipients({ kind, title, sourceId }), staleTime: 0, retry: false });
+  const ids = many ? many.map((m) => m.sourceId) : [sourceId];
+  // several documents have no single "already sent" to mark, so the list is asked for without it
+  const people = useQuery({ queryKey: many ? ["share-recipients", "batch"] : ["share-recipients", kind, sourceId, title], queryFn: () => (many ? fetchRecipients() : fetchRecipients({ kind, title, sourceId })), staleTime: 0, retry: false });
+  const withFiles = useNotesWithFiles(kind === "note" ? ids : []);
   const all = people.data?.people ?? [];
   const sentOn = people.data?.sent ?? {};
 
   const send = useMutation({
-    mutationFn: (who: Recipient[]) => sendToMany(who, (p) => sendShare({ recipientId: p.id, kind, sourceId })),
-    onSuccess: ({ sent, failed, problem }, who) => {
+    mutationFn: async (who: Recipient[]): Promise<{ sent: number; failed: Recipient[]; problem: ApiClientError | null; gone: boolean }> => {
+      if (!many) {
+        const r = await sendToMany(who, (p) => sendShare({ recipientId: p.id, kind, sourceId }));
+        return { sent: r.sent.length, failed: r.failed, problem: r.problem, gone: false };
+      }
+      // one request for every pair; the pairs it could not send say which people to try again, and a note that failed for everybody is gone or too big
+      const r = await sendSharesBatch({ recipientIds: who.map((p) => p.id), kind, sourceIds: ids });
+      const bad = new Set(r.failed.map((f) => f.recipientId));
+      const refused = ids.some((id) => r.failed.filter((f) => f.sourceId === id).length >= who.length);
+      return { sent: r.sent, failed: who.filter((p) => bad.has(p.id)), problem: null, gone: refused };
+    },
+    onSuccess: ({ sent, failed, problem, gone }, who) => {
       void client.invalidateQueries({ queryKey: ["shares"] });
       void client.invalidateQueries({ queryKey: ["share-recipients"] });
       if (failed.length === 0) {
-        notify(who.length === 1 ? SHARE_COPY.sent(title, label(who[0])) : SHARE_COPY.sentMany(title, sent.length));
+        notify(many ? SHARE_COPY.sentBatch(ids.length, who.length) : who.length === 1 ? SHARE_COPY.sent(title, label(who[0])) : SHARE_COPY.sentMany(title, sent));
+        onSent?.();
         onClose();
         return;
       }
       // keep the dialog open with only the people it did not reach still ticked, so one more click tries them again
       setPicked(failed.map((p) => p.id));
-      if (problem) setError(problem.status === 404 ? SHARE_COPY.notSynced : problem.message);
-      else setError(SHARE_COPY.partial(sent.length, failed.map(label)));
+      if (gone) setError(SHARE_COPY.someNotesGone);
+      else if (problem) setError(problem.status === 404 ? SHARE_COPY.notSynced : problem.message);
+      else setError(many ? SHARE_COPY.partialBatch(sent, failed.map(label)) : SHARE_COPY.partial(sent, failed.map(label)));
     },
     onError: () => setError(SHARE_COPY.failed),
   });
@@ -93,7 +115,9 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
           <DialogTitle id="nx-share-h" className="m-0 text-xl font-extrabold">
             {SHARE_COPY.title}
           </DialogTitle>
-          <p className="mt-1 mb-0 text-sm font-semibold break-words text-muted">{SHARE_COPY.what(kind, title, itemCount)}</p>
+          <p className="mt-1 mb-0 text-sm font-semibold break-words text-muted">
+            {many ? `${SHARE_COPY.whatMany(many.length)}: ${many.slice(0, 3).map((m) => m.title || "Chưa đặt tên").join(", ")}${many.length > 3 ? "…" : ""}` : SHARE_COPY.what(kind, title, itemCount)}
+          </p>
         </div>
         <DialogCloseButton />
       </div>
@@ -153,6 +177,11 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
         )}
       </div>
       {full && <p className="m-0 text-xs text-muted">{SHARE_COPY.full(MAX_SEND_AT_ONCE)}</p>}
+      {withFiles > 0 && (
+        <p role="note" className="m-0 text-xs leading-snug font-semibold text-ink">
+          {many ? SHARE_COPY.filesMany(withFiles, many.length) : SHARE_COPY.filesOne}
+        </p>
+      )}
       <p className="m-0 text-xs leading-snug text-muted">{SHARE_COPY.hint}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">
@@ -173,7 +202,7 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
             send.mutate(chosen);
           }}
         >
-          {send.isPending ? SHARE_COPY.sending : chosen.length === 1 ? `${SHARE_COPY.send} cho ${label(chosen[0])}` : chosen.length > 1 ? SHARE_COPY.sendMany(chosen.length) : SHARE_COPY.send}
+          {send.isPending ? SHARE_COPY.sending : many && chosen.length > 0 ? SHARE_COPY.sendBatch(many.length, chosen.length) : chosen.length === 1 ? `${SHARE_COPY.send} cho ${label(chosen[0])}` : chosen.length > 1 ? SHARE_COPY.sendMany(chosen.length) : SHARE_COPY.send}
         </Button>
       </div>
     </>

@@ -2,8 +2,8 @@ import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } fro
 import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { MAX_DECKS, MAX_ITEMS_PER_DECK } from "@/db/repos/learn";
 import { welcomeDay } from "@/db/repos/sample";
-import { deckItems, decks, itemImages, notes, shares } from "@/db/schema";
-import type { Db } from "@/db/types";
+import { deckItems, decks, itemImages, noteCategories, notes, shares } from "@/db/schema";
+import type { Db, Tx } from "@/db/types";
 import { isUuid, withUser } from "@/db/with-user";
 import { checkItem, FULL_LIMITS, type DraftItem } from "@/lib/deck-items";
 import { noteFields } from "@/lib/api/note-schemas";
@@ -36,6 +36,45 @@ export async function listRecipients(db: Db, userId: string): Promise<Recipient[
   return rows.filter((r) => r.id !== userId).map((r) => ({ id: r.id, email: r.email, name: r.name }));
 }
 
+/** What is copied of a deck or a note at the moment of sending (see `loadSource`). */
+type Source = { title: string; itemCount: number; deckKind: "cards" | "quiz" | null; payload: Record<string, unknown> };
+
+/**
+ * Reads one of the caller's own decks or notes (not deleted) and makes the copy that goes into a share, inside the caller's transaction.
+ * NotFoundError for a source that does not exist, InvalidError for an empty deck or a payload that is too big.
+ */
+async function loadSource(tx: Tx, senderId: string, kind: ShareKind, sourceId: string): Promise<Source> {
+  let title: string;
+  let itemCount = 0;
+  let deckKind: "cards" | "quiz" | null = null;
+  let payload: Record<string, unknown>;
+  if (kind === "deck") {
+    const [deck] = await tx.select().from(decks).where(and(eq(decks.id, sourceId), eq(decks.userId, senderId), sql`${decks.deletedAt} is null`));
+    if (!deck) throw new NotFoundError("deck");
+    const items = await tx.select().from(deckItems).where(and(eq(deckItems.userId, senderId), eq(deckItems.deckId, deck.id))).orderBy(asc(deckItems.position), asc(deckItems.id));
+    if (items.length === 0) throw new InvalidError("sourceId", "Bộ thẻ chưa có mục nào để gửi.");
+    title = deck.title;
+    itemCount = items.length;
+    deckKind = deck.kind === "quiz" ? "quiz" : "cards";
+    // the pictures: the sender's own storage keys go into the copy (the recipient copies the files when they accept)
+    const imageIds = [...new Set(items.map((i) => i.imageId).filter((x): x is string => !!x))];
+    const keyOf = new Map(
+      imageIds.length ? (await tx.select({ id: itemImages.id, key: itemImages.storageKey }).from(itemImages).where(and(eq(itemImages.userId, senderId), eq(itemImages.status, "ready"), inArray(itemImages.id, imageIds)))).map((r) => [r.id, r.key] as const) : [],
+    );
+    payload = {
+      kind: deck.kind === "quiz" ? "quiz" : "cards",
+      items: items.map((i) => ({ ...(i.imageId && keyOf.has(i.imageId) ? { img: keyOf.get(i.imageId) } : {}), q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.answerIndexes && i.answerIndexes.length >= 2 ? { multi: i.answerIndexes } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
+    };
+  } else {
+    const [note] = await tx.select().from(notes).where(and(eq(notes.id, sourceId), eq(notes.userId, senderId), sql`${notes.deletedAt} is null`));
+    if (!note) throw new NotFoundError("note");
+    title = note.title;
+    payload = { blocks: note.blocks };
+  }
+  if (JSON.stringify(payload).length > 1_500_000) throw new InvalidError("sourceId", "Nội dung quá lớn để gửi.");
+  return { title, itemCount, deckKind, payload };
+}
+
 /**
  * Sends a copy of one of the caller's own decks or notes (not deleted) to `recipientId`. `senderName` is what the recipient will read as
  * the sender. NotFoundError for a recipient or a source that does not exist, InvalidError for oneself, an empty deck or a payload that is too big.
@@ -46,40 +85,56 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
   const recipient = (await listRecipients(db, senderId)).find((r) => r.id === input.recipientId);
   if (!recipient) throw new NotFoundError("recipient");
   return withUser(db, senderId, async (tx) => {
-    let title: string;
-    let itemCount = 0;
-    let deckKind: "cards" | "quiz" | null = null;
-    let payload: Record<string, unknown>;
-    if (input.kind === "deck") {
-      const [deck] = await tx.select().from(decks).where(and(eq(decks.id, input.sourceId), eq(decks.userId, senderId), sql`${decks.deletedAt} is null`));
-      if (!deck) throw new NotFoundError("deck");
-      const items = await tx.select().from(deckItems).where(and(eq(deckItems.userId, senderId), eq(deckItems.deckId, deck.id))).orderBy(asc(deckItems.position), asc(deckItems.id));
-      if (items.length === 0) throw new InvalidError("sourceId", "Bộ thẻ chưa có mục nào để gửi.");
-      title = deck.title;
-      itemCount = items.length;
-      deckKind = deck.kind === "quiz" ? "quiz" : "cards";
-      // the pictures: the sender's own storage keys go into the copy (the recipient copies the files when they accept)
-      const imageIds = [...new Set(items.map((i) => i.imageId).filter((x): x is string => !!x))];
-      const keyOf = new Map(
-        imageIds.length ? (await tx.select({ id: itemImages.id, key: itemImages.storageKey }).from(itemImages).where(and(eq(itemImages.userId, senderId), eq(itemImages.status, "ready"), inArray(itemImages.id, imageIds)))).map((r) => [r.id, r.key] as const) : [],
-      );
-      payload = {
-        kind: deck.kind === "quiz" ? "quiz" : "cards",
-        items: items.map((i) => ({ ...(i.imageId && keyOf.has(i.imageId) ? { img: keyOf.get(i.imageId) } : {}), q: i.question, a: i.answer, ...(i.options ? { opts: i.options } : {}), ...(i.answerIndex !== null ? { ans: i.answerIndex } : {}), ...(i.answerIndexes && i.answerIndexes.length >= 2 ? { multi: i.answerIndexes } : {}), ...(i.explanation ? { ex: i.explanation } : {}) })),
-      };
-    } else {
-      const [note] = await tx.select().from(notes).where(and(eq(notes.id, input.sourceId), eq(notes.userId, senderId), sql`${notes.deletedAt} is null`));
-      if (!note) throw new NotFoundError("note");
-      title = note.title;
-      payload = { blocks: note.blocks };
-    }
-    if (JSON.stringify(payload).length > 1_500_000) throw new InvalidError("sourceId", "Nội dung quá lớn để gửi.");
+    const source = await loadSource(tx, senderId, input.kind, input.sourceId);
     const [row] = await tx
       .insert(shares)
-      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title, itemCount, deckKind, sourceId: input.sourceId, payload })
+      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title: source.title, itemCount: source.itemCount, deckKind: source.deckKind, sourceId: input.sourceId, payload: source.payload })
       .returning();
     return toOutgoing(row);
   });
+}
+
+/** One pair of a batch that was not sent, with the status the single route would have answered (404 for a recipient or source that does not exist, 422 for an empty deck or too much text). */
+export type BatchFailure = { recipientId: string; sourceId: string; status: 404 | 422 };
+
+/** The most people and the most documents one batch carries: a class, and a handful of notes (each pair is a copy of its own, so 20 × 10 is 200 rows). */
+export const MAX_BATCH_PEOPLE = 20;
+export const MAX_BATCH_SOURCES = 10;
+
+/**
+ * Sends several decks or notes to several people in one request (a copy for each pair), so a person picking ten notes for twenty people does not make two hundred
+ * requests. The recipients are looked up once; each source is read once, in one transaction, and a row is added for every recipient. A source that cannot be sent
+ * (not the caller's, empty, too big) fails for everybody and the others go on; a recipient that is unknown fails for every source. Returns how many were sent and
+ * which pairs were not. Call it only after `requireOwner()`.
+ */
+export async function createSharesBatch(db: Db, senderId: string, input: { recipientIds: string[]; kind: ShareKind; sourceIds: string[] }, senderName: string): Promise<{ sent: number; failed: BatchFailure[] }> {
+  const recipientIds = [...new Set(input.recipientIds)];
+  const sourceIds = [...new Set(input.sourceIds)];
+  const known = new Map((await listRecipients(db, senderId)).map((r) => [r.id, r] as const));
+  const failed: BatchFailure[] = [];
+  const valid = recipientIds.filter((id) => known.has(id));
+  for (const sourceId of sourceIds) for (const recipientId of recipientIds) if (!known.has(recipientId)) failed.push({ recipientId, sourceId, status: 404 });
+  let sent = 0;
+  for (const sourceId of sourceIds) {
+    if (valid.length === 0) break;
+    try {
+      await withUser(db, senderId, async (tx) => {
+        const source = await loadSource(tx, senderId, input.kind, sourceId);
+        await tx.insert(shares).values(
+          valid.map((recipientId) => {
+            const r = known.get(recipientId)!;
+            return { senderId, recipientId, senderName, recipientName: r.name || r.email, kind: input.kind, title: source.title, itemCount: source.itemCount, deckKind: source.deckKind, sourceId, payload: source.payload };
+          }),
+        );
+      });
+      sent += valid.length;
+    } catch (error) {
+      if (!(error instanceof NotFoundError) && !(error instanceof InvalidError)) throw error; // the database failing is not a refusal of one document
+      const status = error instanceof NotFoundError ? 404 : 422;
+      for (const recipientId of valid) failed.push({ recipientId, sourceId, status });
+    }
+  }
+  return { sent, failed };
 }
 
 /** What was sent to the caller and is still waiting for an answer, newest first. */
@@ -143,16 +198,16 @@ export async function shareImageKeys(db: Db, userId: string, id: string): Promis
 
 /**
  * The recipient adds a copy to their own data: a deck becomes a deck of theirs with no subject, every card due today (nothing of the
- * sender's schedule comes along), a note becomes a note in Hộp thư. The share is claimed and answered in the same transaction, so it can be accepted
+ * sender's schedule comes along), a note becomes a note in the category they chose (Hộp thư when none). The share is claimed and answered in the same transaction, so it can be accepted
  * once. Returns what was made, or null when there is no such share waiting for the caller (not theirs, answered already).
  */
-export async function acceptShare(db: Db, userId: string, id: string, now: Date = new Date(), images: Map<string, CopiedImage> = new Map()): Promise<{ kind: ShareKind; id: string } | null> {
+export async function acceptShare(db: Db, userId: string, id: string, now: Date = new Date(), images: Map<string, CopiedImage> = new Map(), categoryId: string | null = null): Promise<{ kind: ShareKind; id: string; /** For a note: the category it went into (null: Hộp thư). */ categoryId?: string | null } | null> {
   if (!isUuid(id)) return null;
   return withUser(db, userId, async (tx) => {
     const [share] = await tx.select().from(shares).where(and(eq(shares.id, id), eq(shares.recipientId, userId), eq(shares.status, "pending"))).for("update");
     if (!share) return null;
     const payload = (share.payload ?? {}) as Record<string, unknown>;
-    let made: { kind: ShareKind; id: string };
+    let made: { kind: ShareKind; id: string; categoryId?: string | null };
     if (share.kind === "deck") {
       const kind = payload.kind === "quiz" ? "quiz" : "cards";
       const raw = Array.isArray(payload.items) ? payload.items : [];
@@ -173,8 +228,10 @@ export async function acceptShare(db: Db, userId: string, id: string, now: Date 
     } else {
       const parsed = noteFields.blocks.safeParse(payload.blocks ?? []);
       if (!parsed.success) throw new InvalidError("id", "Không đọc được nội dung được gửi.");
-      const [note] = await tx.insert(notes).values({ userId, categoryId: null, title: share.title.slice(0, 300), blocks: parsed.data as NoteBlock[] }).returning({ id: notes.id });
-      made = { kind: "note", id: note.id };
+      // the category the person chose; one that is not theirs (or is gone since) means Hộp thư rather than a refusal, and the answer says where it went
+      const [own] = categoryId && isUuid(categoryId) ? await tx.select({ id: noteCategories.id }).from(noteCategories).where(and(eq(noteCategories.id, categoryId), eq(noteCategories.userId, userId))) : [];
+      const [note] = await tx.insert(notes).values({ userId, categoryId: own?.id ?? null, title: share.title.slice(0, 300), blocks: parsed.data as NoteBlock[] }).returning({ id: notes.id });
+      made = { kind: "note", id: note.id, categoryId: own?.id ?? null };
     }
     await tx.update(shares).set({ status: "accepted", respondedAt: now, payload: null }).where(eq(shares.id, share.id));
     return made;
