@@ -18,7 +18,7 @@ import { POST as declineRoute } from "@/app/api/shares/[id]/decline/route";
 import { POST as revokeRoute } from "@/app/api/shares/[id]/revoke/route";
 import { POST as revokeManyRoute } from "@/app/api/shares/revoke/route";
 import { GET as recipientsRoute } from "@/app/api/shares/recipients/route";
-import { createDeck, listDecks } from "@/db/repos/learn";
+import { createDeck, listDecks, updateDeck } from "@/db/repos/learn";
 import { createNote, listNotes } from "@/db/repos/notes";
 import { revokeShares } from "@/db/repos/shares";
 import { upsertUser } from "@/db/repos/users";
@@ -200,16 +200,19 @@ describe("what the recipient sees and takes", () => {
     // the list can be longer than the usual thirty (the "Đã gửi" tab of the admin page asks for a hundred), or shorter; nonsense falls back to the usual
     expect((await json(await listRoute(req("GET", "/api/shares?limit=1")))).outgoing).toHaveLength(1);
     expect((await json(await listRoute(req("GET", "/api/shares?limit=100")))).outgoing.length).toBe(out.length);
+    expect((await json(await listRoute(req("GET", "/api/shares?limit=900")))).outgoing.length).toBe(out.length); // at most 300
     expect((await json(await listRoute(req("GET", "/api/shares?limit=abc")))).outgoing.length).toBe(out.length);
     as(AN);
     expect((await json(await listRoute(req("GET", "/api/shares")))).outgoing.every((s: { recipientName: string }) => s.recipientName !== "" )).toBe(true);
   });
 
   it("the list of people says who already got something with this title (kind and title), whatever became of it", async () => {
-    const sent = async (query: string) => ((await json(await recipientsRoute(req("GET", `/api/shares/recipients${query}`)))).sent as { recipientId: string; sentAt: string }[]).sort((a, b) => a.recipientId.localeCompare(b.recipientId));
+    const sent = async (query: string) => ((await json(await recipientsRoute(req("GET", `/api/shares/recipients${query}`)))).sent as { recipientId: string; sentAt: string; status: string }[]).sort((a, b) => a.recipientId.localeCompare(b.recipientId));
     const deck = await sent(`?kind=deck&title=${encodeURIComponent("Từ vựng")}`);
     expect(deck.map((s) => s.recipientId).sort()).toEqual([AN, BINH].sort()); // BINH accepted it, AN turned it down
     expect(Number.isNaN(Date.parse(deck[0].sentAt))).toBe(false);
+    expect(deck.find((s) => s.recipientId === BINH)?.status).toBe("accepted");
+    expect(deck.find((s) => s.recipientId === AN)?.status).toBe("declined");
     const noted = (await sent(`?kind=note&title=${encodeURIComponent("Ghi chú gửi")}`)).map((s) => s.recipientId);
     expect(noted).toContain(AN);
     expect(noted).not.toContain(BINH); // only the ones it was sent to
@@ -225,6 +228,66 @@ describe("what the recipient sees and takes", () => {
   it("is 503 without a database", async () => {
     dbRef.configured = false;
     expect((await listRoute(req("GET", "/api/shares"))).status).toBe(503);
+  });
+});
+
+describe("what the sender is told about each send", () => {
+  const item = { q: "a", a: "b", ease: 2.5, ivl: 0, dueDate: "2030-01-01" };
+  const outgoing = async () => (await json(await listRoute(req("GET", "/api/shares?limit=300")))).outgoing as { id: string; recipientId: string; sourceId: string | null; status: string; respondedAt: string | null; title: string }[];
+  const sentOf = async (query: string) => (await json(await recipientsRoute(req("GET", `/api/shares/recipients${query}`)))).sent as { recipientId: string; sentAt: string; status: string }[];
+  const mk = async (title: string) => (await createDeck(t.db, OWNER, { subjectId: null, title, kind: "cards", items: [item] })).id;
+  const ask = (kind: string, title: string, sourceId?: string) => `?kind=${kind}&title=${encodeURIComponent(title)}${sourceId ? `&sourceId=${sourceId}` : ""}`;
+
+  it("each send says who it went to, which deck or note it was made from, and when it was answered", async () => {
+    const deck = await mk("Có nguồn");
+    const share = (await json(await send({ recipientId: AN, kind: "deck", sourceId: deck }))).share as { id: string; recipientId: string; sourceId: string; respondedAt: string | null };
+    expect(share).toMatchObject({ recipientId: AN, sourceId: deck, respondedAt: null });
+    expect((await outgoing()).find((s) => s.id === share.id)).toMatchObject({ recipientId: AN, sourceId: deck, status: "pending", respondedAt: null });
+    as(AN);
+    expect((await declineRoute(req("POST", `/api/shares/${share.id}/decline`), ctx(share.id))).status).toBe(200);
+    as(OWNER);
+    const after = (await outgoing()).find((s) => s.id === share.id)!;
+    expect(after.status).toBe("declined");
+    expect(Number.isNaN(Date.parse(after.respondedAt ?? ""))).toBe(false);
+    const note2 = (await json(await send({ recipientId: AN, kind: "note", sourceId: note }))).share as { sourceId: string };
+    expect(note2.sourceId).toBe(note);
+  });
+
+  it("the list never carries the content of what was sent", async () => {
+    const raw = JSON.stringify(await json(await listRoute(req("GET", "/api/shares?limit=300"))));
+    expect(raw).not.toContain("payload");
+    expect(raw).not.toContain("Xin chào");
+  });
+
+  it("asked with the deck's own id, the list of people matches by it: a rename does not matter and two decks with one title are told apart", async () => {
+    const a = await mk("Trùng tên");
+    const b = await mk("Trùng tên");
+    await send({ recipientId: AN, kind: "deck", sourceId: a });
+    expect((await sentOf(ask("deck", "Trùng tên", a))).map((s) => s.recipientId)).toEqual([AN]);
+    expect(await sentOf(ask("deck", "Trùng tên", b))).toEqual([]); // the other deck with that title was not sent
+    expect((await sentOf(ask("deck", "Trùng tên"))).map((s) => s.recipientId)).toEqual([AN]); // by title alone it is only a hint
+    expect(await updateDeck(t.db, OWNER, a, { title: "Tên mới" })).not.toBeNull();
+    expect((await sentOf(ask("deck", "Tên mới", a))).map((s) => s.recipientId)).toEqual([AN]); // renamed after sending
+    expect(await sentOf(ask("deck", "Tên mới"))).toEqual([]);
+    expect(await sentOf(`${ask("deck", "Trùng tên", "not-an-id")}`)).toHaveLength(1); // a bad id falls back to the title
+  });
+
+  it("says what became of it for each person: waiting wins over an older answer, and a person is on the list once", async () => {
+    const deck = await mk("Trạng thái");
+    const first = (await json(await send({ recipientId: AN, kind: "deck", sourceId: deck }))).share as { id: string };
+    await send({ recipientId: BINH, kind: "deck", sourceId: deck });
+    as(AN);
+    await declineRoute(req("POST", `/api/shares/${first.id}/decline`), ctx(first.id));
+    as(BINH);
+    const mine = (await json(await listRoute(req("GET", "/api/shares")))).incoming.find((s: { title: string }) => s.title === "Trạng thái");
+    expect((await acceptRoute(req("POST", `/api/shares/${mine.id}/accept`), ctx(mine.id))).status).toBe(200);
+    as(OWNER);
+    const by = Object.fromEntries((await sentOf(ask("deck", "Trạng thái", deck))).map((s) => [s.recipientId, s.status]));
+    expect(by).toEqual({ [AN]: "declined", [BINH]: "accepted" });
+    await send({ recipientId: AN, kind: "deck", sourceId: deck }); // sent again to the one who turned it down
+    const again = await sentOf(ask("deck", "Trạng thái", deck));
+    expect(again.filter((s) => s.recipientId === AN)).toEqual([expect.objectContaining({ status: "pending" })]);
+    expect(again).toHaveLength(2);
   });
 });
 
@@ -335,6 +398,17 @@ describe("taking back what was sent while nobody has answered", () => {
     expect((await revoke(share.id)).status).toBe(200);
     expect(await sentOf()).toEqual([]);
   });
+
+  it("a taken-back share does not hide what the person still has waiting from an earlier send", async () => {
+    const title = "Gửi hai lần";
+    const twice = (await createDeck(t.db, OWNER, { subjectId: null, title, kind: "cards", items: [{ q: "a", a: "b", ease: 2.5, ivl: 0, dueDate: "2030-01-01" }] })).id;
+    const first = await sendTo(AN, "deck", twice);
+    const second = await sendTo(AN, "deck", twice);
+    expect((await revoke(second.id)).status).toBe(200);
+    const sent = (await json(await recipientsRoute(req("GET", `/api/shares/recipients?kind=deck&title=${encodeURIComponent(title)}&sourceId=${twice}`)))).sent as { recipientId: string; status: string }[];
+    expect(sent).toEqual([expect.objectContaining({ recipientId: AN, status: "pending" })]);
+    expect((await revoke(first.id)).status).toBe(200);
+  });
 });
 
 describe("the database itself (row level security)", () => {
@@ -392,6 +466,21 @@ describe("migration 0044", () => {
     await client.exec(down);
     await client.exec(down);
     expect(await state()).toMatchObject({ policy: 0, def: expect.not.stringContaining("revoked") });
+    await client.close();
+  }, 60_000);
+});
+
+describe("migration 0045", () => {
+  it("is undone by the rollback script, which can be run twice", async () => {
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const has = async () => ((await db.execute(sql`select count(*)::int as n from information_schema.columns where table_name = 'shares' and column_name = 'source_id'`)).rows[0] as { n: number }).n;
+    expect(await has()).toBe(1);
+    const down = fs.readFileSync(path.join(process.cwd(), "drizzle", "rollback", "0045_shares_source.down.sql"), "utf8");
+    await client.exec(down);
+    await client.exec(down);
+    expect(await has()).toBe(0);
     await client.close();
   }, 60_000);
 });

@@ -59,6 +59,9 @@ export const LEARN_COPY = {
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
+  /** The round button that makes the window of a round of study fill the screen, and gives it back. */
+  expand: "Mở rộng toàn màn hình",
+  shrink: "Thu nhỏ cửa sổ",
   noDecks: "Chưa có bộ thẻ nào cho môn này.",
   noDocs: "Không có tài liệu nào khớp.",
   searchDocs: "Tìm tài liệu",
@@ -237,6 +240,11 @@ export const QUIZ_COPY = {
   results: "Xem kết quả",
   skip: "Bỏ qua",
   skipHint: "Chuyển câu này xuống cuối danh sách.",
+  /** The line of keys between the buttons of the footer (not on a small screen, which has no keyboard): what the keys do on this question now. Choosing an answer comes first (it is what is done most), then going back, then the key that goes on, as the footer has the back button on the left and the ones that go on on the right. */
+  keys: (state: { answered: boolean; last: boolean; options: number; first: boolean }) => {
+    const back = state.first ? [] : ["← câu trước"];
+    return (state.answered ? [...back, `Enter hoặc → ${state.last ? "xem kết quả" : "sang câu tiếp"}`] : [`1–${Math.min(9, state.options)} chọn đáp án`, ...back, "→ bỏ qua câu này"]).join(" · ");
+  },
   dotsLabel: "Danh sách câu hỏi",
   dot: (n: number, state: "right" | "wrong" | "todo") => `Câu ${n}${state === "right" ? ", đã đúng" : state === "wrong" ? ", đã sai" : ", chưa trả lời"}`,
   again: (need: number) => `Ôn lại · cần đúng thêm ${need} lần`,

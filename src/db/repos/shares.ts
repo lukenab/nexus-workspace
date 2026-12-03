@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
 import { MAX_DECKS, MAX_ITEMS_PER_DECK } from "@/db/repos/learn";
 import { welcomeDay } from "@/db/repos/sample";
@@ -18,7 +18,7 @@ import type { NoteBlock } from "@/types/nexus";
 export type ShareKind = "deck" | "note";
 export type Recipient = { id: string; email: string; name: string };
 export type IncomingShare = { id: string; kind: ShareKind; title: string; senderName: string; itemCount: number; createdAt: string };
-export type OutgoingShare = { id: string; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined" | "revoked"; createdAt: string };
+export type OutgoingShare = { id: string; /** The recipient, and the deck or note it was made from at the sender (null for a share made before this was kept): what tells which shares are of one document and which person got it. */ recipientId: string; sourceId: string | null; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined" | "revoked"; createdAt: string; /** When it was answered or taken back (null while it waits). */ respondedAt: string | null };
 
 /** A picture of a question copied to the recipient's own folder of the bucket (by the route, before the share is accepted), by the key it had in the sender's. */
 export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: number };
@@ -26,7 +26,9 @@ export type CopiedImage = { id: string; key: string; mime: string; sizeBytes: nu
 const iso = (d: Date) => d.toISOString();
 const kindOf = (k: string): ShareKind => (k === "note" ? "note" : "deck");
 const statusOf = (s: string): OutgoingShare["status"] => (s === "accepted" ? "accepted" : s === "declined" ? "declined" : s === "revoked" ? "revoked" : "pending");
-const toOutgoing = (r: typeof shares.$inferSelect): OutgoingShare => ({ id: r.id, kind: kindOf(r.kind), deckKind: r.deckKind === "quiz" ? "quiz" : r.deckKind === "cards" ? "cards" : null, title: r.title, recipientName: r.recipientName, itemCount: r.itemCount, status: statusOf(r.status), createdAt: iso(r.createdAt) });
+const toOutgoing = (r: Omit<typeof shares.$inferSelect, "payload">): OutgoingShare => ({ id: r.id, recipientId: r.recipientId, sourceId: r.sourceId, kind: kindOf(r.kind), deckKind: r.deckKind === "quiz" ? "quiz" : r.deckKind === "cards" ? "cards" : null, title: r.title, recipientName: r.recipientName, itemCount: r.itemCount, status: statusOf(r.status), createdAt: iso(r.createdAt), respondedAt: r.respondedAt ? iso(r.respondedAt) : null });
+const { payload: _payload, ...SHARE_LIST_COLUMNS } = getTableColumns(shares);
+void _payload;
 
 /** Everybody who has signed in except the caller, by name (through nexus_share_recipients, drizzle/0038). Call it only after `requireOwner()`. */
 export async function listRecipients(db: Db, userId: string): Promise<Recipient[]> {
@@ -74,7 +76,7 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
     if (JSON.stringify(payload).length > 1_500_000) throw new InvalidError("sourceId", "Nội dung quá lớn để gửi.");
     const [row] = await tx
       .insert(shares)
-      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title, itemCount, deckKind, payload })
+      .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title, itemCount, deckKind, sourceId: input.sourceId, payload })
       .returning();
     return toOutgoing(row);
   });
@@ -88,27 +90,42 @@ export async function listIncoming(db: Db, userId: string): Promise<IncomingShar
   });
 }
 
-/** What the caller sent, newest first, with what became of it. */
+/** The most sends one list gives (the "Đã gửi" tab asks for all of it: twenty people a time makes fifteen documents). */
+export const MAX_OUTGOING = 300;
+
+/** What the caller sent, newest first, with what became of it (without the content, which can be large). */
 export async function listOutgoing(db: Db, userId: string, limit = 30): Promise<OutgoingShare[]> {
   return withUser(db, userId, async (tx) => {
-    const rows = await tx.select().from(shares).where(eq(shares.senderId, userId)).orderBy(desc(shares.createdAt), desc(shares.id)).limit(Math.min(Math.max(1, limit), 100));
+    const rows = await tx.select(SHARE_LIST_COLUMNS).from(shares).where(eq(shares.senderId, userId)).orderBy(desc(shares.createdAt), desc(shares.id)).limit(Math.min(Math.max(1, limit), MAX_OUTGOING));
     return rows.map(toOutgoing);
   });
 }
 
+export type SentTo = { recipientId: string; sentAt: string; /** What became of it: waiting, added or turned down (a share taken back is left out). */ status: "pending" | "accepted" | "declined" };
+
 /**
- * Who the caller has already sent a deck or a note with this title to, and when they last did, leaving out what was taken back (for the "Đã gửi" mark in the dialog that sends to
- * several people). A share does not keep which deck or note it was made from, so the match is by kind and title: a rename after sending is not recognised,
- * and two decks with one title look alike. It is only a hint, never a block.
+ * Who the caller has already sent a deck or a note to, and when they last did, with what became of it, leaving out what was taken back (for the mark in the dialog that sends to
+ * several people). When the deck or note is given (`sourceId`) it is matched by that, so a rename does not matter and two decks with one title are told apart; a share made before
+ * the source was kept (no `source_id`) and a call without it are matched by kind and title, which is only a hint, never a block. One entry for each person: "pending" if anything
+ * they got waits for them, otherwise what became of the latest.
  */
-export async function listSentTo(db: Db, userId: string, kind: ShareKind, title: string): Promise<{ recipientId: string; sentAt: string }[]> {
+export async function listSentTo(db: Db, userId: string, kind: ShareKind, title: string, sourceId?: string): Promise<SentTo[]> {
+  const bySource = sourceId && isUuid(sourceId) ? sourceId : null;
   return withUser(db, userId, async (tx) => {
+    const same = bySource ? or(eq(shares.sourceId, bySource), and(isNull(shares.sourceId), eq(shares.title, title))) : eq(shares.title, title);
     const rows = await tx
-      .select({ recipientId: shares.recipientId, sentAt: sql<Date>`max(${shares.createdAt})` })
+      .select({ recipientId: shares.recipientId, status: shares.status, createdAt: shares.createdAt })
       .from(shares)
-      .where(and(eq(shares.senderId, userId), eq(shares.kind, kind), eq(shares.title, title), ne(shares.status, "revoked")))
-      .groupBy(shares.recipientId);
-    return rows.map((r) => ({ recipientId: r.recipientId, sentAt: new Date(r.sentAt).toISOString() }));
+      .where(and(eq(shares.senderId, userId), eq(shares.kind, kind), same, ne(shares.status, "revoked")))
+      .orderBy(desc(shares.createdAt), desc(shares.id));
+    const byPerson = new Map<string, SentTo>();
+    for (const r of rows) {
+      const status = statusOf(r.status) as SentTo["status"];
+      const seen = byPerson.get(r.recipientId);
+      if (!seen) byPerson.set(r.recipientId, { recipientId: r.recipientId, sentAt: iso(r.createdAt), status });
+      else if (status === "pending" && seen.status !== "pending") byPerson.set(r.recipientId, { ...seen, status });
+    }
+    return [...byPerson.values()];
   });
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableR
 import { QuestionCard } from "@/components/learn/question-picture";
 import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
+import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +16,7 @@ import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
 import { packFlash, type FlashRun } from "@/lib/flash-save";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
+import { cn } from "@/lib/utils";
 import { useLearn } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Grade } from "@/types/learn";
@@ -89,6 +91,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
   const notify = useUi((s) => s.notify);
+  const [expanded, toggleExpanded] = useExpanded();
   const resume = session.flash?.resume;
   const [run, setRun] = useState<Run>({ queue: resume?.queue ?? session.queue, pos: resume?.pos ?? 0, flipped: false, picked: null, right: resume?.right ?? 0, again: resume?.again ?? [], graded: resume?.graded ?? {} });
 
@@ -148,7 +151,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   /** Previous or next card, graded or not (the end of the queue is the result screen). */
   const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null, picks: [] }));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT" || ignoreRepeat(e)) return;
     if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
   };
@@ -191,15 +194,18 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
     <DialogContent
       aria-describedby={undefined}
       onKeyDown={onKey}
-      className="h-[min(820px,calc(100dvh-24px))] w-[min(960px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+      className={cn(sessionWindow(expanded), "transition-[width,height,border-radius] duration-200 motion-reduce:transition-none")}
     >
-      <header className="flex flex-col gap-3 px-[22px] pt-5 pb-3">
+      <header className={cn("flex flex-col gap-3 pt-5 pb-3", sessionPad(expanded))}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
             <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
           </div>
-          <DialogCloseButton className="size-11" />
+          <span className="flex shrink-0 items-center gap-2">
+            <ExpandButton expanded={expanded} onToggle={toggleExpanded} />
+            <DialogCloseButton className="size-11" />
+          </span>
         </div>
         <div
           role="progressbar"
@@ -213,7 +219,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-card-line px-[22px] py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-card-line py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
         {done && (
           <div className="my-auto flex flex-col items-center gap-2.5 pb-1 text-center">
             <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
@@ -236,7 +242,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
                 data-flipped={run.flipped}
                 aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
                 onClick={() => setRun({ ...run, flipped: !run.flipped })}
-                className="relative block aspect-[16/9] max-h-[min(390px,50dvh)] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]"
+                className={cn("relative block aspect-[16/9] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]", expanded ? "max-h-[min(540px,58dvh)]" : "max-h-[min(390px,50dvh)]")}
               >
                 <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
                   <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
@@ -254,6 +260,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
               <button
                 type="button"
                 aria-label="Thẻ trước"
+                aria-keyshortcuts="ArrowLeft"
                 title="Thẻ trước (←)"
                 disabled={run.pos === 0}
                 onClick={() => go(-1)}
@@ -267,6 +274,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
               <button
                 type="button"
                 aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
+                aria-keyshortcuts="ArrowRight"
                 title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
                 onClick={() => go(1)}
                 className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"
@@ -341,7 +349,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
       </div>
 
       {!done && item && isQuiz && (
-        <footer className="flex items-center justify-end gap-2 px-[22px] py-3">
+        <footer className={cn("flex items-center justify-end gap-2 py-3", sessionPad(expanded))}>
           <Button ref={nextRef} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} onClick={() => setRun(advance(run))}>
             {lastQuestion ? "Xem kết quả" : "Câu tiếp"}
           </Button>
