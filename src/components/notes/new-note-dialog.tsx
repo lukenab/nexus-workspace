@@ -65,7 +65,7 @@ function NewNoteForm({ onCreated, onCancel }: { onCreated: (id: string) => void;
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && create()}
-        placeholder="Ví dụ: Bài 5: React hooks"
+        placeholder="Ví dụ: Kế hoạch ra mắt sản phẩm"
         className={fieldClass}
       />
       <span id="nx-nn-tpl" className="text-sm font-bold">
