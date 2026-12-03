@@ -91,25 +91,27 @@ export function getOffsets(root: HTMLElement): { s: number; e: number } | null {
   return { s, e: probe.toString().length };
 }
 
+/** The text node and the offset in it for a character offset inside `root` (the end of the last text, or `root` itself when there is none). */
+export function locateOffset(root: HTMLElement, offset: number): [Node, number] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  let last: Text | null = null;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n as Text;
+    if (offset <= seen + t.data.length) return [t, offset - seen];
+    seen += t.data.length;
+    last = t;
+  }
+  return last ? [last, last.data.length] : [root, 0];
+}
+
 /** Puts the selection (or the caret, when `e` is left out) at these character offsets inside `root`. */
 export function setOffsets(root: HTMLElement, s: number, e = s): void {
   const sel = window.getSelection();
   if (!sel) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const texts: Text[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
-  const locate = (offset: number): [Node, number] => {
-    let seen = 0;
-    for (const t of texts) {
-      if (offset <= seen + t.data.length) return [t, offset - seen];
-      seen += t.data.length;
-    }
-    const last = texts[texts.length - 1];
-    return last ? [last, last.data.length] : [root, 0];
-  };
   const range = document.createRange();
-  const [sn, so] = locate(s);
-  const [en, eo] = locate(e);
+  const [sn, so] = locateOffset(root, s);
+  const [en, eo] = locateOffset(root, e);
   range.setStart(sn, so);
   range.setEnd(en, eo);
   sel.removeAllRanges();
@@ -133,4 +135,126 @@ export function rangeOffsets(root: HTMLElement, range: Range): { s: number; e: n
     e = probe.toString().length;
   }
   return { s, e };
+}
+
+/** The text box of a block of text (a paragraph, heading or quote) by the number of the block, inside the editor. */
+export const richOf = (root: ParentNode, i: number): HTMLElement | null => root.querySelector<HTMLElement>(`[data-block="${i}"] > [data-rich]`);
+
+/**
+ * The selection of the page as a selection over blocks of the note: from the first block of text it touches to the last, with the character offsets in each. Null when nothing is
+ * selected or no text is. A block the selection only touches at its edge (zero characters of it) does not count, so a selection that ends where the next paragraph begins ends in the one before.
+ */
+export function readBlockRange(root: HTMLElement): { from: { i: number; off: number }; to: { i: number; off: number } } | null {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  const parts = Array.from(root.querySelectorAll<HTMLElement>("[data-block] > [data-rich]"))
+    .filter((el) => range.intersectsNode(el))
+    .map((el) => ({ i: Number(el.parentElement?.getAttribute("data-block")), ...rangeOffsets(el, range) }))
+    .filter((p) => Number.isInteger(p.i) && p.e > p.s);
+  if (parts.length === 0) return null;
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  return { from: { i: first.i, off: first.s }, to: { i: last.i, off: last.e } };
+}
+
+/** Selects from a character offset in one block to a character offset in another (or the same) one, the way a drag across the paragraphs would if the browser allowed it. */
+export function selectBlockRange(root: ParentNode, from: { i: number; off: number }, to: { i: number; off: number }): boolean {
+  const a = richOf(root, from.i);
+  const b = richOf(root, to.i);
+  const sel = window.getSelection();
+  if (!a || !b || !sel) return false;
+  const [an, ao] = locateOffset(a, from.off);
+  const [bn, bo] = locateOffset(b, to.off);
+  sel.setBaseAndExtent(an, ao, bn, bo);
+  return true;
+}
+
+/** Where a point of the screen is in the text, as the node and offset the caret would have there (a text box of a block of text only: null elsewhere). */
+export function caretAtPoint(x: number, y: number): { node: Node; offset: number } | null {
+  const doc = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null; caretRangeFromPoint?: (x: number, y: number) => Range | null };
+  let at: { node: Node; offset: number } | null = null;
+  if (doc.caretPositionFromPoint) {
+    const p = doc.caretPositionFromPoint(x, y);
+    if (p) at = { node: p.offsetNode, offset: p.offset };
+  } else if (doc.caretRangeFromPoint) {
+    const r = doc.caretRangeFromPoint(x, y);
+    if (r) at = { node: r.startContainer, offset: r.startOffset };
+  }
+  const el = at && (at.node.nodeType === 1 ? (at.node as Element) : at.node.parentElement);
+  return at && el?.closest("[data-block] > [data-rich]") ? at : null;
+}
+
+const hostOf = (n: Node | null): HTMLElement | null => (n && (n.nodeType === 1 ? (n as Element) : n.parentElement))?.closest<HTMLElement>("[data-block] > [data-rich]") ?? null;
+const px = (v: string) => parseFloat(v) || 0;
+
+/**
+ * Shift+arrow keys on a selection that goes over blocks, or at the edge of a block where it would start to. The browser keeps a selection inside the box it began in (and drops the
+ * rest when a key extends it), so the end of the selection is moved here: a line up or down (as far across as it was; into the next block at the edge), a character left or right
+ * (into the previous or next block at the edge). False when the browser can do it itself: the selection is inside one block and its end is not on the edge.
+ */
+export function extendSelection(root: ParentNode, key: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"): boolean {
+  const sel = window.getSelection();
+  if (!sel || !sel.focusNode || !sel.anchorNode) return false;
+  const host = hostOf(sel.focusNode);
+  if (!host) return false;
+  const across = hostOf(sel.anchorNode) !== host;
+  const hosts = Array.from(root.querySelectorAll<HTMLElement>("[data-block] > [data-rich]"));
+  const at = hostOffset(host, sel.focusNode, sel.focusOffset);
+  const length = readDom(host).text.length;
+  const put = (node: Node, offset: number) => {
+    sel.setBaseAndExtent(sel.anchorNode as Node, sel.anchorOffset, node, offset);
+    return true;
+  };
+  const toHost = (h: HTMLElement | undefined, off: number) => {
+    if (!h) return false;
+    const [node, offset] = locateOffset(h, off === Infinity ? readDom(h).text.length : off);
+    return put(node, offset);
+  };
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const dir = key === "ArrowLeft" ? -1 : 1;
+    if (dir < 0 ? at === 0 : at === length) return toHost(hosts[hosts.indexOf(host) + dir], dir < 0 ? Infinity : 0);
+    return across ? toHost(host, at + dir) : false;
+  }
+  const dir = key === "ArrowUp" ? -1 : 1;
+  const probe = document.createRange();
+  probe.setStart(sel.focusNode, sel.focusOffset);
+  probe.collapse(true);
+  const box = host.getBoundingClientRect();
+  const cs = getComputedStyle(host);
+  const lh = px(cs.lineHeight) || px(cs.fontSize) * 1.4;
+  const rect = Array.from(probe.getClientRects())[0];
+  const text = readDom(host).text;
+  // no rectangle (a caret on an empty line): it is on the edge when there is no line break further that way
+  const onEdge = rect
+    ? dir > 0
+      ? box.bottom - px(cs.paddingBottom) - rect.bottom < lh * 0.75
+      : rect.top - (box.top + px(cs.paddingTop)) < lh * 0.75
+    : dir > 0
+      ? !text.slice(at).includes("\n")
+      : !text.slice(0, at).includes("\n");
+  if (!across && !onEdge) return false;
+  const x = rect ? rect.left : box.left;
+  // one line further, as far across: inside the block, or in the block beyond when this is the edge line
+  if (rect && !onEdge) {
+    const here = caretAtPoint(x, (rect.top + rect.bottom) / 2 + dir * lh);
+    if (here && host.contains(here.node)) return put(here.node, here.offset);
+  }
+  const next = hosts[hosts.indexOf(host) + dir];
+  if (!next) return toHost(host, dir < 0 ? 0 : Infinity);
+  const nb = next.getBoundingClientRect();
+  const ncs = getComputedStyle(next);
+  const nlh = px(ncs.lineHeight) || px(ncs.fontSize) * 1.4;
+  const y = dir > 0 ? nb.top + px(ncs.paddingTop) + nlh / 2 : nb.bottom - px(ncs.paddingBottom) - nlh / 2;
+  const target = caretAtPoint(Math.min(Math.max(x, nb.left + 1), nb.right - 1), y);
+  if (target && next.contains(target.node)) return put(target.node, target.offset);
+  return toHost(next, dir > 0 ? 0 : Infinity);
+}
+
+/** A node and offset of the page as a character offset in a block's text box. */
+function hostOffset(host: HTMLElement, node: Node, offset: number): number {
+  const probe = document.createRange();
+  probe.selectNodeContents(host);
+  probe.setEnd(node, offset);
+  return probe.toString().length;
 }

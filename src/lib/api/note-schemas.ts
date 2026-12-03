@@ -6,8 +6,8 @@ const format = { b: z.boolean().optional(), i: z.boolean().optional(), u: z.bool
 const mark = z.object({ s: z.number().int().min(0).max(20_000), e: z.number().int().min(0).max(20_000), b: z.literal(true).optional(), i: z.literal(true).optional(), u: z.literal(true).optional(), c: hex.optional(), h: hex.optional(), z: z.number().int().min(8).max(72).optional() });
 const block = z.union([
   z.object({ k: z.enum(["h", "p", "quote"]), text: z.string().max(20_000), marks: z.array(mark).max(1000).optional(), ...format }),
-  z.object({ k: z.literal("code"), text: z.string().max(20_000) }),
-  z.object({ k: z.literal("check"), items: z.array(item).max(200), bullet: z.literal(true).optional() }),
+  z.object({ k: z.literal("code"), text: z.string().max(20_000), lang: z.string().max(30).optional() }),
+  z.object({ k: z.literal("check"), items: z.array(item).max(200), list: z.enum(["disc", "circle", "square", "decimal", "paren", "lower", "upper", "lroman", "uroman"]).optional(), start: z.number().int().min(0).max(9999).optional() }),
   z.object({
     k: z.literal("table"),
     rows: z.array(z.array(z.string().max(500)).min(1).max(8)).min(1).max(30),

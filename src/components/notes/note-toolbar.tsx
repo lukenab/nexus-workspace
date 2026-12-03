@@ -4,17 +4,16 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { TableMenu } from "@/components/notes/table-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { EDITOR_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
+import { EDITOR_COPY, LIST_COPY, NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { PLAN_ICONS } from "@/config/plan";
-import { HIGHLIGHT_COLORS, defaultSizeOf, highlightCss, kindOf, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
+import { BULLET_STYLES, HIGHLIGHT_COLORS, NUMBER_STYLES, defaultSizeOf, highlightCss, kindOf, sizesFor, TEXT_COLORS, isFormattable, type BlockKind } from "@/lib/note-blocks";
 import type { CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
-import type { BlockFormat, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, ListStyle, NoteBlock } from "@/types/nexus";
 
 const KINDS: { kind: BlockKind; icon: string }[] = [
   { kind: "h", icon: NOTE_ICONS.h },
-  { kind: "bullet", icon: NOTE_ICONS.bullet },
   { kind: "check", icon: NOTE_ICONS.check },
   { kind: "quote", icon: NOTE_ICONS.quote },
   { kind: "code", icon: NOTE_ICONS.code },
@@ -42,6 +41,50 @@ function Button({ label, icon, pressed, disabled, onClick, children }: { label: 
   );
 }
 
+/**
+ * The button of a kind of list and, beside it, the arrow of its gallery (as in Word): the button makes the first style of the kind (again: back to a paragraph), the gallery
+ * picks the look of the marks, for the list being written or for the paragraphs selected.
+ */
+function ListButton({ kind, active, onChoose, onList }: { kind: "bullet" | "number"; active: NoteBlock | undefined; onChoose: () => void; onList: (style: ListStyle) => void }) {
+  const [open, setOpen] = useState(false);
+  const styles = kind === "bullet" ? BULLET_STYLES : NUMBER_STYLES;
+  const now = active?.k === "check" ? active.list : undefined;
+  return (
+    <span className="flex items-center">
+      <Button label={EDITOR_COPY.add[kind]} icon={NOTE_ICONS[kind]} pressed={active !== undefined && kindOf(active) === kind} onClick={onChoose} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger aria-label={LIST_COPY.more[kind]} title={LIST_COPY.more[kind]} className="-ml-1 grid h-9 w-4 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink" {...keepFocus}>
+          <Icon d={ICONS.chevron} size={11} strokeWidth={2.4} />
+        </PopoverTrigger>
+        <PopoverContent aria-label={LIST_COPY.more[kind]} className="w-[min(300px,calc(100vw-24px))] flex-row flex-wrap gap-1.5 p-2">
+          {styles.map((style) => (
+            <button
+              key={style}
+              type="button"
+              aria-label={LIST_COPY.style[style].name}
+              title={LIST_COPY.style[style].name}
+              aria-pressed={now === style}
+              onClick={() => {
+                onList(style);
+                setOpen(false);
+              }}
+              className="flex h-16 w-[88px] cursor-pointer flex-col items-start justify-center gap-0.5 rounded-lg border border-card-line bg-card px-3 py-1.5 text-left text-[13px] leading-tight text-ink hover:bg-hover aria-pressed:ring-2 aria-pressed:ring-focus"
+              {...keepFocus}
+            >
+              {LIST_COPY.style[style].sample.map((mark, i) => (
+                <span key={i} className="flex w-full items-center gap-1.5 tabular-nums">
+                  <span className="w-6 shrink-0 text-right">{mark}</span>
+                  <span aria-hidden="true" className="h-[3px] flex-1 rounded-full bg-soft/60" />
+                </span>
+              ))}
+            </button>
+          ))}
+        </PopoverContent>
+      </Popover>
+    </span>
+  );
+}
+
 const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-card-line" />;
 
 type Props = {
@@ -49,8 +92,10 @@ type Props = {
   active: NoteBlock | undefined;
   /** False while a block that cannot be formatted (code, checklist, table) is being written. */
   canFormat: boolean;
-  /** Turns the block being written into this kind (heading, checklist, quote, code), or adds a table after it. */
+  /** Turns the block being written (or the paragraphs selected) into this kind (heading, a list, checklist, quote, code), or adds a table after it. */
   onChoose: (kind: BlockKind) => void;
+  /** A style from the gallery of a list: the list being written changes its marks, or the block (the paragraphs selected) becomes a list in it. */
+  onList: (style: ListStyle) => void;
   /** What the selected text (or, with nothing selected, the whole block) has now: the buttons show it and turn it on or off. */
   style: { b: boolean; i: boolean; u: boolean; c: string | undefined; h: string | undefined; z: number | undefined; zMixed: boolean };
   /** Sets one format of the selected text (`undefined` takes it off). */
@@ -74,7 +119,7 @@ type Props = {
  * (bold, italic, underline, color, alignment: the whole block) and attaching a file. The bar never takes the focus from the text box, so
  * what is pressed acts on the block being written.
  */
-export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onCase, onInsertTable, readTableSelection }: Props) {
+export function NoteToolbar({ active, canFormat, onChoose, onList, style, onFormat, onAttach, canUndo, canRedo, onUndo, onRedo, onCase, onInsertTable, readTableSelection }: Props) {
   const text = isFormattable(active) ? active : undefined;
   const heading = active?.k === "h";
   // the size and case menus close when one is chosen (the color ones stay open to try several)
@@ -88,7 +133,12 @@ export function NoteToolbar({ active, canFormat, onChoose, style, onFormat, onAt
       </div>
       <Divider />
       <div role="group" aria-label={TOOLBAR_COPY.insert} className="flex items-center gap-0.5">
-        {KINDS.map(({ kind, icon }) => (
+        {KINDS.slice(0, 1).map(({ kind, icon }) => (
+          <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active !== undefined && kindOf(active) === kind} onClick={() => onChoose(kind)} />
+        ))}
+        <ListButton kind="bullet" active={active} onChoose={() => onChoose("bullet")} onList={onList} />
+        <ListButton kind="number" active={active} onChoose={() => onChoose("number")} onList={onList} />
+        {KINDS.slice(1).map(({ kind, icon }) => (
           <Button key={kind} label={EDITOR_COPY.add[kind]} icon={icon} pressed={active !== undefined && kindOf(active) === kind} onClick={() => onChoose(kind)} />
         ))}
         <TableMenu onInsert={onInsertTable} readSelection={readTableSelection} className={BTN} />

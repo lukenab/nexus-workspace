@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL_SIZE, HEADING_SIZE, TEXT_SIZE, defaultSizeOf, sizesFor, emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, kindOf, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { CELL_SIZE, HEADING_SIZE, TEXT_SIZE, defaultSizeOf, sizesFor, emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, kindOf, listBlock, markerOf, withListStyle, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -206,43 +206,73 @@ describe("the sizes of the font size menu", () => {
   });
 });
 
-describe("a list with bullets", () => {
-  const bullets = (...texts: string[]): NoteBlock => ({ k: "check", bullet: true, items: texts.map((t) => ({ t, done: false })) });
+describe("lists with bullets and with numbers", () => {
+  const bullets = (...texts: string[]): NoteBlock => listBlock(texts, "disc");
+  const numbers = (style: "decimal" | "paren" | "lower" | "upper" | "lroman" | "uroman", start: number, ...texts: string[]): NoteBlock => listBlock(texts, style, start);
 
-  it("is a kind of its own for the person, though it is stored as a checklist with `bullet`", () => {
+  it("are kinds of their own for the person, though they are stored as a checklist with `list`", () => {
     expect(kindOf(bullets("a"))).toBe("bullet");
+    expect(kindOf(listBlock(["a"], "square"))).toBe("bullet");
+    expect(kindOf(listBlock(["a"], "lroman"))).toBe("number");
     expect(kindOf({ k: "check", items: [{ t: "a", done: false }] })).toBe("check");
     expect(kindOf({ k: "p", text: "a" })).toBe("p");
     expect(emptyBlock("bullet")).toEqual(bullets(""));
+    expect(emptyBlock("number")).toEqual(numbers("decimal", 1, ""));
     expect(isEmptyBlock(bullets("", " "))).toBe(true);
     expect(isEmptyBlock(bullets("a"))).toBe(false);
   });
 
-  it("is made of what is typed in Viết tiếp when every line starts with a dash, a star or a bullet and a space", () => {
+  it("number the items in the six styles, with letters that go on past z and roman numbers", () => {
+    expect([1, 2, 10].map((n) => markerOf("decimal", n))).toEqual(["1.", "2.", "10."]);
+    expect(markerOf("paren", 3)).toBe("3)");
+    expect([1, 2, 26, 27, 28, 52, 53].map((n) => markerOf("lower", n))).toEqual(["a.", "b.", "z.", "aa.", "ab.", "az.", "ba."]);
+    expect(markerOf("upper", 3)).toBe("C.");
+    expect([1, 4, 9, 14, 40, 90, 1994].map((n) => markerOf("lroman", n))).toEqual(["i.", "iv.", "ix.", "xiv.", "xl.", "xc.", "mcmxciv."]);
+    expect(markerOf("uroman", 12)).toBe("XII.");
+    expect([markerOf("disc", 5), markerOf("circle", 5), markerOf("square", 5)]).toEqual(["•", "◦", "▪"]);
+  });
+
+  it("is made of what is typed in Viết tiếp when every line starts with a dash, a star or a bullet and a space, or with 1. or 1)", () => {
     expect(blockFromText("- một\n- hai")).toEqual(bullets("một", "hai"));
     expect(blockFromText("* một")).toEqual(bullets("một"));
     expect(blockFromText("• một\n•  hai")).toEqual(bullets("một", "hai"));
+    expect(blockFromText("1. một\n2. hai")).toEqual(numbers("decimal", 1, "một", "hai"));
+    expect(blockFromText("3) ba\n4) bốn")).toEqual(numbers("paren", 3, "ba", "bốn")); // goes on from the number it starts at
     expect(blockFromText("- một\nhai")).toEqual({ k: "p", text: "- một\nhai" }); // one line that is not a bullet and it is text
     expect(blockFromText("-một")).toEqual({ k: "p", text: "-một" }); // no space after the dash
+    expect(blockFromText("1.5 điểm")).toEqual({ k: "p", text: "1.5 điểm" }); // a decimal number is not a list
     expect(blockFromText("- [ ] việc\n- [x] xong")).toEqual({ k: "check", items: [{ t: "việc", done: false }, { t: "xong", done: true }] }); // a checklist stays a checklist
   });
 
-  it("comes from a paragraph (a bullet for each line), and goes back to the text", () => {
+  it("come from a paragraph (an item for each line), and go back to the text", () => {
     expect(convertBlock({ k: "p", text: "một\nhai" }, "bullet")).toEqual(bullets("một", "hai"));
+    expect(convertBlock({ k: "p", text: "một\nhai" }, "number")).toEqual(numbers("decimal", 1, "một", "hai"));
     expect(convertBlock(bullets("một", "hai"), "p")).toEqual({ k: "p", text: "một\nhai" });
-    expect(convertBlock(bullets("một"), "code")).toEqual({ k: "code", text: "một" });
+    expect(convertBlock(numbers("decimal", 1, "một"), "code")).toEqual({ k: "code", text: "một" });
   });
 
-  it("turns into a checklist and back with the items kept (a ticked item is not ticked in a list with no boxes)", () => {
+  it("turn into a checklist and into each other with the items kept (a ticked item is not ticked in a list that has no boxes)", () => {
     const list: NoteBlock = { k: "check", items: [{ t: "a", done: true }, { t: "b", done: false }] };
     expect(convertBlock(list, "bullet")).toEqual(bullets("a", "b"));
+    expect(convertBlock(list, "number")).toEqual(numbers("decimal", 1, "a", "b"));
     expect(convertBlock(bullets("a", "b"), "check")).toEqual({ k: "check", items: [{ t: "a", done: false }, { t: "b", done: false }] });
+    expect(convertBlock(bullets("a", "b"), "number")).toEqual(numbers("decimal", 1, "a", "b"));
     expect(convertBlock(bullets("a"), "bullet")).toEqual(bullets("a")); // already one
+  });
+
+  it("change style from the gallery: a list keeps its items (and where it starts), anything else becomes one", () => {
+    expect(withListStyle(numbers("decimal", 3, "a", "b"), "upper")).toEqual(numbers("upper", 3, "a", "b"));
+    expect(withListStyle(numbers("decimal", 3, "a"), "square")).toEqual(listBlock(["a"], "square")); // a bullet has no start
+    expect(withListStyle({ k: "p", text: "x\ny" }, "lroman")).toEqual(numbers("lroman", 1, "x", "y"));
+    expect(withListStyle({ k: "check", items: [{ t: "z", done: true }] }, "circle")).toEqual(listBlock(["z"], "circle"));
   });
 
   it("the buttons of the toolbar: again takes a block back to a paragraph, the other list button changes the list", () => {
     expect(toggledKind(bullets("a"), "bullet")).toEqual({ k: "p", text: "a" });
+    expect(toggledKind(listBlock(["a"], "square"), "bullet")).toEqual({ k: "p", text: "a" });
+    expect(toggledKind(numbers("paren", 1, "a"), "number")).toEqual({ k: "p", text: "a" });
     expect(toggledKind(bullets("a"), "check")).toEqual({ k: "check", items: [{ t: "a", done: false }] });
+    expect(toggledKind(bullets("a"), "number")).toEqual(numbers("decimal", 1, "a"));
     expect(toggledKind({ k: "check", items: [{ t: "a", done: false }] }, "bullet")).toEqual(bullets("a"));
     expect(toggledKind({ k: "check", items: [{ t: "a", done: false }] }, "check")).toEqual({ k: "p", text: "a" });
     expect(toggledKind({ k: "p", text: "a" }, "bullet")).toEqual(bullets("a"));

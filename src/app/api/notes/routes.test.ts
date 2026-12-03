@@ -171,13 +171,14 @@ describe("create", () => {
     expect(new Date(note.updatedAt).getTime()).not.toBeNaN();
     expect(await make(A, { title: "" })).toMatchObject({ title: "", blocks: [], pinned: false });
   });
-  it("keeps a list with bullets (a checklist with `bullet`), and refuses a `bullet` that is not true", async () => {
-    const blocks = [{ k: "check", bullet: true, items: [{ t: "một", done: false }, { t: "hai", done: false }] }, { k: "check", items: [{ t: "việc", done: true }] }];
+  it("keeps a list with bullets or numbers (a checklist with `list`, and `start` for numbers), and refuses a style that does not exist and a start that is not a number", async () => {
+    const blocks = [{ k: "check", list: "disc", items: [{ t: "một", done: false }, { t: "hai", done: false }] }, { k: "check", list: "paren", start: 3, items: [{ t: "ba", done: false }] }, { k: "check", items: [{ t: "việc", done: true }] }];
     const note = await make(A, { blocks });
     expect(note.blocks).toEqual(blocks);
     expect((await listAll(A)).find((n) => n.id === note.id)?.blocks).toEqual(blocks);
     as(A);
-    expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", bullet: false, items: [] }] }))).status).toBe(422);
+    expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "star", items: [] }] }))).status).toBe(422);
+    expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "decimal", start: "3", items: [] }] }))).status).toBe(422);
   });
   it("keeps the source of an email saved from the mailbox", async () => {
     expect((await make(A, { source: "gmail", title: "Mail" })).source).toBe("gmail");

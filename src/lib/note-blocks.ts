@@ -1,10 +1,47 @@
-import type { BlockFormat, NoteBlock, TextMark } from "@/types/nexus";
+import type { BlockFormat, ListStyle, NoteBlock, TextMark } from "@/types/nexus";
 
-/** The kinds of block a person can add to a note. A list with bullets is stored as a checklist with `bullet` on (so older versions still show it), but it is a kind of its own for the person. */
-export type BlockKind = NoteBlock["k"] | "bullet";
+/** The kinds of block a person can add to a note. A list with bullets or numbers is stored as a checklist with `list` (so older versions still show it), but it is a kind of its own for the person. */
+export type BlockKind = NoteBlock["k"] | "bullet" | "number";
 
-/** The kind a block is for the person: a checklist with `bullet` is a list with bullets. */
-export const kindOf = (b: NoteBlock): BlockKind => (b.k === "check" && b.bullet ? "bullet" : b.k);
+export const BULLET_STYLES: ListStyle[] = ["disc", "circle", "square"];
+export const NUMBER_STYLES: ListStyle[] = ["decimal", "paren", "lower", "upper", "lroman", "uroman"];
+export const isBulletStyle = (s: ListStyle | undefined) => s === "disc" || s === "circle" || s === "square";
+
+/** The kind a block is for the person: a checklist with `list` is a list with bullets or with numbers. */
+export const kindOf = (b: NoteBlock): BlockKind => (b.k === "check" && b.list ? (isBulletStyle(b.list) ? "bullet" : "number") : b.k);
+
+const ROMAN: [number, string][] = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
+/** The letters of a position the way a list counts in letters: a, b, … z, aa, ab, … */
+const alphaOf = (n: number): string => {
+  let out = "";
+  for (let k = Math.max(1, n); k > 0; k = Math.floor((k - 1) / 26)) out = String.fromCharCode(97 + ((k - 1) % 26)) + out;
+  return out;
+};
+/** What stands before an item: the bullet, or its number in the style of the list (`n` counts from 1, which is the first item when `start` is 1). */
+export function markerOf(style: ListStyle, n: number): string {
+  if (style === "disc") return "•";
+  if (style === "circle") return "◦";
+  if (style === "square") return "▪";
+  if (style === "decimal") return `${n}.`;
+  if (style === "paren") return `${n})`;
+  if (style === "lower") return `${alphaOf(n)}.`;
+  if (style === "upper") return `${alphaOf(n).toUpperCase()}.`;
+  let rest = Math.max(1, Math.min(3999, n));
+  let roman = "";
+  for (const [value, letters] of ROMAN) {
+    while (rest >= value) {
+      roman += letters;
+      rest -= value;
+    }
+  }
+  return `${style === "uroman" ? roman.toUpperCase() : roman}.`;
+}
+
+/** The style a button of the toolbar gives (the first of its kind). */
+export const defaultStyleOf = (kind: "bullet" | "number"): ListStyle => (kind === "bullet" ? "disc" : "decimal");
+
+/** A list of plain items in a style (a checklist block with `list`; `start` only matters for numbers, and 1 is left out). */
+export const listBlock = (items: string[], style: ListStyle, start?: number): NoteBlock => ({ k: "check", list: style, ...(start !== undefined && start !== 1 && !isBulletStyle(style) ? { start } : {}), items: (items.length > 0 ? items : [""]).map((t) => ({ t, done: false })) });
 
 /** A new table starts with this many rows and columns. */
 export const TABLE_START_ROWS = 3;
@@ -22,7 +59,7 @@ export const emptyTable = (rows: number, cols: number): NoteBlock => ({
 /** An empty block of a kind (a checklist or a list with bullets starts with one empty item, a table with empty cells). */
 export function emptyBlock(kind: BlockKind): NoteBlock {
   if (kind === "check") return { k: "check", items: [{ t: "", done: false }] };
-  if (kind === "bullet") return { k: "check", bullet: true, items: [{ t: "", done: false }] };
+  if (kind === "bullet" || kind === "number") return listBlock([""], defaultStyleOf(kind));
   if (kind === "table") return { k: "table", rows: Array.from({ length: TABLE_START_ROWS }, () => Array.from({ length: TABLE_START_COLS }, () => "")) };
   return { k: kind, text: "" };
 }
@@ -58,17 +95,27 @@ export function blockText(block: NoteBlock): string {
 export function convertBlock(block: NoteBlock, kind: BlockKind): NoteBlock {
   if (kindOf(block) === kind || block.k === "table" || kind === "table") return block;
   const text = blockText(block);
-  if (kind === "check" || kind === "bullet") {
-    // between a checklist and a list with bullets the items stay (a ticked item is no longer ticked in a list that has no boxes)
+  if (kind === "check" || kind === "bullet" || kind === "number") {
+    // between a checklist and the lists with bullets or numbers the items stay (a ticked item is no longer ticked in a list that has no boxes)
     if (block.k === "check") {
-      return kind === "bullet" ? { k: "check", bullet: true, items: block.items.map((it) => ({ t: it.t, done: false })) } : { k: "check", items: block.items };
+      if (kind === "check") return { k: "check", items: block.items };
+      return listBlock(block.items.map((it) => it.t), defaultStyleOf(kind));
     }
-    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, CHECK_ITEMS_MAX);
-    const items = (lines.length > 0 ? lines : [""]).map((t) => ({ t: t.slice(0, CHECK_ITEM_MAX), done: false }));
-    return kind === "bullet" ? { k: "check", bullet: true, items } : { k: "check", items };
+    const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, CHECK_ITEMS_MAX).map((t) => t.slice(0, CHECK_ITEM_MAX));
+    return kind === "check" ? { k: "check", items: (lines.length > 0 ? lines : [""]).map((t) => ({ t, done: false })) } : listBlock(lines, defaultStyleOf(kind));
   }
   if (kind === "code") return { k: "code", text };
   return { ...formatOf(block), ...(isFormattable(block) && block.marks ? { marks: block.marks } : {}), k: kind, text };
+}
+
+/**
+ * The block as a list in this style (the gallery of the toolbar): a list keeps its items and changes how they are marked (and the number it starts at, when it has one),
+ * a checklist or a block of text becomes one.
+ */
+export function withListStyle(block: NoteBlock, style: ListStyle): NoteBlock {
+  if (block.k === "check" && block.list) return listBlock(block.items.map((it) => it.t), style, block.start);
+  const made = convertBlock(block, isBulletStyle(style) ? "bullet" : "number");
+  return made.k === "check" ? listBlock(made.items.map((it) => it.t), style) : made;
 }
 
 /** What a button of the toolbar does to the block being written: turns it into that kind, or back into a paragraph when it already is. */
@@ -146,13 +193,14 @@ export const marksFit = (marks: CellMarks, rows: string[][]): CellMarks => noMar
 export const tableSetCell = (rows: string[][], r: number, c: number, text: string): string[][] => rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? text : cell)) : row));
 
 const ITEM = /^\s*(?:-\s*)?\[( |x|X)?\]\s?(.*)$/;
-/** A line that starts a bullet: `- `, `* ` or `• ` and then the text. */
+/** A line that starts a bullet: `- `, `* ` or `• ` and then the text; or a number: `1.` or `1)` and then the text. */
 const BULLET = /^\s*[-*•]\s+(.*)$/;
+const NUMBERED = /^\s*(\d{1,4})([.)])\s+(.*)$/;
 
 /**
  * Turns what was typed in "Viết tiếp…" into a block: `# ` a heading, `> ` a quote, a fenced ``` text a code block, lines that
- * start with `[] ` (or `- [ ] `, `[x] `) a checklist, lines that all start with `- `, `* ` or `• ` a list with bullets, anything else a paragraph.
- * null when there is nothing but spaces.
+ * start with `[] ` (or `- [ ] `, `[x] `) a checklist, lines that all start with `- `, `* ` or `• ` a list with bullets, lines that all start with `1.` or `1)` a numbered list
+ * (that begins at the first number), anything else a paragraph. null when there is nothing but spaces.
  */
 export function blockFromText(raw: string): NoteBlock | null {
   const text = raw.replace(/\s+$/, "");
@@ -167,7 +215,12 @@ export function blockFromText(raw: string): NoteBlock | null {
   const items = lines.map((l) => ITEM.exec(l));
   if (lines.length > 0 && items.every((m) => m !== null)) return { k: "check", items: items.map((m) => ({ t: (m as RegExpExecArray)[2].trim(), done: (m as RegExpExecArray)[1]?.toLowerCase() === "x" })) };
   const bullets = lines.map((l) => BULLET.exec(l));
-  if (lines.length > 0 && bullets.every((m) => m !== null)) return { k: "check", bullet: true, items: bullets.slice(0, CHECK_ITEMS_MAX).map((m) => ({ t: (m as RegExpExecArray)[1].trim().slice(0, CHECK_ITEM_MAX), done: false })) };
+  if (lines.length > 0 && bullets.every((m) => m !== null)) return listBlock(bullets.slice(0, CHECK_ITEMS_MAX).map((m) => (m as RegExpExecArray)[1].trim().slice(0, CHECK_ITEM_MAX)), "disc");
+  const numbered = lines.map((l) => NUMBERED.exec(l));
+  if (lines.length > 0 && numbered.every((m) => m !== null)) {
+    const first = numbered[0] as RegExpExecArray;
+    return listBlock(numbered.slice(0, CHECK_ITEMS_MAX).map((m) => (m as RegExpExecArray)[3].trim().slice(0, CHECK_ITEM_MAX)), first[2] === ")" ? "paren" : "decimal", Number(first[1]));
+  }
   return { k: "p", text };
 }
 
