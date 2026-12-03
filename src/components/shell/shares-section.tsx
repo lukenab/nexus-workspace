@@ -2,33 +2,44 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { MenuSelect } from "@/components/ui/menu-select";
+import { INBOX_ID } from "@/config/notes";
 import { SHARE_COPY, SHARE_ICONS } from "@/config/shares";
 import { ApiClientError } from "@/lib/api/client";
 import { acceptShareRemote, declineShareRemote, type Incoming } from "@/lib/shares-api";
+import { useNotes } from "@/stores/notes-store";
 import { useUi } from "@/stores/ui-store";
 
 /**
  * "Được gửi cho bạn": the decks and notes the owner sent to this person, at the top of the bell. "Thêm vào của tôi" makes a copy in their own
  * data (the lists are fetched again and the sync brings it in), "Bỏ qua" turns it down; nobody is told which and nothing is added without a click.
+ * A note goes into the category chosen above the button (Hộp thư unless the person picks another; the choice is only there when they have more than one).
  */
 export function SharesSection({ shares, onLeave }: { shares: Incoming[]; onLeave: () => void }) {
   const client = useQueryClient();
   const router = useRouter();
   const notify = useUi((s) => s.notify);
+  const categories = useNotes((s) => s.categories);
+  /** Where each note waiting goes when it is added, by the id of the share (a note with no choice here goes to Hộp thư). */
+  const [into, setInto] = useState<Record<string, string>>({});
   const refresh = (kind?: "deck" | "note") => {
     void client.invalidateQueries({ queryKey: ["shares"] });
     if (kind) void client.invalidateQueries({ queryKey: [kind === "deck" ? "decks" : "notes"] });
   };
   const accept = useMutation({
-    mutationFn: (s: Incoming) => acceptShareRemote(s.id),
+    mutationFn: (s: Incoming) => acceptShareRemote(s.id, s.kind === "note" && into[s.id] && into[s.id] !== INBOX_ID ? into[s.id] : null),
     onSuccess: (made, s) => {
       refresh(made.kind);
-      notify(SHARE_COPY.accepted(made.kind, s.title), 6000, {
+      // where it really went: the server falls back to Hộp thư for a category it does not know (one made on this device and not synced yet)
+      const where = made.kind === "note" ? (categories.find((c) => c.id === (made.categoryId ?? INBOX_ID))?.name ?? "Hộp thư") : undefined;
+      notify(SHARE_COPY.accepted(made.kind, s.title, where), 6000, {
         label: SHARE_COPY.open,
         run: () => {
           onLeave();
+          if (made.kind === "note") useNotes.getState().selectCategory(categories.some((c) => c.id === made.categoryId) ? (made.categoryId as string) : INBOX_ID);
           router.push(made.kind === "deck" ? "/learn" : "/note");
         },
       });
@@ -67,6 +78,12 @@ export function SharesSection({ shares, onLeave }: { shares: Incoming[]; onLeave
                 <span className="mt-0.5 block text-[13px] leading-snug text-muted">{SHARE_COPY.from(s.senderName)}</span>
               </span>
             </div>
+            {s.kind === "note" && categories.length > 1 && (
+              <div className="mt-2.5 flex items-center gap-2">
+                <span className="shrink-0 text-[13px] font-semibold text-muted">{SHARE_COPY.intoLabel}</span>
+                <MenuSelect label={SHARE_COPY.intoLabel} value={into[s.id] ?? INBOX_ID} options={categories.map((c) => ({ id: c.id, label: c.name }))} onChange={(id) => setInto((cur) => ({ ...cur, [s.id]: id }))} className="min-h-9 flex-1" />
+              </div>
+            )}
             <div className="mt-2.5 flex gap-2">
               <Button variant="primary" size="sm" className="flex-1 px-3" disabled={busy} onClick={() => accept.mutate(s)}>
                 {SHARE_COPY.accept}

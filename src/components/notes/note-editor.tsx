@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { ARCHIVE_COPY } from "@/config/archive";
 import { EDITOR_COPY, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { SHARE_COPY } from "@/config/shares";
+import { NOTE_SEND_COPY, SHARE_COPY } from "@/config/shares";
 import { useIsOwner } from "@/hooks/use-shares";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { live } from "@/lib/archive";
@@ -94,6 +94,12 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           <Icon d={NOTE_ICONS.pin} size={15} />
           Ghim
         </Button>
+        {owner && (
+          <Button size="sm" title={NOTE_SEND_COPY.send} aria-label={NOTE_SEND_COPY.send} onClick={() => setSharing(true)} className="gap-1.5 px-3.5">
+            <Icon d={NOTE_ICONS.send} size={15} />
+            {NOTE_SEND_COPY.button}
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger aria-label={TOOLBAR_COPY.moreActions} title={TOOLBAR_COPY.moreActions} className="grid size-10 place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover">
             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
