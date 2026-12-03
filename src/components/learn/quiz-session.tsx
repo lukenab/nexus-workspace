@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { Icon } from "@/components/icon";
 import { QuestionCard } from "@/components/learn/question-picture";
-import { ExpandButton, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
+import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
@@ -125,13 +125,17 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
   const retry = state && state.asked > 0 && state.need > 0 && !answered;
   const wrong = done ? wrongCards(run) : [];
 
-  // another question starts at its top; after an answer the explanation is brought into view and the focus goes to the button that goes on, so Enter does it
+  // another question starts at its top and the focus rests on the body of the window (never on a button that has just been disabled, which would drop it out of the window and
+  // leave the keys dead until the next click, or on "Mở rộng", which Enter would press); after an answer the explanation is brought into view and the focus goes to the button that goes on, so Enter does it
   const slotId = slot?.id;
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
   }, [slotId]);
   useEffect(() => {
-    if (!answered) return;
+    if (!answered) {
+      body.current?.focus({ preventScroll: true });
+      return;
+    }
     feedback.current?.scrollIntoView({ block: "nearest" });
     if (atFrontier) next.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another question is answered or shown
@@ -153,7 +157,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
     setRun(r.run);
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === "INPUT" || ignoreRepeat(e)) return;
     if (e.key === "ArrowLeft") setRun((r) => move(r, -1));
     else if (e.key === "ArrowRight" && !done) setRun((r) => move(r, 1));
     else if (/^[1-9]$/.test(e.key) && slot && slot.picked === null && Number(e.key) <= slot.opts.length) pick(Number(e.key) - 1);
@@ -162,6 +166,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
   return (
     <DialogContent
       aria-describedby={undefined}
+      initialFocus={body}
       onKeyDown={onKey}
       className={cn(sessionWindow(expanded), "transition-[width,height,border-radius] duration-200 motion-reduce:transition-none")}
     >
@@ -216,7 +221,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
         )}
       </header>
 
-      <div ref={body} className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
+      <div ref={body} tabIndex={-1} className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line py-4 outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
         {done && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2.5 text-center">
             <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
@@ -286,6 +291,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
             <button
               type="button"
               aria-label={QUIZ_COPY.previous}
+              aria-keyshortcuts="ArrowLeft"
               title={`${QUIZ_COPY.previous} (←)`}
               disabled={run.pos === 0}
               onClick={() => setRun(move(run, -1))}
@@ -293,11 +299,11 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
             >
               <Icon d={ICONS.chevronLeft} size={22} strokeWidth={2.2} />
             </button>
-            <div className="flex-auto" />
+            <p className="m-0 min-w-0 flex-auto truncate text-center text-[13px] text-muted compact:hidden">{slot && QUIZ_COPY.keys({ answered, last, options: slot.opts.length, first: run.pos === 0 })}</p>
             <Button title={QUIZ_COPY.skipHint} className="min-h-12 px-5" disabled={answered || !canSkip(run)} onClick={() => setRun(skip(run))}>
               {QUIZ_COPY.skip}
             </Button>
-            <Button ref={next} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} title={`${last ? QUIZ_COPY.results : QUIZ_COPY.next} (→)`} onClick={() => setRun(move(run, 1))}>
+            <Button ref={next} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} aria-keyshortcuts="ArrowRight" title={`${last ? QUIZ_COPY.results : QUIZ_COPY.next} (→)`} onClick={() => setRun(move(run, 1))}>
               {last ? QUIZ_COPY.results : QUIZ_COPY.next}
             </Button>
           </>

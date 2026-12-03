@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableR
 import { QuestionCard } from "@/components/learn/question-picture";
 import { QuizBody } from "@/components/learn/quiz-session";
 import { Icon } from "@/components/icon";
-import { ExpandButton, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
+import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
 import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -151,7 +151,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   /** Previous or next card, graded or not (the end of the queue is the result screen). */
   const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null, picks: [] }));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT" || ignoreRepeat(e)) return;
     if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
   };
@@ -260,6 +260,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
               <button
                 type="button"
                 aria-label="Thẻ trước"
+                aria-keyshortcuts="ArrowLeft"
                 title="Thẻ trước (←)"
                 disabled={run.pos === 0}
                 onClick={() => go(-1)}
@@ -273,6 +274,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
               <button
                 type="button"
                 aria-label={lastQuestion ? "Kết thúc" : "Thẻ tiếp"}
+                aria-keyshortcuts="ArrowRight"
                 title={lastQuestion ? "Kết thúc" : "Thẻ tiếp (→)"}
                 onClick={() => go(1)}
                 className="grid size-12 cursor-pointer place-items-center rounded-full border border-card-line bg-card p-0 text-ink hover:bg-hover"

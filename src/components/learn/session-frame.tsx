@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/icon";
 import { LEARN_COPY } from "@/config/learn";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,17 @@ export function useExpanded(): [boolean, () => void] {
       return !cur;
     });
   return [on, toggle];
+}
+
+/**
+ * A key held down repeats, and a window of study must take one press for one step: holding → or Enter would go through the whole round (or, on a question not
+ * answered yet, shuffle it all to the end). Call it first in a key handler: true means the key was a repeat of a key that moves or goes on, which is now ignored
+ * (and, for Enter, kept from pressing the focused button again and again).
+ */
+export function ignoreRepeat(e: Pick<KeyboardEvent, "repeat" | "key" | "preventDefault">): boolean {
+  if (!e.repeat || (e.key !== "Enter" && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return false;
+  e.preventDefault();
+  return true;
 }
 
 /** The window: a card in the middle, or (expanded) the whole screen with nothing around it, so only the question is there. */
