@@ -359,6 +359,26 @@ export function useNoteBlocks(note: Note) {
     focusAt(i + 1);
   };
 
+  /** "Đổi thành khung chữ" for a frame of code: each line becomes a paragraph in a gray frame (empty lines go), with the same text, so it can be formatted and read in the usual type. */
+  const codeToFrame = (i: number, text: string) => {
+    const lines = text.split("\n").filter((l) => l.trim() !== "");
+    const paragraphs: NoteBlock[] = (lines.length > 0 ? lines : [""]).map((t) => ({ k: "p", text: t, f: "gray" }));
+    const next = [...blocks.slice(0, i), ...paragraphs, ...blocks.slice(i + 1)];
+    if (next.length > BLOCKS_MAX) return;
+    save(next);
+    setActive(i + paragraphs.length - 1);
+    focusAt(i + paragraphs.length - 1, true);
+  };
+
+  /**
+   * The button "Khung": one click puts the block being written (or every paragraph selected) in a gray frame, which is the default way to set text apart; again takes it out.
+   * On a frame of code it turns the code into text in a frame. The other colors, and code, are in the menu beside the button.
+   */
+  const toggleFrame = () => {
+    if (active !== null && current?.k === "code" && !crossRange()) return codeToFrame(active, current.text);
+    format("f", frame ? undefined : "gray");
+  };
+
   /** "- ", "* " or "1." and a space typed on the empty line at the end of the note: a list starts there (the numbers from `start`), and what was typed so far is cleared with the line. */
   const startList = (style: ListStyle, start = 1) => insert(listBlock([""], style, start), blocks.length, true);
 
@@ -372,14 +392,14 @@ export function useNoteBlocks(note: Note) {
     focusAt(i, false, 0);
   };
 
-  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList, toList, startList, range, onRange, frame, chooseList, selectAll, overwrite, enterOver, selectedText };
+  return { active, setActive, setCell, current, canFormat, style, request, focusAt, choose, insertTable, selectionAsTable, format, changeCase, toggle, onSelect, removeAt, split, joinPrevious, exitList, toList, startList, range, onRange, frame, toggleFrame, codeToFrame, chooseList, selectAll, overwrite, enterOver, selectedText };
 }
 
 /** The text of a note, block by block, each one editable in place, and an empty line at the end to keep writing. There is no frame and no button on a block. */
 export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType<typeof useNoteBlocks> }) {
   const updateNote = useNotes((s) => s.updateNote);
   const { blocks, draft } = note;
-  const { request, setActive, setCell, removeAt, split, joinPrevious, exitList, toList, startList, focusAt, toggle, onSelect, onRange } = editing;
+  const { request, setActive, setCell, removeAt, split, joinPrevious, exitList, toList, startList, focusAt, toggle, onSelect, onRange, codeToFrame } = editing;
   /** The latest of everything the hook gives, for the listeners below that are added once. */
   const latest = useRef(editing);
   useEffect(() => {
@@ -613,16 +633,6 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
       return;
     }
     split(i, s, e);
-  };
-
-  /** "Đổi thành khung chữ" in a frame of code: each line becomes a paragraph in a gray frame (empty lines go), with the same text, so it can be formatted and read in the usual type. */
-  const codeToFrame = (i: number, text: string) => {
-    const lines = text.split("\n").filter((l) => l.trim() !== "");
-    const paragraphs: NoteBlock[] = (lines.length > 0 ? lines : [""]).map((t) => ({ k: "p", text: t, f: "gray" }));
-    const next = [...blocks.slice(0, i), ...paragraphs, ...blocks.slice(i + 1)];
-    if (next.length > BLOCKS_MAX) return;
-    setBlocks(next);
-    focusAt(i + paragraphs.length - 1, true);
   };
 
   /** Keys in a paragraph, heading or quote: Ctrl+B / I / U, Backspace on an empty one or at its start, Enter (splits it at the caret). */

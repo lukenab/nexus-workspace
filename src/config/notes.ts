@@ -95,6 +95,8 @@ export const LIST_COPY = {
 export const FRAME_COPY = {
   button: "Khung",
   none: "Bỏ khung",
+  /** The arrow beside the button: the other colors. */
+  more: "Màu khung",
   color: ["Xám", "Xanh dương", "Xanh lá", "Vàng", "Đỏ", "Tím"],
   colorLabel: (name: string) => `Khung màu ${name.toLowerCase()}`,
 } as const;
