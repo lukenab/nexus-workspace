@@ -1,0 +1,1 @@
+ALTER TABLE "shares" ADD COLUMN "source_id" uuid;

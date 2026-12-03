@@ -598,6 +598,8 @@ export const shares = pgTable(
     itemCount: integer("item_count").notNull().default(0),
     /** For a deck: "cards" (flashcards) or "quiz" (multiple choice), kept after the payload is emptied so the sender can still tell which they sent; null for a note, and for a share made before this was kept. */
     deckKind: text("deck_kind"),
+    /** The id of the deck or note it was made from, at the sender (no foreign key: it stays when that is deleted, as the record of what was sent); null for a share made before this was kept. It is what tells that two sends are of one document. */
+    sourceId: uuid("source_id"),
     payload: jsonb("payload").$type<Record<string, unknown> | null>(),
     /** 'pending' until the recipient answers: 'accepted' or 'declined'; or the sender takes it back while it is still pending: 'revoked'. */
     status: text("status").notNull().default("pending"),

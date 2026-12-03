@@ -23,11 +23,13 @@ type Props = {
 
 const label = (p: Recipient) => p.name || p.email;
 const CHECK = "M5 12.5l4.5 4.5L19 7.5";
+/** The dot of what became of an earlier send: waiting amber, added green, turned down grey (as in the "Đã gửi" tab). */
+const SENT_DOT = { pending: "bg-star-line", accepted: "bg-live", declined: "bg-muted" } as const;
 
 /**
  * "Gửi cho người dùng" (the owner only): tick one or several of the people who signed in (up to MAX_SEND_AT_ONCE), then send. Each person gets
  * their own copy in their bell and decides for themselves; nothing of the sender's own data is opened. The list is the owner's alone
- * (GET /api/shares/recipients), and marks who already got something with this title.
+ * (GET /api/shares/recipients), and says for each person who already got this deck or note what became of it (waiting, added, turned down), with one button to tick everybody who has not got it yet.
  */
 export function ShareDialog({ open, onClose, kind, sourceId, title, itemCount = 0 }: Props) {
   return (
@@ -44,9 +46,8 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
   const client = useQueryClient();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const people = useQuery({ queryKey: ["share-recipients", kind, title], queryFn: () => fetchRecipients({ kind, title }), staleTime: 0, retry: false });
+  const people = useQuery({ queryKey: ["share-recipients", kind, sourceId, title], queryFn: () => fetchRecipients({ kind, title, sourceId }), staleTime: 0, retry: false });
   const all = people.data?.people ?? [];
   const sentOn = people.data?.sent ?? {};
 
@@ -75,17 +76,14 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
 
   const toggle = (id: string) => {
     setError("");
-    setNote("");
     setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX_SEND_AT_ONCE ? cur : [...cur, id]));
   };
-  /** Ticks everybody shown who has not got it yet, as many as there is room for. */
+  /** Everybody shown who has not got it yet (nobody has, the first time): what the button above the list ticks, as many as there is room for. Somebody who has it waiting, added or turned down is left for the sender to tick by hand. */
+  const unsent = shown.filter((p) => !sentOn[p.id]);
+  const anySent = Object.keys(sentOn).length > 0;
   const pickAll = () => {
     setError("");
-    const fresh = shown.filter((p) => !sentOn[p.id]);
-    const next = [...picked, ...fresh.map((p) => p.id).filter((id) => !picked.includes(id))].slice(0, MAX_SEND_AT_ONCE);
-    setPicked(next);
-    const skipped = shown.length - fresh.length;
-    setNote(skipped > 0 ? SHARE_COPY.pickAllNote(skipped) : "");
+    setPicked([...picked, ...unsent.map((p) => p.id).filter((id) => !picked.includes(id))].slice(0, MAX_SEND_AT_ONCE));
   };
 
   return (
@@ -105,10 +103,10 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
           {SHARE_COPY.picked(picked.length, MAX_SEND_AT_ONCE)}
         </span>
         <span className="flex items-center gap-3">
-          <button type="button" onClick={pickAll} disabled={shown.length === 0 || full} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
-            {SHARE_COPY.pickAll}
+          <button type="button" onClick={pickAll} disabled={unsent.length === 0 || full} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
+            {anySent ? SHARE_COPY.pickUnsent(unsent.length) : SHARE_COPY.pickAll}
           </button>
-          <button type="button" onClick={() => { setPicked([]); setNote(""); setError(""); }} disabled={picked.length === 0} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
+          <button type="button" onClick={() => { setPicked([]); setError(""); }} disabled={picked.length === 0} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-accent disabled:cursor-default disabled:opacity-40 dark:text-focus">
             {SHARE_COPY.pickNone}
           </button>
         </span>
@@ -143,14 +141,18 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount }: Omit<Props, "o
                   <span className="max-w-full truncate text-sm font-bold">{p.name || SHARE_COPY.anonymous}</span>
                   <span className="max-w-full truncate text-xs text-muted">{p.email}</span>
                 </span>
-                {before && <span className="shrink-0 rounded-pill border border-card-line px-2 py-0.5 text-[11.5px] font-bold whitespace-nowrap text-muted">{SHARE_COPY.alreadySent(dayMonth(before))}</span>}
+                {before && (
+                  <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-card-line bg-track/60 px-2.5 py-1 text-[12px] leading-none font-bold whitespace-nowrap", before.status === "declined" ? "text-muted" : "text-ink")}>
+                    <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", SENT_DOT[before.status])} />
+                    {SHARE_COPY.state[before.status]} {dayMonth(before.at)}
+                  </span>
+                )}
               </button>
             );
           })
         )}
       </div>
       {full && <p className="m-0 text-xs text-muted">{SHARE_COPY.full(MAX_SEND_AT_ONCE)}</p>}
-      {note && <p className="m-0 text-xs text-muted">{note}</p>}
       <p className="m-0 text-xs leading-snug text-muted">{SHARE_COPY.hint}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">

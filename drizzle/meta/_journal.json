@@ -316,6 +316,13 @@
       "when": 1796199760153,
       "tag": "0044_shares_revoked",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796297477044,
+      "tag": "0045_shares_source",
+      "breakpoints": true
     }
   ]
 }

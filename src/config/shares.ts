@@ -23,9 +23,11 @@ export const SHARE_COPY = {
   picked: (n: number, max: number) => `Đã chọn ${n}/${max} người`,
   pickAll: "Chọn tất cả",
   pickNone: "Bỏ chọn",
-  pickAllNote: (skipped: number) => `Bỏ qua ${skipped} người đã nhận rồi. Muốn gửi lại thì tick từng người.`,
+  /** Shown instead of "Chọn tất cả" once somebody already got it: ticks only the people who have not (a person who has it, answered or not, stays unticked; tick them by hand to send again). */
+  pickUnsent: (n: number) => `Chọn ${n} người chưa nhận`,
   full: (max: number) => `Mỗi lần gửi tối đa ${max} người.`,
-  alreadySent: (day: string) => `Đã gửi ${day}`,
+  /** What became of an earlier send of this deck or note to somebody, shown beside their name with the day it was sent. */
+  state: { pending: "Đang chờ", accepted: "Đã thêm", declined: "Đã bỏ qua" },
   sentMany: (title: string, n: number) => `Đã gửi “${title || "Chưa đặt tên"}” cho ${n} người.`,
   sendMany: (n: number) => `Gửi cho ${n} người`,
   partial: (done: number, failed: string[]) => `${done > 0 ? `Đã gửi cho ${done} người. ` : ""}Chưa gửi được cho: ${failed.join(", ")}. Bấm gửi để thử lại những người này.`,
