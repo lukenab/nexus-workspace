@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { Icon } from "@/components/icon";
 import { QuestionCard } from "@/components/learn/question-picture";
+import { ExpandButton, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { DialogCloseButton, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ICONS } from "@/config/icons";
@@ -60,6 +61,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
   const notify = useUi((s) => s.notify);
+  const [expanded, toggleExpanded] = useExpanded();
   const [run, setRun] = useState<QuizRun>(() => {
     if (session.resume) return session.resume;
     const sources: QuizSource[] = [];
@@ -161,14 +163,17 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
     <DialogContent
       aria-describedby={undefined}
       onKeyDown={onKey}
-      className="h-[min(820px,calc(100dvh-24px))] w-[min(960px,calc(100%-32px))] gap-0 overflow-hidden p-0 compact:h-[calc(100dvh-24px)] compact:w-[calc(100%-24px)]"
+      className={cn(sessionWindow(expanded), "transition-[width,height,border-radius] duration-200 motion-reduce:transition-none")}
     >
-      <header className="flex flex-col gap-2.5 px-[22px] pt-5 pb-3">
+      <header className={cn("flex flex-col gap-2.5 pt-5 pb-3", sessionPad(expanded))}>
         <div className="flex items-center justify-between gap-3">
           <DialogTitle title={session.title} className="m-0 min-w-0 truncate text-base font-extrabold">
             {session.title}
           </DialogTitle>
-          <DialogCloseButton className="size-11" />
+          <span className="flex shrink-0 items-center gap-2">
+            <ExpandButton expanded={expanded} onToggle={toggleExpanded} />
+            <DialogCloseButton className="size-11" />
+          </span>
         </div>
         <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted tabular-nums">
           <span>{QUIZ_COPY.scopeLine(QUIZ_COPY.scope[session.scope], cards)}</span>
@@ -211,7 +216,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
         )}
       </header>
 
-      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line px-[22px] py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={body} className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-card-line py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
         {done && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2.5 text-center">
             <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
@@ -263,7 +268,7 @@ export function QuizBody({ session, today, onClose, finishRef, onRetry }: Props)
         )}
       </div>
 
-      <footer className="flex items-center gap-2 px-[22px] py-3">
+      <footer className={cn("flex items-center gap-2 py-3", sessionPad(expanded))}>
         {done ? (
           <>
             <div className="flex-auto" />

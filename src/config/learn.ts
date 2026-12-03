@@ -59,6 +59,9 @@ export const LEARN_COPY = {
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
+  /** The round button that makes the window of a round of study fill the screen, and gives it back. */
+  expand: "Mở rộng toàn màn hình",
+  shrink: "Thu nhỏ cửa sổ",
   noDecks: "Chưa có bộ thẻ nào cho môn này.",
   noDocs: "Không có tài liệu nào khớp.",
   searchDocs: "Tìm tài liệu",
