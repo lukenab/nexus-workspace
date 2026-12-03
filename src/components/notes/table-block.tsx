@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Icon } from "@/components/icon";
 import { RichText } from "@/components/notes/rich-text";
-import { NOTE_ICONS, TOOLBAR_COPY } from "@/config/notes";
+import { TOOLBAR_COPY } from "@/config/notes";
 import { useFocusField } from "@/hooks/use-focus-field";
 import {
   COL_MAX,
@@ -30,16 +29,10 @@ import {
   widthsSet,
   type CellMarks,
 } from "@/lib/note-blocks";
-import { clampRange, clearCells, colsIn, inRange, rangeBetween, removeCols, removeRows, rowsIn, wholeCol, wholeRow, type CellRange } from "@/lib/table-select";
+import { clampRange, clearCells, colsIn, inRange, rangeBetween, removeCols, removeRows, rowsIn, type CellRange } from "@/lib/table-select";
 import { parseTableText, fillGrid } from "@/lib/table-text";
 import { cn } from "@/lib/utils";
 
-/** Seen while the pointer is over the table or a cell of it has the caret (a phone has no pointer: only the second). */
-const SHOWN = "opacity-0 transition-opacity group-hover/tbl:opacity-100 group-focus-within/tbl:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100";
-/** The strips along the bottom and the right edge that add a row or a column. */
-const ADD = cn("flex cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-track hover:text-ink disabled:invisible", SHOWN);
-/** The handle of a row (left edge) or a column (top edge): a small bar that opens the menu of that row or column. */
-const GRIP = cn("absolute z-[2] cursor-pointer rounded-full border-0 bg-muted/50 p-0 outline-none hover:bg-accent focus-visible:bg-accent data-[on=true]:bg-accent data-[on=true]:opacity-100", SHOWN);
 /** A button of the bar above chosen cells (it never takes the focus, so the text highlighted in a cell stays highlighted). */
 const BAR_BTN = "min-h-8 cursor-pointer rounded-lg border-0 bg-transparent px-2.5 text-[13px] font-semibold whitespace-nowrap text-ink outline-none hover:bg-track focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
 /** Pressing the arrow keys on a column's edge changes its width by this much. */
@@ -58,30 +51,12 @@ type Props = {
   onToggle: (key: "b" | "i" | "u") => void;
 };
 
-/** The bar of a row (left edge) or a column (top edge): a click chooses the whole row or column, and the bar above the choice says what to do with it. */
-function Grip({ row, index, on, onPick }: { row?: boolean; index: number; on: boolean; onPick: () => void }) {
-  const label = row ? TOOLBAR_COPY.selectRow(index + 1) : TOOLBAR_COPY.selectCol(index + 1);
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={on}
-      data-on={on}
-      data-grip={`${row ? "row" : "col"}${index}`}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onPick}
-      className={cn(GRIP, row ? "top-1/2 left-[1px] h-9 w-[7px] -translate-y-1/2 [@media(hover:none)]:w-[10px]" : "top-[1px] left-1/2 h-[7px] w-9 -translate-x-1/2 [@media(hover:none)]:h-[10px]")}
-    />
-  );
-}
-
 /**
  * A table: every cell is a text with no frame (the lines are the table's) that can be bold, italic, underlined, colored and
- * highlighted in part, the first row is the header. Cells are chosen the way Word does: drag across them, Shift+click, click the small bar on
- * the left of a row or on top of a column (it shows while the pointer is over the table or a cell has the caret), or highlight text in a cell.
+ * highlighted in part, the first row is the header. Nothing shows around the table until cells are chosen, the way Word does: drag across them, Shift+click,
+ * or highlight text in a cell.
  * A bar then shows above the choice: put a row or column in before or after it, take out the chosen rows, the chosen columns or the whole table
- * (Ctrl+Z brings it back); Delete clears the chosen cells and Esc lets go of them. A strip along the bottom and the right edge adds a row or column at the end. Tab in the last cell and Enter in the
+ * (Ctrl+Z brings it back); Delete clears the chosen cells and Esc lets go of them. Tab in the last cell and Enter in the
  * last row add a row; Enter elsewhere goes to the cell below (Shift+Enter breaks the line inside the cell). Backspace in an empty
  * cell removes its row when the whole row is empty, its column when the whole column is empty, and the table itself when every
  * cell is empty. The right edge of a column is a handle: drag it (or use the arrow keys when it has the
@@ -360,7 +335,7 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
   };
 
   return (
-    <div ref={box} tabIndex={-1} onKeyDown={onBoxKey} className={cn("group/tbl relative flex items-stretch outline-none", selecting && "select-none")}>
+    <div ref={box} tabIndex={-1} onKeyDown={onBoxKey} className={cn("relative outline-none", selecting && "select-none")}>
       {range && (
         <div
           ref={barRef}
@@ -444,8 +419,6 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
                         onKeyDown={onKey(r, c)}
                         className="px-2.5 py-1.5 leading-snug"
                       />
-                      {c === 0 && <Grip row index={r} on={!!live && live.r1 === r && live.r2 === r && live.c1 === 0 && live.c2 === cols - 1} onPick={choose(wholeRow(r, cols))} />}
-                      {r === 0 && <Grip index={c} on={!!live && live.c1 === c && live.c2 === c && live.r1 === 0 && live.r2 === rows.length - 1} onPick={choose(wholeCol(c, rows.length))} />}
                       <span
                         {...(r === 0 ? { role: "separator", "aria-orientation": "vertical", "aria-label": TOOLBAR_COPY.resizeCol(c + 1), "aria-valuemin": COL_MIN, "aria-valuemax": COL_MAX, "aria-valuenow": shown?.[c], tabIndex: 0, title: TOOLBAR_COPY.resizeHint, onKeyDown: onHandleKey(c) } : { "aria-hidden": true })}
                         onPointerDown={startDrag(c)}
@@ -463,13 +436,7 @@ export function TableBlock({ value, onChange, onRemove, onCellFocus, onToggle }:
             </tbody>
           </table>
         </div>
-        <button type="button" aria-label={TOOLBAR_COPY.addRow} title={TOOLBAR_COPY.addRow} disabled={rows.length >= TABLE_ROWS_MAX} onClick={() => insertRow(rows.length - 1, 0)} className={cn(ADD, "mt-0.5 h-4 w-full")}>
-          <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
-        </button>
       </div>
-      <button type="button" aria-label={TOOLBAR_COPY.addCol} title={TOOLBAR_COPY.addCol} disabled={cols >= TABLE_COLS_MAX} onClick={() => insertCol(cols - 1, 0)} className={cn(ADD, "mb-[18px] ml-0.5 w-4 self-stretch")}>
-        <Icon d={NOTE_ICONS.plus} size={13} strokeWidth={2.2} />
-      </button>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { marksRemoveCol, marksRemoveRow, marksSetCell, widthsRemoveCol, type CellMarks } from "@/lib/note-blocks";
 
 /**
- * Choosing cells of a table the way Word does (drag across cells, Shift+click, a row's or a column's bar, or text highlighted in a cell) and what the bar
+ * Choosing cells of a table the way Word does (drag across cells, Shift+click, or text highlighted in a cell) and what the bar
  * above the choice does with them. Pure: the table block keeps the state and calls these.
  */
 export type TableData = { rows: string[][]; widths?: number[]; marks?: CellMarks };
@@ -10,8 +10,6 @@ export type CellRange = { r1: number; c1: number; r2: number; c2: number };
 
 /** The block of cells between two cells, whichever was picked first. */
 export const rangeBetween = (a: { r: number; c: number }, b: { r: number; c: number }): CellRange => ({ r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) });
-export const wholeRow = (r: number, cols: number): CellRange => ({ r1: r, r2: r, c1: 0, c2: cols - 1 });
-export const wholeCol = (c: number, rows: number): CellRange => ({ r1: 0, r2: rows - 1, c1: c, c2: c });
 export const inRange = (range: CellRange | null, r: number, c: number): boolean => !!range && r >= range.r1 && r <= range.r2 && c >= range.c1 && c <= range.c2;
 /** The range kept inside a table that has changed (a cell may be gone); null when nothing is left of it. */
 export function clampRange(range: CellRange | null, rows: number, cols: number): CellRange | null {

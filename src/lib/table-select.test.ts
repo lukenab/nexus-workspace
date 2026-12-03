@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cellMarks } from "@/lib/note-blocks";
-import { clampRange, clearCells, colsIn, inRange, rangeBetween, removeCols, removeRows, rowsIn, wholeCol, wholeRow, type TableData } from "@/lib/table-select";
+import { clampRange, clearCells, colsIn, inRange, rangeBetween, removeCols, removeRows, rowsIn, type CellRange, type TableData } from "@/lib/table-select";
 
 const bold = (from: number, to: number) => [{ s: from, e: to, b: true }];
+const row = (r: number): CellRange => ({ r1: r, r2: r, c1: 0, c2: 2 });
+const col = (c: number): CellRange => ({ r1: 0, r2: 3, c1: c, c2: c });
 const table = (): TableData => ({
   rows: [["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"], ["j", "k", "l"]],
   widths: [100, 120, 140],
@@ -13,10 +15,6 @@ describe("a block of cells", () => {
   it("is the cells between two, whichever was first", () => {
     expect(rangeBetween({ r: 2, c: 1 }, { r: 0, c: 2 })).toEqual({ r1: 0, c1: 1, r2: 2, c2: 2 });
     expect(rangeBetween({ r: 1, c: 1 }, { r: 1, c: 1 })).toEqual({ r1: 1, c1: 1, r2: 1, c2: 1 });
-  });
-  it("is a whole row or a whole column", () => {
-    expect(wholeRow(2, 3)).toEqual({ r1: 2, r2: 2, c1: 0, c2: 2 });
-    expect(wholeCol(1, 4)).toEqual({ r1: 0, r2: 3, c1: 1, c2: 1 });
   });
   it("knows which cells it holds, and how many rows and columns", () => {
     const range = rangeBetween({ r: 1, c: 0 }, { r: 2, c: 1 });
@@ -36,7 +34,7 @@ describe("a block of cells", () => {
 
 describe("deleting the chosen rows and columns", () => {
   it("removes one row with its formatting, and the rows between and around stay in order", () => {
-    const out = removeRows(table(), wholeRow(1, 3))!;
+    const out = removeRows(table(), row(1))!;
     expect(out.rows).toEqual([["a", "b", "c"], ["g", "h", "i"], ["j", "k", "l"]]);
     expect(cellMarks(out.marks, 1, 2)).toEqual(bold(0, 1)); // the marks of the row that was below came up with it
     expect(out.widths).toEqual([100, 120, 140]);
@@ -50,7 +48,7 @@ describe("deleting the chosen rows and columns", () => {
     expect(removeRows(table(), { r1: 0, r2: 3, c1: 0, c2: 0 })).toBeNull();
   });
   it("removes one column with its width and formatting", () => {
-    const out = removeCols(table(), wholeCol(1, 4))!;
+    const out = removeCols(table(), col(1))!;
     expect(out.rows).toEqual([["a", "c"], ["d", "f"], ["g", "i"], ["j", "l"]]);
     expect(out.widths).toEqual([100, 140]);
     expect(cellMarks(out.marks, 2, 1)).toEqual(bold(0, 1));
@@ -65,9 +63,9 @@ describe("deleting the chosen rows and columns", () => {
   it("changes nothing of the table it was given", () => {
     const t = table();
     const before = JSON.stringify(t);
-    removeRows(t, wholeRow(0, 3));
-    removeCols(t, wholeCol(0, 4));
-    clearCells(t, wholeRow(1, 3));
+    removeRows(t, row(0));
+    removeCols(t, col(0));
+    clearCells(t, row(1));
     expect(JSON.stringify(t)).toBe(before);
   });
 });

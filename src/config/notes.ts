@@ -91,10 +91,6 @@ export const TOOLBAR_COPY = {
   right: "Căn phải",
   justify: "Căn đều hai bên",
   attach: "Đính kèm tệp",
-  addRow: "Thêm hàng",
-  addCol: "Thêm cột",
-  selectRow: (r: number) => `Chọn hàng ${r}`,
-  selectCol: (c: number) => `Chọn cột ${c}`,
   /** The bar that shows above chosen cells (or text highlighted in a cell), like Word's: put rows and columns in, take rows, columns or the table out. */
   tableBar: "Chỉnh bảng",
   /** The words on the bar: "Hàng", "2 hàng", "Tất cả hàng" (the label of the button is "Xóa " and these in lower case). */
