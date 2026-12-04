@@ -9,7 +9,7 @@ import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
 import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
-import { convertRange, deleteRange, formatRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
+import { convertRange, deleteRange, formatRange, frameRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
 import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
 import { caretAtPoint, extendSelection, getOffsets, rangeOffsets, readBlockRange, readDom, richOf, selectBlockRange, setOffsets } from "@/lib/rich-dom";
@@ -18,7 +18,7 @@ import { convertCaseRange, type CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import { useUi } from "@/stores/ui-store";
-import type { BlockFormat, ListStyle, Note, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, FrameColor, ListStyle, Note, NoteBlock } from "@/types/nexus";
 
 /** The look of a block of text that was formatted (the whole block: bold, italic, underline, color, alignment). */
 const formatStyle = (b: BlockFormat): CSSProperties => ({
@@ -150,7 +150,7 @@ export function useNoteBlocks(note: Note) {
     // text selected over several paragraphs (or, for code, part of one): the selection itself is what changes
     const root = editorRoot();
     const sel = root && readBlockRange(root);
-    if (sel && (isCross(sel) || kind === "code")) return applyToRange(sel, kind);
+    if (sel && (isCross(sel) || kind === "code" || (isListKind(kind) && partOfBlock(sel)))) return applyToRange(sel, kind);
     if (active !== null && current && current.k !== "table") {
       save(replaceBlock(blocks, active, toggledKind(current, kind)));
       focusAt(active, true);
@@ -160,6 +160,13 @@ export function useNoteBlocks(note: Note) {
     const block = convertBlock({ k: "p", text: fromDraft ? draft.replace(/\s+$/, "") : "" }, kind);
     insert(block, active === null ? blocks.length : Math.min(active + 1, blocks.length), fromDraft);
   };
+
+  /** A selection inside one paragraph that does not cover all of it (the lines of a long paragraph: a list or a frame is made of what is selected, not of the whole paragraph). */
+  const partOfBlock = (sel: BlockRange): boolean => {
+    const block = blocks[sel.from.i];
+    return !isCross(sel) && isFormattable(block) && (sel.from.off > 0 || sel.to.off < block.text.length);
+  };
+  const isListKind = (kind: BlockKind) => kind === "bullet" || kind === "number" || kind === "check";
 
   /**
    * The selected text made into another kind of block (lib/block-range.ts): lists take the paragraphs it touches, code takes the selected text, heading and quote change
@@ -181,7 +188,7 @@ export function useNoteBlocks(note: Note) {
     const kind: BlockKind = isBulletStyle(style) ? "bullet" : "number";
     const root = editorRoot();
     const sel = root && readBlockRange(root);
-    if (sel && isCross(sel)) return applyToRange(sel, kind, style);
+    if (sel && (isCross(sel) || partOfBlock(sel))) return applyToRange(sel, kind, style);
     if (active !== null && current && current.k !== "table") {
       save(replaceBlock(blocks, active, withListStyle(current, style)));
       focusAt(active, true);
@@ -239,6 +246,19 @@ export function useNoteBlocks(note: Note) {
    * the whole block. On the "Viết tiếp" line it makes a block of what is typed there.
    */
   const format = (key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined) => {
+    if (key === "f") {
+      // a frame goes around what is selected, not around the whole paragraph it is in (a paragraph can be a long text with line breaks)
+      const root = editorRoot();
+      const sel = root && readBlockRange(root);
+      if (sel) {
+        const res = frameRange(blocks, sel, value as FrameColor | undefined);
+        if (res.blocks.length <= BLOCKS_MAX) {
+          save(res.blocks);
+          reselect(res.range);
+        }
+        return;
+      }
+    }
     const over = crossRange();
     if (over) {
       save(formatRange(blocks, over, key, value));

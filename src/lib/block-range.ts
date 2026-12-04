@@ -124,13 +124,27 @@ export function convertRange(blocks: NoteBlock[], r: BlockRange, kind: BlockKind
       return;
     }
     if (kind === "bullet" || kind === "number" || kind === "check") {
-      const items = run.flatMap((p) => p.block.text.split("\n").map((t) => t.trim()).filter(Boolean)).slice(0, CHECK_ITEMS_MAX).map((t) => t.slice(0, CHECK_ITEM_MAX));
+      // the lines the selection touches, whole (a paragraph can be a long text with line breaks): the lines of the first and last paragraph outside them stay a paragraph before and after the list
+      const lineStart = (text: string, off: number) => text.lastIndexOf("\n", off - 1) + 1;
+      const lineEnd = (text: string, off: number) => (text.indexOf("\n", off) < 0 ? text.length : text.indexOf("\n", off));
+      const heads: TextBlock[] = [];
+      const tails: TextBlock[] = [];
+      const items = run.flatMap((part, k) => {
+        const text = part.block.text;
+        const a = k === 0 ? lineStart(text, part.s) : 0;
+        const b = k === run.length - 1 ? lineEnd(text, part.e) : text.length;
+        if (k === 0 && a > 0) heads.push(trimLines(cutAt(part.block, a)[0]));
+        if (k === run.length - 1 && b < text.length) tails.push(trimLines(cutAt(part.block, b)[1]));
+        return text.slice(a, b).split("\n").map((t) => t.trim()).filter(Boolean);
+      }).slice(0, CHECK_ITEMS_MAX).map((t) => t.slice(0, CHECK_ITEM_MAX));
       if (items.length === 0) {
         for (const p of run) out.push(p.block);
         return;
       }
+      for (const h of heads) if (h.text.trim() !== "") out.push(h);
       out.push(make(items));
       at = out.length - 1;
+      for (const t of tails) if (t.text.trim() !== "") out.push(t);
       return;
     }
     for (const p of run) {
@@ -151,4 +165,59 @@ export function convertRange(blocks: NoteBlock[], r: BlockRange, kind: BlockKind
   }
   flush(run);
   return { blocks: [...out, ...blocks.slice(r.to.i + 1)], at };
+}
+
+/** A text block cut in two at a character offset, each half keeping the format of the block and the marks of its characters. */
+const cutAt = (block: TextBlock, at: number): [TextBlock, TextBlock] => {
+  const [before, after] = splitMarks(block, at);
+  return [withMarks<TextBlock>({ ...block, text: block.text.slice(0, at) }, before), withMarks<TextBlock>({ ...block, text: block.text.slice(at) }, after)];
+};
+/** The block without the line breaks at its start and its end (what is left of a selection that began or ended on a line break). */
+const trimLines = (block: TextBlock): TextBlock => {
+  const lead = /^\n*/.exec(block.text)?.[0].length ?? 0;
+  const [, rest] = cutAt(block, lead);
+  const tail = /\n*$/.exec(rest.text)?.[0].length ?? 0;
+  return tail > 0 ? cutAt(rest, rest.text.length - tail)[0] : rest;
+};
+
+/**
+ * Puts exactly the selected text in a frame (or takes it out of one: `color` undefined), the way a frame is drawn around what was selected and not around the whole paragraph. A paragraph
+ * the selection covers only a part of is cut: the part before it and the part after it stay as they were (without the line breaks that separated them from the rest) and the selected part
+ * gets the frame; a paragraph it covers whole just gets it. The blocks between the first and the last are whole. Returns the new blocks and the framed text as a selection, to select again.
+ */
+export function frameRange(blocks: NoteBlock[], r: BlockRange, color: FrameColor | undefined): { blocks: NoteBlock[]; range: BlockRange } {
+  const out: NoteBlock[] = blocks.slice(0, r.from.i);
+  let first = -1;
+  let last = -1;
+  const framed = (b: TextBlock) => {
+    out.push(withFormat(b, "f", color) as TextBlock);
+    last = out.length - 1;
+    if (first < 0) first = last;
+  };
+  for (let i = r.from.i; i <= r.to.i && i < blocks.length; i++) {
+    const block = blocks[i];
+    if (!isFormattable(block)) {
+      out.push(block);
+      continue;
+    }
+    const s = i === r.from.i ? r.from.off : 0;
+    const e = i === r.to.i ? r.to.off : block.text.length;
+    if (s <= 0 && e >= block.text.length) {
+      framed(block);
+      continue;
+    }
+    const [head, rest] = cutAt(block, s);
+    const [mid, tail] = cutAt(rest, e - s);
+    const parts = { head: trimLines(head), mid: trimLines(mid), tail: trimLines(tail) };
+    if (parts.mid.text.trim() === "") {
+      out.push(block); // nothing but spaces selected: nothing to frame here
+      continue;
+    }
+    if (parts.head.text.trim() !== "") out.push(parts.head);
+    framed(parts.mid);
+    if (parts.tail.text.trim() !== "") out.push(parts.tail);
+  }
+  out.push(...blocks.slice(r.to.i + 1));
+  if (first < 0) return { blocks, range: r };
+  return { blocks: out, range: { from: { i: first, off: 0 }, to: { i: last, off: (out[last] as TextBlock).text.length } } };
 }
