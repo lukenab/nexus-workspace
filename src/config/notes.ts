@@ -1,3 +1,4 @@
+import type { BlockKind } from "@/lib/note-blocks";
 import type { NoteBlock, NoteCategory, NoteTemplateId } from "@/types/nexus";
 
 export const NOTE_CATEGORIES: NoteCategory[] = [
@@ -55,8 +56,17 @@ export const NOTE_MESSAGES = {
 /** The note editor: the blocks of the text. */
 export const EDITOR_COPY = {
   draftLabel: "Viết tiếp",
-  add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
-  blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<NoteBlock["k"], string>,
+  add: { p: "Đoạn", h: "Tiêu đề", check: "Việc cần làm", bullet: "Danh sách dấu chấm", number: "Danh sách đánh số", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
+  blockLabel: { p: "Đoạn văn", h: "Tiêu đề", check: "Danh sách việc cần làm", bullet: "Danh sách dấu chấm", number: "Danh sách đánh số", code: "Code", quote: "Trích dẫn", table: "Bảng" } as Record<BlockKind, string>,
+  /** The frame of code: the small label (the language), and the button that copies it. */
+  codeToText: "Đổi thành khung chữ",
+  codeLang: "Ngôn ngữ",
+  codeLangPlaceholder: "Nhãn (json, text…)",
+  copyCode: "Sao chép",
+  copiedCode: "Đã sao chép.",
+  copyFailed: "Chưa sao chép được.",
+  /** The label of one item of a list with bullets. */
+  bulletItemLabel: "Mục trong danh sách",
   itemLabel: "Việc cần làm",
   edited: "Sửa lần cuối",
   linked: "Việc liên kết",
@@ -64,6 +74,33 @@ export const EDITOR_COPY = {
 } as const;
 
 /** The toolbar of the note editor (every button is an icon, so each needs its name). */
+/** The gallery of the two list buttons of the toolbar (the arrow beside each): how the items are marked. */
+export const LIST_COPY = {
+  more: { bullet: "Kiểu dấu chấm", number: "Kiểu đánh số" },
+  /** What a style is called, and the three marks it gives to the first items (a bullet is the same one each time). */
+  style: {
+    disc: { name: "Chấm tròn đặc", sample: ["•", "•", "•"] },
+    circle: { name: "Chấm tròn rỗng", sample: ["◦", "◦", "◦"] },
+    square: { name: "Ô vuông đặc", sample: ["▪", "▪", "▪"] },
+    decimal: { name: "Số 1. 2. 3.", sample: ["1.", "2.", "3."] },
+    paren: { name: "Số 1) 2) 3)", sample: ["1)", "2)", "3)"] },
+    lower: { name: "Chữ thường a. b. c.", sample: ["a.", "b.", "c."] },
+    upper: { name: "Chữ hoa A. B. C.", sample: ["A.", "B.", "C."] },
+    lroman: { name: "La Mã thường i. ii. iii.", sample: ["i.", "ii.", "iii."] },
+    uroman: { name: "La Mã hoa I. II. III.", sample: ["I.", "II.", "III."] },
+  },
+} as const;
+
+/** The frame around text (the button of the toolbar and its colors). */
+export const FRAME_COPY = {
+  button: "Khung",
+  none: "Bỏ khung",
+  /** The arrow beside the button: the other colors. */
+  more: "Màu khung",
+  color: ["Xám", "Xanh dương", "Xanh lá", "Vàng", "Đỏ", "Tím"],
+  colorLabel: (name: string) => `Khung màu ${name.toLowerCase()}`,
+} as const;
+
 export const TOOLBAR_COPY = {
   label: "Định dạng ghi chú",
   insert: "Loại khối",
@@ -155,6 +192,12 @@ export const NOTE_ICONS = {
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
   plus: "M12 5v14M5 12h14",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  /** A box with a bar at its left: the frame around text. */
+  frame: "M4 5h16v14H4zM4 5v14M8 10h8M8 14h5",
+  /** A list with bullets. */
+  bullet: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  /** A list with numbers. */
+  number: "M10 6h11M10 12h11M10 18h11M4 4.5l1.2-.7V8M3.8 14.2c0-1 2.4-1 2.4.3 0 .9-2.3 1.6-2.4 2.5H6.4M3.8 19c.4-.4 1.1-.4 1.6-.1.5.3.5.9 0 1.2.6.3.6 1-.1 1.4-.5.3-1.2.2-1.6-.2",
   /** A paper plane: sending to other people. */
   send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z",
   /* the toolbar of the note editor */

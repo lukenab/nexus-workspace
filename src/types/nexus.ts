@@ -67,14 +67,23 @@ export type PlanTask = {
 export type Quote = { text: string };
 
 /* ===== Ghi chú ===== */
-/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify). */
-export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify" };
+/** How a block of text is shown: the whole block at once (bold, italic, underline, a color from the palette, left/center/right/justify, a frame). */
+export type BlockFormat = { b?: boolean; i?: boolean; u?: boolean; c?: string; a?: "left" | "center" | "right" | "justify"; /** The frame the block stands in: a tinted background with a bar at its left (blocks next to each other in the same frame are one frame). */ f?: FrameColor };
+/** The colors of a frame around text. */
+export type FrameColor = "gray" | "blue" | "green" | "yellow" | "red" | "purple";
 /** Part of a text formatted on its own: characters `s` up to (not including) `e`, bold / italic / underline / a color from the palette. Marks never overlap (lib/note-marks.ts). */
 export type TextMark = { s: number; e: number; b?: true; i?: true; u?: true; c?: string; /** highlight: the color behind the text */ h?: string; /** font size in pixels */ z?: number };
+/** How the items of a list are marked: a round, hollow or square bullet; `1.`, `1)`, `a.`, `A.`, `i.` or `I.`. */
+export type ListStyle = "disc" | "circle" | "square" | "decimal" | "paren" | "lower" | "upper" | "lroman" | "uroman";
 export type NoteBlock =
   | ({ k: "h" | "p" | "quote"; text: string; marks?: TextMark[] } & BlockFormat)
-  | { k: "code"; text: string }
-  | { k: "check"; items: SubTask[] }
+  /** `lang` is the small label of the frame ("json", "text"…), what the person typed there. */
+  | { k: "code"; text: string; lang?: string }
+  /**
+   * A checklist, or (with `list`) a list of plain items with a bullet or a number each, which has no boxes to tick (`done` stays false); `start` is the number the first item has
+   * (1 when left out). Older versions of the app show it as a checklist.
+   */
+  | { k: "check"; items: SubTask[]; list?: ListStyle; start?: number }
   /** `widths` are the widths of the columns in pixels once one was dragged; without them the columns share the width of the note. */
   | { k: "table"; rows: string[][]; widths?: number[]; /** formatting of the text of each cell: `marks[row][col]`, as for a paragraph */ marks?: TextMark[][][] };
 export type NoteCategory = { id: string; name: string; color: string };

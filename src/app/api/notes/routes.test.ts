@@ -171,6 +171,24 @@ describe("create", () => {
     expect(new Date(note.updatedAt).getTime()).not.toBeNaN();
     expect(await make(A, { title: "" })).toMatchObject({ title: "", blocks: [], pinned: false });
   });
+  it("keeps a list with bullets or numbers (a checklist with `list`, and `start` for numbers), and refuses a style that does not exist and a start that is not a number", async () => {
+    const blocks = [{ k: "check", list: "disc", items: [{ t: "một", done: false }, { t: "hai", done: false }] }, { k: "check", list: "paren", start: 3, items: [{ t: "ba", done: false }] }, { k: "check", items: [{ t: "việc", done: true }] }];
+    const note = await make(A, { blocks });
+    expect(note.blocks).toEqual(blocks);
+    expect((await listAll(A)).find((n) => n.id === note.id)?.blocks).toEqual(blocks);
+    as(A);
+    expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "star", items: [] }] }))).status).toBe(422);
+    expect((await POST(req("POST", { title: "x", blocks: [{ k: "check", list: "decimal", start: "3", items: [] }] }))).status).toBe(422);
+  });
+  it("keeps the frame of a block of text and a label on code, and refuses a frame color or a label that does not fit", async () => {
+    const blocks = [{ k: "p", text: "Trong khung", f: "blue" }, { k: "h", text: "Tiêu đề", f: "gray" }, { k: "quote", text: "Trích", f: "purple" }, { k: "code", text: '{ "a": 1 }', lang: "json" }];
+    const note = await make(A, { blocks });
+    expect(note.blocks).toEqual(blocks);
+    as(A);
+    const bad = (b: unknown) => POST(req("POST", { title: "x", blocks: [b] }));
+    expect((await bad({ k: "p", text: "x", f: "pink" })).status).toBe(422);
+    expect((await bad({ k: "code", text: "x", lang: "x".repeat(31) })).status).toBe(422);
+  });
   it("keeps the source of an email saved from the mailbox", async () => {
     expect((await make(A, { source: "gmail", title: "Mail" })).source).toBe("gmail");
   });
