@@ -4,6 +4,7 @@ import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { ArriveEffect } from "@/components/shell/arrive-effect";
 import { MusicDriver } from "@/components/providers/music-driver";
 import { PomodoroDriver } from "@/components/providers/pomodoro-driver";
+import { ReminderDriver } from "@/components/providers/reminder-driver";
 import { StreakDriver } from "@/components/providers/streak-driver";
 import { FocusView } from "@/components/relax/focus-view";
 import { ScenicOverlay } from "@/components/shell/scenic-overlay";
@@ -109,6 +110,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
       <ArriveEffect />
       <PomodoroDriver />
       <StreakDriver />
+      <ReminderDriver />
       <StreakBreakDialog />
       <MusicDriver />
     </div>

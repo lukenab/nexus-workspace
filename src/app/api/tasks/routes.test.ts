@@ -168,6 +168,21 @@ describe("change", () => {
     expect(next).toMatchObject({ status: "doing", note: "ghi chú", title: "Việc", subs: [{ t: "x", done: true }] });
     expect(new Date(next.updatedAt).getTime()).toBeGreaterThan(new Date(task.updatedAt).getTime());
   });
+  it("keeps when to remind (null = the default, -1 = never, 0 = at the time, up to a week before) and refuses what does not fit", async () => {
+    const task = await make(A, { date: "2026-12-10", time: "14:00" });
+    expect((task as Task & { remind?: number | null }).remind).toBeNull();
+    as(A);
+    for (const remind of [0, 15, 1440, -1, null]) {
+      const res = await PATCH(req("PATCH", { remind }), ctx(task.id));
+      expect(res.status).toBe(200);
+      expect(((await json(res)).task as { remind: number | null }).remind).toBe(remind);
+    }
+    expect(((await make(A, { remind: 30 })) as Task & { remind?: number | null }).remind).toBe(30);
+    for (const bad of [-2, 10_081, 1.5, "15"]) {
+      expect((await PATCH(req("PATCH", { remind: bad }), ctx(task.id))).status).toBe(422);
+      expect((await POST(req("POST", { remind: bad }))).status).toBe(422);
+    }
+  });
   it("stamps doneAt when a task becomes Xong, keeps it while it stays Xong, clears it when it is reopened, and lets the browser say when", async () => {
     const task = await make(A);
     expect(task.doneAt).toBeNull();
@@ -322,4 +337,25 @@ describe("importing the owner's tasks", () => {
     expect((await importRoute(req("POST", { tasks: "nope" }, "https://nexus.test/api/tasks/import"))).status).toBe(422);
     expect((await importRoute(req("POST", { tasks: [item("p1", { status: "x" })] }, "https://nexus.test/api/tasks/import"))).status).toBe(422);
   });
+});
+
+describe("migration 0046", () => {
+  it("is undone by the rollback script, which can be run twice, and the column is checked", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { drizzle } = await import("drizzle-orm/pglite");
+    const { migrate } = await import("drizzle-orm/pglite/migrator");
+    const { sql } = await import("drizzle-orm");
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const state = async () => (await db.execute(sql`select (select count(*)::int from information_schema.columns where table_name = 'plan_tasks' and column_name = 'remind_min') as col, (select count(*)::int from pg_constraint where conname = 'plan_tasks_remind_check') as chk`)).rows[0] as { col: number; chk: number };
+    expect(await state()).toEqual({ col: 1, chk: 1 });
+    const down = fs.readFileSync(path.join(process.cwd(), "drizzle", "rollback", "0046_task_remind.down.sql"), "utf8");
+    await client.exec(down);
+    await client.exec(down);
+    expect(await state()).toEqual({ col: 0, chk: 0 });
+    await client.close();
+  }, 60_000);
 });

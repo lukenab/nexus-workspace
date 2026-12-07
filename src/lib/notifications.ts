@@ -2,7 +2,6 @@ import {
   NOTICE_GROUPS,
   NOTICE_HABITS_FROM_HOUR,
   NOTICE_MILESTONES,
-  NOTICE_SOON_MINUTES,
   NOTICE_STORAGE_QUOTA_BYTES,
   NOTICE_STORAGE_WARN,
   NOTICE_STREAK_RISK_FROM_HOUR,
@@ -12,6 +11,7 @@ import {
 } from "@/config/notifications";
 import { durationText } from "@/lib/review";
 import { toYmd } from "@/lib/plan-date";
+import { REMIND_SNOOZE_MAX, reminderTitle, type Reminder } from "@/lib/reminders";
 import type { PlanTask } from "@/types/nexus";
 
 /**
@@ -30,6 +30,8 @@ export type Notice = {
   href?: string;
   /** Or what it does instead of going anywhere. */
   act?: "restoreStreak";
+  /** A reminder of a task (lib/reminders.ts): the bell gives it buttons to open it, tick it and put it off. */
+  reminder?: { taskId: string; canSnooze: boolean };
 };
 
 export type NoticeInput = {
@@ -38,6 +40,8 @@ export type NoticeInput = {
   today: string;
   /** Tasks in use. */
   tasks: PlanTask[];
+  /** The reminders showing now (lib/reminders.ts `activeReminders`). */
+  reminders?: Reminder[];
   streak: { count: number; lastCountedDay: string | null; pending: boolean; restoresLeft: number };
   habits: { done: number; total: number };
   dueCards: number;
@@ -51,19 +55,6 @@ export type NoticeInput = {
 const GROUP_ORDER = NOTICE_GROUPS.map((g) => g.id);
 
 const plural = (n: number, noun: string) => `${n} ${noun}`;
-
-/** Open tasks due in the next hour (today, with a time): the soonest first. */
-function dueSoon(tasks: PlanTask[], now: Date): PlanTask[] {
-  const today = toYmd(now);
-  const limit = now.getTime() + NOTICE_SOON_MINUTES * 60_000;
-  return tasks
-    .filter((t) => t.status !== "done" && t.date === today && t.time !== "")
-    .filter((t) => {
-      const at = new Date(`${t.date}T${t.time}`).getTime();
-      return at >= now.getTime() && at <= limit;
-    })
-    .sort((a, b) => a.time.localeCompare(b.time));
-}
 
 export function buildNotices(input: NoticeInput): Notice[] {
   const { now, today, tasks, streak, habits } = input;
@@ -80,8 +71,9 @@ export function buildNotices(input: NoticeInput): Notice[] {
     add({ id: `overdue:${today}`, group: "tasks", tier: "action", title: `${plural(overdue.length, "việc")} quá hạn`, body: `Cũ nhất: “${first.title || "Việc chưa đặt tên"}”.`, href: "/plan" });
   }
   if (dueToday.length > 0) add({ id: `due-today:${today}`, group: "tasks", tier: "action", title: `${plural(dueToday.length, "việc")} đến hạn hôm nay`, href: "/today" });
-  for (const t of dueSoon(tasks, now).slice(0, 3)) {
-    add({ id: `soon:${t.id}:${today}`, group: "tasks", tier: "action", title: `“${t.title || "Việc chưa đặt tên"}” đến hạn lúc ${t.time}`, href: `/plan?task=${encodeURIComponent(t.id)}` });
+  // the reminders of tasks, one line each (they were asked for by the person or are the default; they come at their moment, not before)
+  for (const r of input.reminders ?? []) {
+    add({ id: r.id, group: "tasks", tier: "action", title: reminderTitle(r, now), href: `/plan?task=${encodeURIComponent(r.taskId)}`, reminder: { taskId: r.taskId, canSnooze: r.snoozes < REMIND_SNOOZE_MAX } });
   }
 
   /* ---- Chuỗi lửa ---- */

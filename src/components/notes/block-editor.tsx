@@ -8,8 +8,8 @@ import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
-import { convertRange, deleteRange, formatRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, unmarkItem, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
+import { convertRange, deleteRange, formatRange, frameRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
 import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
 import { caretAtPoint, extendSelection, getOffsets, rangeOffsets, readBlockRange, readDom, richOf, selectBlockRange, setOffsets } from "@/lib/rich-dom";
@@ -18,7 +18,7 @@ import { convertCaseRange, type CaseMode } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
 import { useUi } from "@/stores/ui-store";
-import type { BlockFormat, ListStyle, Note, NoteBlock } from "@/types/nexus";
+import type { BlockFormat, FrameColor, ListStyle, Note, NoteBlock } from "@/types/nexus";
 
 /** The look of a block of text that was formatted (the whole block: bold, italic, underline, color, alignment). */
 const formatStyle = (b: BlockFormat): CSSProperties => ({
@@ -150,7 +150,7 @@ export function useNoteBlocks(note: Note) {
     // text selected over several paragraphs (or, for code, part of one): the selection itself is what changes
     const root = editorRoot();
     const sel = root && readBlockRange(root);
-    if (sel && (isCross(sel) || kind === "code")) return applyToRange(sel, kind);
+    if (sel && (isCross(sel) || kind === "code" || (isListKind(kind) && partOfBlock(sel)))) return applyToRange(sel, kind);
     if (active !== null && current && current.k !== "table") {
       save(replaceBlock(blocks, active, toggledKind(current, kind)));
       focusAt(active, true);
@@ -160,6 +160,13 @@ export function useNoteBlocks(note: Note) {
     const block = convertBlock({ k: "p", text: fromDraft ? draft.replace(/\s+$/, "") : "" }, kind);
     insert(block, active === null ? blocks.length : Math.min(active + 1, blocks.length), fromDraft);
   };
+
+  /** A selection inside one paragraph that does not cover all of it (the lines of a long paragraph: a list or a frame is made of what is selected, not of the whole paragraph). */
+  const partOfBlock = (sel: BlockRange): boolean => {
+    const block = blocks[sel.from.i];
+    return !isCross(sel) && isFormattable(block) && (sel.from.off > 0 || sel.to.off < block.text.length);
+  };
+  const isListKind = (kind: BlockKind) => kind === "bullet" || kind === "number" || kind === "check";
 
   /**
    * The selected text made into another kind of block (lib/block-range.ts): lists take the paragraphs it touches, code takes the selected text, heading and quote change
@@ -181,7 +188,7 @@ export function useNoteBlocks(note: Note) {
     const kind: BlockKind = isBulletStyle(style) ? "bullet" : "number";
     const root = editorRoot();
     const sel = root && readBlockRange(root);
-    if (sel && isCross(sel)) return applyToRange(sel, kind, style);
+    if (sel && (isCross(sel) || partOfBlock(sel))) return applyToRange(sel, kind, style);
     if (active !== null && current && current.k !== "table") {
       save(replaceBlock(blocks, active, withListStyle(current, style)));
       focusAt(active, true);
@@ -239,6 +246,19 @@ export function useNoteBlocks(note: Note) {
    * the whole block. On the "Viết tiếp" line it makes a block of what is typed there.
    */
   const format = (key: keyof BlockFormat | "h" | "z", value: BlockFormat[keyof BlockFormat] | number | undefined) => {
+    if (key === "f") {
+      // a frame goes around what is selected, not around the whole paragraph it is in (a paragraph can be a long text with line breaks)
+      const root = editorRoot();
+      const sel = root && readBlockRange(root);
+      if (sel) {
+        const res = frameRange(blocks, sel, value as FrameColor | undefined);
+        if (res.blocks.length <= BLOCKS_MAX) {
+          save(res.blocks);
+          reselect(res.range);
+        }
+        return;
+      }
+    }
     const over = crossRange();
     if (over) {
       save(formatRange(blocks, over, key, value));
@@ -625,6 +645,14 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
     placeCaret(target, at.x, up ? "last" : "first");
   };
 
+  /** Backspace at the start of an item of a list with bullets or numbers: the item becomes a paragraph where it stands (lib/note-blocks.ts `unmarkItem`), with the caret at its start. */
+  const unmark = (i: number, item: number) => {
+    const made = unmarkItem(blocks[i], item);
+    if (!made || blocks.length - 1 + made.blocks.length > BLOCKS_MAX) return;
+    setBlocks([...blocks.slice(0, i), ...made.blocks, ...blocks.slice(i + 1)]);
+    focusAt(i + made.paragraph, false, 0);
+  };
+
   /** Enter: cuts the paragraph at the caret; on an empty paragraph that stands in a frame it leaves the frame instead (as Enter on an empty item leaves a list). */
   const enter = (i: number, s: number, e: number) => {
     const block = blocks[i];
@@ -697,7 +725,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           }}
         >
           {block.k === "check" ? (
-            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} />
+            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} onUnmark={(item) => unmark(i, item)} />
           ) : block.k === "table" ? (
             <TableBlock
               value={{ rows: block.rows, widths: block.widths, marks: block.marks }}
@@ -821,13 +849,13 @@ function CodeFrame({ block, onToText, onChange, onKeyDown, onBlur }: { block: Ex
   );
 }
 
-type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void };
+type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void; onUnmark: (item: number) => void };
 
 /**
  * A checklist: items are ticked with the box, written in place, added with Enter and removed with Backspace on an empty one (the last one takes the list with it).
  * With `list` it is a list with a bullet or a number (in the style of the list) in place of each box, and nothing to tick.
  */
-function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
+function CheckBlock({ block, onChange, onRemove, onExit, onUnmark }: CheckProps) {
   const { items } = block;
   const list = useRef<HTMLUListElement>(null);
   const focusField = useFocusField(list);
@@ -840,10 +868,17 @@ function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (text.trim() === "" && i === items.length - 1) return items.length === 1 ? onRemove() : onExit(items.filter((_, j) => j !== i));
+      // Enter on an empty last item leaves the list; but a list that has only one empty item (just started with "1. ") goes on with the next number, as the person asked for one, and
+      // Backspace is how the mark is taken off it
+      const justStarted = block.list !== undefined && items.length === 1;
+      if (text.trim() === "" && i === items.length - 1 && !justStarted) return items.length === 1 ? onRemove() : onExit(items.filter((_, j) => j !== i));
       if (items.length >= CHECK_ITEMS_MAX) return;
       set([...items.slice(0, i + 1), { t: "", done: false }, ...items.slice(i + 1)]);
       focusField(i + 1);
+    } else if (e.key === "Backspace" && block.list && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) {
+      // at the start of an item of a list with bullets or numbers (empty or not): the mark goes and the item is a paragraph where it is, not a jump to the line above
+      e.preventDefault();
+      onUnmark(i);
     } else if (e.key === "Backspace" && text === "") {
       e.preventDefault();
       if (items.length === 1) return onRemove();

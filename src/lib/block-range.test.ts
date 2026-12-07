@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertRange, deleteRange, formatRange, isCross, partsOf, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, type BlockRange } from "@/lib/block-range";
+import { convertRange, deleteRange, formatRange, frameRange, isCross, partsOf, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, type BlockRange } from "@/lib/block-range";
 import { listBlock } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
@@ -139,5 +139,72 @@ describe("frames around text", () => {
   it("is kept when a block of text turns into another (heading, quote)", () => {
     const res = convertRange([p("a", { f: "yellow" })], range(0, 0, 0, 1), "quote", (items) => listBlock(items, "disc"));
     expect(res.blocks).toEqual([{ k: "quote", text: "a", f: "yellow" }]);
+  });
+});
+
+describe("a frame around exactly what is selected", () => {
+  const text = "Template:\n\nS1 a\nS1 b\n\nS2 a";
+  const frame = (b: NoteBlock) => (b as { f?: string }).f;
+
+  it("cuts a long paragraph (with line breaks) so that only the selected lines are in the frame, and leaves the lines before as they were", () => {
+    const start = text.indexOf("S1 a");
+    const res = frameRange([p(text)], range(0, start, 0, text.length), "gray");
+    expect(res.blocks).toEqual([p("Template:"), p("S1 a\nS1 b\n\nS2 a", { f: "gray" })]);
+    expect(res.range).toEqual(range(1, 0, 1, "S1 a\nS1 b\n\nS2 a".length));
+  });
+
+  it("cuts it in three when the selection is in the middle, and the parts around it stay plain (and lose the line breaks that separated them)", () => {
+    const res = frameRange([p("A\nB\nC\nD")], range(0, 2, 0, 5), "blue");
+    expect(res.blocks).toEqual([p("A"), p("B\nC", { f: "blue" }), p("D")]);
+    expect(res.range).toEqual(range(1, 0, 1, 3));
+  });
+
+  it("a paragraph covered whole just gets the frame, with nothing cut", () => {
+    expect(frameRange([p("abc"), p("def")], range(0, 0, 1, 3), "green").blocks).toEqual([p("abc", { f: "green" }), p("def", { f: "green" })]);
+  });
+
+  it("over several paragraphs only the first and the last are cut, the ones between are whole", () => {
+    const res = frameRange([p("a1\na2"), p("b"), p("c1\nc2")], range(0, 3, 2, 2), "red");
+    expect(res.blocks).toEqual([p("a1"), p("a2", { f: "red" }), p("b", { f: "red" }), p("c1", { f: "red" }), p("c2")]);
+    expect(res.range).toEqual(range(1, 0, 3, 2));
+  });
+
+  it("keeps the marks of the text it cuts", () => {
+    const res = frameRange([p("ab\ncd\nef", { marks: [{ s: 3, e: 5, b: true }] })], range(0, 3, 0, 5), "gray");
+    expect(res.blocks).toEqual([p("ab"), p("cd", { f: "gray", marks: [{ s: 0, e: 2, b: true }] }), p("ef")]);
+  });
+
+  it("takes only the selected part out of a frame, the rest stays in it", () => {
+    const res = frameRange([p("A\nB\nC", { f: "blue" })], range(0, 2, 0, 3), undefined);
+    expect(res.blocks).toEqual([p("A", { f: "blue" }), p("B"), p("C", { f: "blue" })]);
+    expect(frame(res.blocks[1])).toBeUndefined();
+    expect(frame(res.blocks[0])).toBe("blue");
+  });
+
+  it("changes nothing when only spaces are selected", () => {
+    const blocks = [p("ab  cd")];
+    expect(frameRange(blocks, range(0, 2, 0, 4), "gray").blocks).toEqual(blocks);
+  });
+
+  it("leaves a block that is not text where it is", () => {
+    const blocks: NoteBlock[] = [p("a"), { k: "code", text: "x" }, p("b")];
+    expect(frameRange(blocks, range(0, 0, 2, 1), "gray").blocks).toEqual([p("a", { f: "gray" }), { k: "code", text: "x" }, p("b", { f: "gray" })]);
+  });
+});
+
+describe("a list from some lines of a long paragraph", () => {
+  const make = (items: string[]) => listBlock(items, "decimal");
+  const text = "Trước\nMột\nHai\nBa\nSau";
+
+  it("takes the lines the selection touches, whole, and leaves the lines before and after as paragraphs", () => {
+    const from = text.indexOf("ai"); // in the middle of "Hai"
+    const to = text.indexOf("a\nSau"); // in the middle of "Ba"
+    const res = convertRange([p(text)], range(0, from, 0, to), "number", make);
+    expect(res.blocks).toEqual([p("Trước\nMột"), listBlock(["Hai", "Ba"], "decimal"), p("Sau")]);
+    expect(res.at).toBe(1);
+  });
+
+  it("a selection that starts on the first line and ends on the last turns the paragraph into the list, nothing left around", () => {
+    expect(convertRange([p("Một\nHai")], range(0, 1, 0, 6), "number", make).blocks).toEqual([listBlock(["Một", "Hai"], "decimal")]);
   });
 });

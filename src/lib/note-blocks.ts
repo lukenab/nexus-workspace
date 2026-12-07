@@ -239,3 +239,20 @@ export const BLOCK_TEXT_MAX = 20_000;
 export const CHECK_ITEM_MAX = 300;
 export const CHECK_ITEMS_MAX = 200;
 export const BLOCKS_MAX = 500;
+
+/**
+ * Backspace at the start of an item of a list with bullets or numbers (an empty one too) takes its mark away, as Word does: the item becomes a paragraph where it stands, the
+ * items before it stay a list and the items after it are a list that goes on from the number it would have had. Returns the blocks that replace the list and the index (inside them)
+ * of the new paragraph; null when this is not a list with marks (a checklist keeps its own Backspace).
+ */
+export function unmarkItem(block: NoteBlock, item: number): { blocks: NoteBlock[]; paragraph: number } | null {
+  if (block.k !== "check" || !block.list || !block.items[item]) return null;
+  const before = block.items.slice(0, item);
+  const after = block.items.slice(item + 1);
+  const out: NoteBlock[] = [];
+  if (before.length > 0) out.push({ ...block, items: before });
+  const paragraph = out.length;
+  out.push({ k: "p", text: block.items[item].t });
+  if (after.length > 0) out.push(listBlock(after.map((it) => it.t), block.list, (block.start ?? 1) + item));
+  return { blocks: out, paragraph };
+}

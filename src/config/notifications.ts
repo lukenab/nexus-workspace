@@ -25,6 +25,11 @@ export const NOTICE_COPY = {
   markAll: "Đánh dấu đã đọc",
   settings: "Cài đặt thông báo",
   review: "Xem nhìn lại",
+  /** The buttons under a reminder of a task. */
+  taskDone: "Xong",
+  snooze: (minutes: number) => `Nhắc lại sau ${minutes} phút`,
+  snoozed: (at: string) => `Sẽ nhắc lại lúc ${at}.`,
+  taskTicked: "Đã đánh dấu xong.",
 } as const;
 
 /** After these hours of the day the reminders that depend on the day running out start. */
@@ -32,8 +37,6 @@ export const NOTICE_HABITS_FROM_HOUR = 19;
 export const NOTICE_STREAK_RISK_FROM_HOUR = 20;
 /** The "Tổng kết tuần" is offered from this hour on Sunday and until noon on Monday. */
 export const NOTICE_WEEK_FROM_HOUR = 18;
-/** A task with a time is "sắp đến giờ" this many minutes before it. */
-export const NOTICE_SOON_MINUTES = 60;
 /** Streak lengths that get a notice. */
 export const NOTICE_MILESTONES = [7, 30, 100, 365] as const;
 /** Documents: warn from this share of the quota (200 MB). */

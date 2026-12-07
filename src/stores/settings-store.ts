@@ -15,9 +15,21 @@ export type SettingsState = {
   veil: number;
   /** Scene blur in px 0–12. */
   blur: number;
+  /** The hour of the morning summary, and of a reminder for a task with only a date: 'HH:MM'. */
   remindAt: string;
+  /** Minutes before the time of a task that does not say otherwise (0 = at the time). */
   remindBefore: number;
   chime: boolean;
+  /** Remind about tasks at their time (the bell, a toast and a sound; see lib/reminders.ts). */
+  remindOn: boolean;
+  /** Also a notice of the system (the browser's), when the person has allowed it; asked for only when this is switched on. */
+  desktopNotify: boolean;
+  /** No sound, toast or notice of the system between these hours (the bell still shows everything). */
+  quietOn: boolean;
+  quietFrom: string;
+  quietTo: string;
+  /** One notice in the morning, at `remindAt`, with how many tasks are due today. */
+  digestOn: boolean;
 };
 
 type SettingsActions = {
@@ -34,6 +46,12 @@ export const DEFAULT_SETTINGS: SettingsState = {
   remindAt: "07:00",
   remindBefore: 15,
   chime: true,
+  remindOn: true,
+  desktopNotify: false,
+  quietOn: true,
+  quietFrom: "22:00",
+  quietTo: "07:00",
+  digestOn: true,
 };
 
 export const useSettings = create<SettingsState & SettingsActions>()(
@@ -58,6 +76,12 @@ export const useSettings = create<SettingsState & SettingsActions>()(
         remindAt: s.remindAt,
         remindBefore: s.remindBefore,
         chime: s.chime,
+        remindOn: s.remindOn,
+        desktopNotify: s.desktopNotify,
+        quietOn: s.quietOn,
+        quietFrom: s.quietFrom,
+        quietTo: s.quietTo,
+        digestOn: s.digestOn,
       }),
       merge: (persisted, current) => {
         // `sounds` (the four ambient sliders of the preview) was dropped: an old saved copy is ignored
