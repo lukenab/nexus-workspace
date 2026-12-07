@@ -10,7 +10,20 @@ export const TASK_GROUPS: { k: TaskGroup; t: string }[] = [
 
 
 export const REMIND_TIMES = ["06:30", "07:00", "08:00", "09:00"];
-export const REMIND_BEFORE = [0, 5, 15, 30, 60];
+/** The quick choices of "Nhắc trước" in Cài đặt (minutes); anything else is set with "Tùy chỉnh" (a whole number of minutes, hours or days, up to a week). */
+export const REMIND_QUICK = [0, 15, 30];
+export const REMIND_SPAN_COPY = {
+  custom: "Tùy chỉnh",
+  number: "Số",
+  unit: "Đơn vị",
+  apply: "Áp dụng",
+  errors: {
+    empty: "Hãy nhập một số.",
+    whole: "Chỉ nhập số nguyên, ví dụ 45.",
+    min: "Ít nhất 1.",
+    max: "Nhắc trước tối đa 7 ngày.",
+  },
+} as const;
 /** The hours of the quiet hours: when they start (evening) and when they end (morning). */
 export const QUIET_FROM_TIMES = ["20:00", "21:00", "22:00", "23:00"];
 export const QUIET_TO_TIMES = ["06:00", "07:00", "08:00", "09:00"];
