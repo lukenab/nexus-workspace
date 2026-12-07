@@ -32,11 +32,16 @@ describe("Việc", () => {
     expect(n.find((x) => x.id === "overdue:2026-11-25")).toMatchObject({ title: "2 việc quá hạn", body: "Cũ nhất: “Việc a”.", tier: "action", href: "/plan" });
     expect(n.find((x) => x.id === "due-today:2026-11-25")).toMatchObject({ title: "1 việc đến hạn hôm nay" });
   });
-  it("warns about a task with a time in the next hour, not before now or later than an hour", () => {
-    const tasks = [task("a", { date: "2026-11-25", time: "10:30" }), task("b", { date: "2026-11-25", time: "09:59" }), task("c", { date: "2026-11-25", time: "11:01" }), task("d", { date: "2026-11-25", time: "10:45", status: "done" })];
-    const soon = buildNotices(base({ tasks })).filter((x) => x.id.startsWith("soon:"));
-    expect(soon.map((x) => x.title)).toEqual(["“Việc a” đến hạn lúc 10:30"]);
-    expect(soon[0].href).toBe("/plan?task=a");
+  it("shows the reminders that are showing, one line each, with the task to open and whether it may be put off again", () => {
+    const reminders = [
+      { id: "rem:a:2026-11-25T10:30:15", taskId: "a", title: "Việc a", at: new Date(2026, 10, 25, 10, 30).getTime(), hasTime: true, minutes: 15, due: new Date(2026, 10, 25, 10, 15).getTime(), snoozes: 0 },
+      { id: "rem:b:2026-11-25T10:20:15", taskId: "b", title: "Việc b", at: new Date(2026, 10, 25, 10, 20).getTime(), hasTime: true, minutes: 15, due: new Date(2026, 10, 25, 10, 5).getTime(), snoozes: 3 },
+    ];
+    const rem = buildNotices(base({ reminders })).filter((x) => x.id.startsWith("rem:"));
+    expect(rem.map((x) => x.title)).toEqual(["“Việc a” lúc 10:30 · còn 30 phút", "“Việc b” lúc 10:20 · còn 20 phút"]);
+    expect(rem[0]).toMatchObject({ tier: "action", group: "tasks", href: "/plan?task=a", reminder: { taskId: "a", canSnooze: true } });
+    expect(rem[1].reminder).toEqual({ taskId: "b", canSnooze: false }); // put off three times already
+    expect(buildNotices(base())).toEqual([]);
   });
 });
 

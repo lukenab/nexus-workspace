@@ -6,13 +6,16 @@ import { Icon } from "@/components/icon";
 import { DAY_COPY } from "@/config/day-summary";
 import { ICONS } from "@/config/icons";
 import { SharesSection } from "@/components/shell/shares-section";
+import { Button } from "@/components/ui/button";
 import { NOTICE_COPY, NOTICE_GROUPS } from "@/config/notifications";
 import type { Bell } from "@/hooks/use-notices";
 import type { Incoming } from "@/lib/shares-api";
 import type { DaySummary } from "@/lib/day-summary";
 import type { Notice } from "@/lib/notifications";
+import { REMIND_SNOOZE_MIN } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/stores/notifications-store";
+import { usePlan } from "@/stores/plan-store";
 import { useStreak } from "@/stores/streak-store";
 import { useUi } from "@/stores/ui-store";
 
@@ -78,6 +81,44 @@ function NoticeRow({ notice, unread, onOpen }: { notice: Notice; unread: boolean
     </>
   );
   const cls = "flex w-full items-start gap-3 rounded-[12px] px-2.5 py-2.5 text-left text-ink no-underline";
+  if (notice.href && notice.reminder) {
+    // a reminder of a task: open it, tick it, or put it off for ten minutes (up to three times)
+    const { taskId, canSnooze } = notice.reminder;
+    return (
+      <div className="rounded-[12px] hover:bg-hover">
+        <Link href={notice.href} onClick={() => onOpen(notice)} className={cn(cls, "pb-1.5")}>
+          {body}
+        </Link>
+        <div className="flex flex-wrap gap-2 pr-2.5 pb-2.5 pl-[3.75rem]">
+          <Button
+            size="sm"
+            className="px-3"
+            onClick={() => {
+              usePlan.getState().setStatus(taskId, "done");
+              useNotifications.getState().markRead([notice.id]);
+              useUi.getState().notify(NOTICE_COPY.taskTicked);
+            }}
+          >
+            {NOTICE_COPY.taskDone}
+          </Button>
+          {canSnooze && (
+            <Button
+              size="sm"
+              className="px-3"
+              onClick={() => {
+                const until = Date.now() + REMIND_SNOOZE_MIN * 60_000;
+                useNotifications.getState().snooze(notice.id, until);
+                const d = new Date(until);
+                useUi.getState().notify(NOTICE_COPY.snoozed(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`));
+              }}
+            >
+              {NOTICE_COPY.snooze(REMIND_SNOOZE_MIN)}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (notice.href) {
     return (
       <Link href={notice.href} onClick={() => onOpen(notice)} className={cn(cls, "hover:bg-hover")}>
@@ -85,14 +126,12 @@ function NoticeRow({ notice, unread, onOpen }: { notice: Notice; unread: boolean
       </Link>
     );
   }
-  if (notice.act) {
-    return (
-      <button type="button" onClick={() => onOpen(notice)} className={cn(cls, "cursor-pointer border-0 bg-transparent font-[inherit] hover:bg-hover")}>
-        {body}
-      </button>
-    );
-  }
-  return <div className={cls}>{body}</div>;
+  // a notice that goes nowhere is read with a click on it (the number on the bell goes down), and the panel stays open
+  return (
+    <button type="button" onClick={() => onOpen(notice)} className={cn(cls, "cursor-pointer border-0 bg-transparent font-[inherit] hover:bg-hover")}>
+      {body}
+    </button>
+  );
 }
 
 /** The content of the bell: the sum-up of today, then what needs doing, then the rest. */
@@ -105,7 +144,7 @@ export function NotificationsPanel({ bell, shares = [], onLeave }: { bell: Bell;
   const open = (n: Notice) => {
     markRead([n.id]);
     if (n.act === "restoreStreak") useStreak.getState().openBreakDialog();
-    onLeave();
+    if (n.href || n.act) onLeave();
   };
 
   const section = (heading: string, items: Notice[]) =>

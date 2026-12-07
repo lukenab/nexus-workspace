@@ -122,6 +122,8 @@ export const planTasks = pgTable(
     dueDate: date("due_date", { mode: "string" }),
     /** 'HH:MM' or '' */
     dueTime: text("due_time").notNull().default(""),
+    /** When to remind, in minutes before the time of the task: null = the person's default, -1 = never, 0 = at the time. */
+    remindMin: integer("remind_min"),
     note: text("note").notNull().default(""),
     starred: boolean("starred").notNull().default(false),
     position: integer("position").notNull().default(0),
@@ -144,6 +146,7 @@ export const planTasks = pgTable(
     index("plan_tasks_user_due_idx").on(t.userId, t.dueDate),
     check("plan_tasks_status_check", sql`${t.status} in ('todo', 'doing', 'done')`),
     check("plan_tasks_prio_check", sql`${t.prio} in ('high', 'mid', 'low')`),
+    check("plan_tasks_remind_check", sql`${t.remindMin} is null or (${t.remindMin} >= -1 and ${t.remindMin} <= 10080)`),
   ],
 );
 

@@ -9,17 +9,15 @@ import { NOTICE_COPY } from "@/config/notifications";
 import { useBell } from "@/hooks/use-notices";
 import { useIncomingShares } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
-import { useNotifications } from "@/stores/notifications-store";
 
 /**
  * Top-bar bell: a round button like the theme toggle next to it (the flame is a readout, so it has no border). A badge with the number of what is unread (the same number as "N mới"
  * in the panel, "9+" from ten) sits on its corner: red when something unread needs doing something (or was sent to the person), in the color of the app when it is only information,
- * so information does not look urgent. The panel it opens lists everything, and what was in it counts as read once it is closed.
+ * so information does not look urgent. The panel it opens lists everything; opening or closing it reads nothing: a notice is read when it is opened (clicked) and all of them with "Đánh dấu đã đọc", so the number stays until the person has dealt with them.
  */
 export function NotificationsButton() {
   const bell = useBell();
   const shares = useIncomingShares();
-  const markRead = useNotifications((s) => s.markRead);
   const [open, setOpen] = useState(false);
 
   // Keeps the bar from shifting when the saved data arrives.
@@ -30,14 +28,7 @@ export function NotificationsButton() {
   const label = unread > 0 ? `${NOTICE_COPY.button}, ${unread} chưa đọc` : NOTICE_COPY.button;
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        // Looking at the panel is reading it: the dot goes out when it closes, not while it is being read.
-        if (!next) markRead(bell.notices.map((n) => n.id));
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-haspopup="dialog"
         aria-label={label}

@@ -1,0 +1,2 @@
+ALTER TABLE "plan_tasks" ADD COLUMN "remind_min" integer;--> statement-breakpoint
+ALTER TABLE "plan_tasks" ADD CONSTRAINT "plan_tasks_remind_check" CHECK ("plan_tasks"."remind_min" is null or ("plan_tasks"."remind_min" >= -1 and "plan_tasks"."remind_min" <= 10080));

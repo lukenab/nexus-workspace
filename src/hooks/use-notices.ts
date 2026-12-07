@@ -6,11 +6,13 @@ import { RESTORES_PER_MONTH } from "@/config/streak";
 import { useDaySummary } from "@/hooks/use-day-summary";
 import { useHabitsToday } from "@/hooks/use-habits-view";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useReminderSettings } from "@/hooks/use-reminder-settings";
 import { useNowMinute } from "@/hooks/use-now";
 import { useReviewData } from "@/hooks/use-review";
 import { live } from "@/lib/archive";
 import { dueIn, learnDay } from "@/lib/learn";
 import { buildNotices, unreadActions, unreadAll, visibleNotices, type Notice } from "@/lib/notifications";
+import { activeReminders } from "@/lib/reminders";
 import { buildReview, periodOf, reviewSentence, shiftAnchor } from "@/lib/review";
 import { addDays } from "@/lib/streak";
 import { anyUnsynced } from "@/lib/unsynced";
@@ -54,6 +56,9 @@ export function useBell(): Bell | null {
   const gmailWaiting = useGmail((s) => s.inbox.length);
   const read = useNotifications((s) => s.read);
   const off = useNotifications((s) => s.off);
+  const snoozedUntil = useNotifications((s) => s.snoozedUntil);
+  const snoozes = useNotifications((s) => s.snoozes);
+  const remindSettings = useReminderSettings();
   const minute = useNowMinute();
   const hydrated = usePersistedHydrated();
   const summary = useDaySummary();
@@ -87,10 +92,12 @@ export function useBell(): Bell | null {
     }
 
     const todayDay = learnDay(minute);
+    const openTasks = live(allTasks);
     const all = buildNotices({
       now: minute,
       today,
-      tasks: live(allTasks),
+      tasks: openTasks,
+      reminders: activeReminders(openTasks, minute, remindSettings, { snoozedUntil, snoozes }),
       streak: { count: streakCount, lastCountedDay, pending, restoresLeft: RESTORES_PER_MONTH - (restoreMonth === month ? restoreUsed : 0) },
       habits,
       dueCards: live(decks).reduce((n, d) => n + dueIn(d, todayDay), 0),
@@ -101,5 +108,5 @@ export function useBell(): Bell | null {
     });
     const notices = visibleNotices(all, off);
     return { notices, read, unreadActions: unreadActions(notices, read), unreadAll: unreadAll(notices, read), summary };
-  }, [hydrated, minute, data, allTasks, streakCount, lastCountedDay, pending, restoreMonth, restoreUsed, habits, decks, docs, minutes, gmailLive, gmailConnected, gmailWaiting, read, off, unsynced, summary]);
+  }, [hydrated, minute, data, allTasks, streakCount, lastCountedDay, pending, restoreMonth, restoreUsed, habits, decks, docs, minutes, gmailLive, gmailConnected, gmailWaiting, read, off, unsynced, summary, remindSettings, snoozedUntil, snoozes]);
 }

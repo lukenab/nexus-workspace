@@ -10,7 +10,21 @@ export const TASK_GROUPS: { k: TaskGroup; t: string }[] = [
 
 
 export const REMIND_TIMES = ["06:30", "07:00", "08:00", "09:00"];
-export const REMIND_BEFORE = [5, 15, 30];
+export const REMIND_BEFORE = [0, 5, 15, 30, 60];
+/** The hours of the quiet hours: when they start (evening) and when they end (morning). */
+export const QUIET_FROM_TIMES = ["20:00", "21:00", "22:00", "23:00"];
+export const QUIET_TO_TIMES = ["06:00", "07:00", "08:00", "09:00"];
+/** What the person can ask for a task, in the order of its menu: `null` = the default of the settings, -1 = no reminder, then the minutes before the time of the task. */
+export const TASK_REMIND_OPTIONS: { value: number | null; label: string }[] = [
+  { value: null, label: "Theo cài đặt" },
+  { value: -1, label: "Không nhắc" },
+  { value: 0, label: "Đúng giờ" },
+  { value: 5, label: "5 phút trước" },
+  { value: 15, label: "15 phút trước" },
+  { value: 30, label: "30 phút trước" },
+  { value: 60, label: "1 giờ trước" },
+  { value: 1440, label: "1 ngày trước" },
+];
 
 export const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
   { id: "light", label: "Sáng" },
