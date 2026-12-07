@@ -1,7 +1,7 @@
 import { START_EASE } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
 import { checkItem, FULL_LIMITS, type DraftItem, type ItemKind } from "@/lib/deck-items";
-import type { LearnItem } from "@/types/learn";
+import type { ItemResult, LearnItem } from "@/types/learn";
 
 /** What the deck editor holds for one card or question while it is being written, and how it becomes an item. */
 export type EditRow = {
@@ -25,6 +25,8 @@ export type EditRow = {
   ease?: number;
   ivl?: number;
   dueDay?: number;
+  /** Where it stands in the current pass (kept when it is edited, see `LearnItem.res`). */
+  res?: ItemResult;
 };
 
 export const QUIZ_OPTIONS = 4;
@@ -36,7 +38,7 @@ export const newKey = () => `r${++counter}`;
 
 export const blankRow = (kind: ItemKind): EditRow => ({ key: newKey(), q: "", a: "", opts: kind === "quiz" ? Array.from({ length: QUIZ_OPTIONS }, () => "") : [], ans: 0, multi: null, ex: "" });
 
-export const rowFromItem = (item: LearnItem): EditRow => ({ key: newKey(), id: item.id, q: item.q, a: item.a, opts: item.opts ? [...item.opts] : [], ans: item.ans ?? 0, multi: item.multi ? [...item.multi] : null, ex: item.ex ?? "", ...(item.img ? { img: item.img } : {}), ease: item.ease, ivl: item.ivl, dueDay: item.dueDay });
+export const rowFromItem = (item: LearnItem): EditRow => ({ key: newKey(), id: item.id, q: item.q, a: item.a, opts: item.opts ? [...item.opts] : [], ans: item.ans ?? 0, multi: item.multi ? [...item.multi] : null, ex: item.ex ?? "", ...(item.img ? { img: item.img } : {}), ease: item.ease, ivl: item.ivl, dueDay: item.dueDay, ...(item.res !== undefined ? { res: item.res } : {}) });
 
 /** A row made from an imported (or AI-made) item. */
 export const rowFromDraft = (kind: ItemKind, d: DraftItem): EditRow => ({
@@ -126,6 +128,7 @@ export function buildItems(kind: ItemKind, rows: EditRow[], today: number, makeI
       ease: r.ease ?? START_EASE,
       ivl: r.ivl ?? 0,
       dueDay: r.dueDay ?? today,
+      ...(r.res !== undefined ? { res: r.res } : {}),
     });
   }
   return { items, problems };

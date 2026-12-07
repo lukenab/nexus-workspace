@@ -42,6 +42,12 @@ describe("a deck as the server and the browser see it", () => {
     expect(deckToServer(deck("d", { lastAt: 0 })).lastAt).toBeNull();
     expect(deckToServer(deck("d", { lastAt: Date.parse("2026-11-25T08:00:00.000Z") })).lastAt).toBe("2026-11-25T08:00:00.000Z");
   });
+  it("carries the result of the pass (res) both ways, and leaves the key out when none was recorded", () => {
+    expect(itemFromServer({ id: "i", q: "Q", a: "A", ease: 2.5, ivl: 3, dueDate: "2025-11-26", res: 2 }).res).toBe(2);
+    expect("res" in itemFromServer({ id: "i", q: "Q", a: "A", ease: 2.5, ivl: 3, dueDate: "2025-11-26" })).toBe(false);
+    expect(itemToServer(item("a", { res: 0 })).res).toBe(0);
+    expect("res" in itemToServer(item("a"))).toBe(false);
+  });
   it("copies the options, so a request does not change when the screen does", () => {
     const i = item("a", { opts: ["x", "y"], ans: 0 });
     const s = itemToServer(i);
@@ -112,6 +118,48 @@ describe("what to send to the server", () => {
     const before = deck("a");
     expect(diffDecks(known(before), [{ ...before, items: [before.items[0]] }]).itemsRemove).toEqual([{ deckId: "a", itemId: "a-2" }]);
     expect(diffDecks(known(), [before]).itemsRemove).toEqual([]);
+  });
+});
+
+describe("a new pass through a deck (Bắt đầu lại)", () => {
+  const withRes = (d: Deck, res: (0 | 1 | 2 | undefined)[]): Deck => ({ ...d, items: d.items.map((i, k) => (res[k] === undefined ? i : { ...i, res: res[k] })) });
+  const three = (res: (0 | 1 | 2 | undefined)[]) => withRes(deck("a", { items: [item("a-1", { ivl: 2 }), item("a-2", { ivl: 5 }), item("a-3")] }), res);
+  it("is one request for the deck, and the items are not sent one by one", () => {
+    const before = three([1, 2, 1]);
+    const after = three([0, 0, 0]);
+    const ops = diffDecks(known(before), [after]);
+    expect(ops.restart).toEqual(["a"]);
+    expect(ops.items).toEqual([]);
+    expect(isEmptyDeckOps(ops)).toBe(false);
+  });
+  it("counts items that only had no recorded result before (read from the schedule) as going back too", () => {
+    expect(diffDecks(known(three([undefined, undefined, undefined])), [three([0, 0, 0])]).restart).toEqual(["a"]);
+  });
+  it("is not a restart when fewer than two items went back (it goes as the one item's state), and not when nothing changed", () => {
+    const one = diffDecks(known(three([1, 0, 0])), [three([0, 0, 0])]);
+    expect(one.restart).toEqual([]);
+    expect(one.items).toEqual([{ deckId: "a", itemId: "a-1", state: { ease: 2.5, ivl: 2, dueDate: dayToDate(DAY), res: 0 } }]);
+    expect(isEmptyDeckOps(diffDecks(known(three([0, 0, 0])), [three([0, 0, 0])]))).toBe(true);
+  });
+  it("sends an answer given after the restart on its own, with its result", () => {
+    const before = three([1, 2, 1]);
+    const after = three([0, 0, 0]);
+    after.items[1] = { ...after.items[1], ivl: 6, dueDay: DAY + 6, res: 1 };
+    const ops = diffDecks(known(before), [after]);
+    expect(ops.restart).toEqual(["a"]);
+    expect(ops.items).toEqual([{ deckId: "a", itemId: "a-2", state: { ease: 2.5, ivl: 6, dueDate: dayToDate(DAY + 6), res: 1 } }]);
+  });
+  it("sends the result with a grade", () => {
+    const before = deck("a");
+    const after = { ...before, items: [{ ...before.items[0], ivl: 2, dueDay: DAY + 2, res: 1 as const }, before.items[1]] };
+    expect(diffDecks(known(before), [after]).items[0].state).toEqual({ ease: 2.5, ivl: 2, dueDate: dayToDate(DAY + 2), res: 1 });
+  });
+  it("is kept by the merge when the person restarted here, and the server's result stays where the person did nothing", () => {
+    const base = three([1, 2, 1]);
+    const merged = mergeDecks(known(base), [three([0, 0, 0])], [three([1, 2, 1])])[0];
+    expect(merged.items.map((i) => i.res)).toEqual([0, 0, 0]);
+    const elsewhere = mergeDecks(known(base), [three([1, 2, 1])], [three([0, 0, 0])])[0];
+    expect(elsewhere.items.map((i) => i.res)).toEqual([0, 0, 0]);
   });
 });
 

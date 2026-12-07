@@ -5,6 +5,8 @@ import {
   dueIn,
   isNew,
   resultCounts,
+  resultOf,
+  restartPass,
   reviewDueIn,
   studyModes,
   canChoose,
@@ -282,20 +284,44 @@ describe("the ways a deck can be studied", () => {
   });
 });
 
-describe("resultCounts", () => {
+describe("the pass of a deck (resultOf, resultCounts, restartPass)", () => {
   const deckOf = (items: LearnItem[]): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items });
-  it("tells right, wrong and never answered apart, and they add up to the size", () => {
+  it("reads an item that has no recorded result from its schedule: never answered, forgotten, or anything else", () => {
+    expect(resultOf(item({ ivl: 0, ease: 2.5 }))).toBe(0);
+    expect(resultOf(item({ ivl: 0, ease: 2.3 }))).toBe(2);
+    expect(resultOf(item({ ivl: 1 }))).toBe(1); // even a Khó
+    expect(resultOf(item({ ivl: 40 }))).toBe(1);
+  });
+  it("a recorded result wins over the schedule", () => {
+    expect(resultOf(item({ ivl: 40, res: 0 }))).toBe(0);
+    expect(resultOf(item({ ivl: 0, ease: 2.5, res: 1 }))).toBe(1);
+    expect(resultOf(item({ ivl: 5, res: 2 }))).toBe(2);
+  });
+  it("grading records the result: Quên is wrong, any other answer is right, and the schedule moves as before", () => {
+    expect(gradeItem(item({ ivl: 0, ease: 2.5 }), 0, TODAY)).toMatchObject({ res: 2, ivl: 0 });
+    expect(gradeItem(item({ ivl: 0, ease: 2.5, res: 2 }), 2, TODAY)).toMatchObject({ res: 1, ivl: 2 });
+    expect(gradeItem(item({ ivl: 4 }), 1, TODAY)).toMatchObject({ res: 1 });
+  });
+  it("counts right, wrong and not done, and they add up to the size", () => {
     const d = deckOf([
-      item({ id: "1", ivl: 0, ease: 2.5 }), // new
-      item({ id: "2", ivl: 0, ease: 2.3 }), // last answer was Lại: wrong
-      item({ id: "3", ivl: 1 }), // right (even a Khó)
-      item({ id: "4", ivl: 6 }), // right
-      item({ id: "5", ivl: 40 }), // right
-      item({ id: "6", ivl: 0, ease: 2.35 }), // wrong
+      item({ id: "1", ivl: 0, ease: 2.5 }), // not done
+      item({ id: "2", ivl: 0, ease: 2.3 }), // forgotten
+      item({ id: "3", ivl: 1 }), // right
+      item({ id: "4", ivl: 6, res: 2 }), // recorded wrong
+      item({ id: "5", ivl: 40, res: 1 }), // recorded right
+      item({ id: "6", ivl: 40, res: 0 }), // a new pass: not done, though the schedule is far on
     ]);
-    expect(resultCounts(d)).toEqual({ right: 3, wrong: 2, fresh: 1 });
+    expect(resultCounts(d)).toEqual({ right: 2, wrong: 2, fresh: 2 });
   });
   it("a deck with nothing in it is all zeros", () => {
     expect(resultCounts(deckOf([]))).toEqual({ right: 0, wrong: 0, fresh: 0 });
+  });
+  it("a new pass puts every item back to not done and leaves the schedule alone", () => {
+    const items = [item({ id: "1", ivl: 9, ease: 2.7, dueDay: TODAY + 9, res: 1 }), item({ id: "2", ivl: 0, ease: 2.3 })];
+    const after = restartPass(items);
+    expect(after.map((i) => i.res)).toEqual([0, 0]);
+    expect(after.map(({ ivl, ease, dueDay }) => [ivl, ease, dueDay])).toEqual([[9, 2.7, TODAY + 9], [0, 2.3, TODAY]]);
+    expect(resultCounts(deckOf(after))).toEqual({ right: 0, wrong: 0, fresh: 2 });
+    expect(items[0].res).toBe(1);
   });
 });

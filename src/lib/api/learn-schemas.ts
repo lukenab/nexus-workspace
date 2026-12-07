@@ -15,6 +15,8 @@ export const itemFields = {
   ease: z.number().min(1.3).max(10),
   ivl: z.number().int().min(0).max(36_500),
   dueDate: day,
+  /** Where it stands in the current pass through the deck, for the bar of the deck: 0 not done yet, 1 right, 2 wrong (left out: not recorded). */
+  res: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
 };
 /** A question's picture: the id of one the person sent (see /api/learn-images). Not in an import of the browser's old decks (no picture was ever kept there). */
 const picture = { img: z.uuid().optional() };
@@ -47,7 +49,7 @@ export const patchDeckBody = z
   .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
-export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate });
+export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res });
 
 export const importDecksBody = z.object({
   decks: z

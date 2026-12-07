@@ -40,6 +40,8 @@ export type ItemRecord = {
   ivl: number;
   /** The day it is due, 'YYYY-MM-DD'. */
   dueDate: string;
+  /** Where it stands in the current pass through the deck (0 not done yet, 1 right, 2 wrong); absent = never recorded. */
+  res?: 0 | 1 | 2;
 };
 export type ItemInput = Omit<ItemRecord, "id"> & { id?: string };
 export type DeckRecord = {
@@ -67,6 +69,7 @@ const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   ease: r.ease,
   ivl: r.intervalDays,
   dueDate: r.dueDate,
+  ...(r.lastResult === 0 || r.lastResult === 1 || r.lastResult === 2 ? { res: r.lastResult } : {}),
 });
 
 const toDeck = (d: typeof decks.$inferSelect, items: (typeof deckItems.$inferSelect)[]): DeckRecord => ({
@@ -103,6 +106,7 @@ const itemRow = (userId: string, deckId: string, i: ItemInput, position: number)
   ease: i.ease,
   intervalDays: i.ivl,
   dueDate: i.dueDate,
+  lastResult: i.res ?? null,
 });
 
 /** The person's decks with their items. `scope: "all"` also returns the archived and the deleted ones (the browser needs them for Lưu trữ and Hoàn tác). */
@@ -168,15 +172,26 @@ export async function updateDeck(db: Db, userId: string, id: string, patch: Deck
 }
 
 /** Where one item is in the spaced repetition. false when the deck or the item is not this person's. */
-export async function setItemState(db: Db, userId: string, deckId: string, itemId: string, state: { ease: number; ivl: number; dueDate: string }): Promise<boolean> {
+export async function setItemState(db: Db, userId: string, deckId: string, itemId: string, state: { ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 }): Promise<boolean> {
   if (!isUuid(deckId) || !isUuid(itemId) || !isRealDay(state.dueDate)) return false;
   return withUser(db, userId, async (tx) => {
     const rows = await tx
       .update(deckItems)
-      .set({ ease: state.ease, intervalDays: state.ivl, dueDate: state.dueDate, updatedAt: new Date() })
+      .set({ ease: state.ease, intervalDays: state.ivl, dueDate: state.dueDate, ...(state.res !== undefined ? { lastResult: state.res } : {}), updatedAt: new Date() })
       .where(and(eq(deckItems.id, itemId), eq(deckItems.deckId, deckId), eq(deckItems.userId, userId)))
       .returning({ id: deckItems.id });
     return rows.length > 0;
+  });
+}
+
+/** "Bắt đầu lại": a new pass through the deck, so every item is "not done yet" for its bar. The schedule is not touched. false when the deck is not this person's. */
+export async function restartResults(db: Db, userId: string, deckId: string): Promise<boolean> {
+  if (!isUuid(deckId)) return false;
+  return withUser(db, userId, async (tx) => {
+    const [deck] = await tx.select({ id: decks.id }).from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId)));
+    if (!deck) return false;
+    await tx.update(deckItems).set({ lastResult: 0, updatedAt: new Date() }).where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, deckId)));
+    return true;
   });
 }
 

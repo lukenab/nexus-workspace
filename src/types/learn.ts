@@ -21,7 +21,14 @@ export type LearnItem = {
   ease: number;
   ivl: number;
   dueDay: number;
+  /**
+   * How the item stands in the current pass through its deck, for the bar of the deck: 0 not done yet (a "Bắt đầu lại" puts every item here), 1 done and not forgotten
+   * (any answer but "Quên"), 2 done and forgotten. Absent = never recorded: it is read from the schedule (`resultOf`). The schedule above is never touched by it.
+   */
+  res?: ItemResult;
 };
+
+export type ItemResult = 0 | 1 | 2;
 
 export type Deck = {
   id: string;

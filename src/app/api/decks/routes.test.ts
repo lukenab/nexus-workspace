@@ -10,6 +10,7 @@ import { POST as archiveRoute } from "@/app/api/archive/[type]/[id]/[action]/rou
 import { DELETE, PATCH } from "@/app/api/decks/[id]/route";
 import { DELETE as itemDelete, PATCH as itemPatch, PUT as itemRoute } from "@/app/api/decks/[id]/items/[itemId]/route";
 import { POST as itemAdd } from "@/app/api/decks/[id]/items/route";
+import { POST as restartRoute } from "@/app/api/decks/[id]/restart/route";
 import { POST as importRoute } from "@/app/api/decks/import/route";
 import { GET, POST } from "@/app/api/decks/route";
 import { DELETE as deleteDocumentRoute } from "@/app/api/documents/[id]/route";
@@ -97,6 +98,7 @@ describe("every learn route", () => {
       () => PATCH(req("PATCH", { title: "x" }), ctx(id)),
       () => DELETE(req("DELETE"), ctx(id)),
       () => itemRoute(req("PUT", { ease: 2.5, ivl: 1, dueDate: "2026-11-27" }), { params: Promise.resolve({ id, itemId: id }) }),
+      () => restartRoute(req("POST"), ctx(id)),
       () => importRoute(req("POST", { decks: [] })),
       () => documentsGet(req("GET")),
       () => documentsPost(req("POST", {})),
@@ -213,6 +215,30 @@ describe("change", () => {
     expect((await put(A, { ease: 2.5, ivl: 4, dueDate: "2026-02-30" })).status).toBe(404);
     expect((await put(B, { ease: 2.5, ivl: 1, dueDate: "2026-11-30" })).status).toBe(404);
     expect((await put(A, { ease: 2.5, ivl: 1, dueDate: "2026-11-30" }, deck.id, uuid())).status).toBe(404);
+  });
+  it("keeps how an item stands in the pass (right, wrong, not done), and a restart puts every item of that deck back to not done without touching the schedule", async () => {
+    const deck = await make(A, { items: [card(1), card(2), card(3)] });
+    const other = await make(A, { items: [card(4)] });
+    const put = (who: string, body: unknown, d: string, i: string) => {
+      as(who);
+      return itemRoute(req("PUT", body), { params: Promise.resolve({ id: d, itemId: i }) });
+    };
+    const [x, y] = deck.items;
+    expect((await put(A, { ease: 2.5, ivl: 2, dueDate: "2026-11-28", res: 1 }, deck.id, x.id)).status).toBe(200);
+    expect((await put(A, { ease: 2.3, ivl: 0, dueDate: "2026-11-26", res: 2 }, deck.id, y.id)).status).toBe(200);
+    expect((await put(A, { ease: 2.5, ivl: 2, dueDate: "2026-11-28", res: 1 }, other.id, other.items[0].id)).status).toBe(200);
+    expect((await put(A, { ease: 2.5, ivl: 2, dueDate: "2026-11-28", res: 3 }, deck.id, x.id)).status).toBe(422);
+    const read = async (id: string) => (await listAll(A)).find((d) => d.id === id)!.items as unknown as { res?: number; ivl: number; ease: number }[];
+    expect((await read(deck.id)).map((i) => i.res)).toEqual([1, 2, undefined]);
+    as(B);
+    expect((await restartRoute(req("POST"), ctx(deck.id))).status).toBe(404);
+    expect((await read(deck.id)).map((i) => i.res)).toEqual([1, 2, undefined]);
+    as(A);
+    expect((await restartRoute(req("POST"), ctx(deck.id))).status).toBe(200);
+    expect((await read(deck.id)).map((i) => [i.res, i.ivl, i.ease])).toEqual([[0, 2, 2.5], [0, 0, 2.3], [0, 0, 2.5]]);
+    expect((await read(other.id)).map((i) => i.res)).toEqual([1]);
+    expect((await restartRoute(req("POST"), ctx(uuid()))).status).toBe(404);
+    expect((await restartRoute(req("POST"), ctx("nope"))).status).toBe(404);
   });
   it("deletes a deck and its items for good", async () => {
     const deck = await make(A);

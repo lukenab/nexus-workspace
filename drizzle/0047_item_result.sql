@@ -1,0 +1,2 @@
+ALTER TABLE "deck_items" ADD COLUMN "last_result" smallint;--> statement-breakpoint
+ALTER TABLE "deck_items" ADD CONSTRAINT "deck_items_last_result_check" CHECK ("deck_items"."last_result" is null or "deck_items"."last_result" between 0 and 2);

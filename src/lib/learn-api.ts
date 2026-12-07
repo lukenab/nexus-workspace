@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api/client";
 import type { LifecycleAction } from "@/lib/tasks-api";
 
 /** A card or question as /api/decks sends it: the day it is due is a date ('YYYY-MM-DD'). */
-export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; img?: string; ease: number; ivl: number; dueDate: string };
+export type ServerItem = { id: string; q: string; a: string; opts?: string[]; ans?: number; multi?: number[]; ex?: string; img?: string; ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 };
 export type ServerDeck = {
   id: string;
   subjectId: string | null;
@@ -25,7 +25,7 @@ export type ServerDoc = {
   createdAt: string;
 };
 export type ServerTally = { day: string; subjectId: string | null; n: number; right: number };
-export type ItemState = { ease: number; ivl: number; dueDate: string };
+export type ItemState = { ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 };
 export type DeckFields = { subjectId: string | null; title: string };
 
 export const fetchAllDecks = async () => (await apiFetch<{ decks: ServerDeck[] }>("/api/decks?scope=all")).decks;
@@ -44,6 +44,8 @@ export const addItemRemote = (deckId: string, item: ServerItem) => apiFetch<{ it
 export const patchItemRemote = (deckId: string, itemId: string, fields: Partial<ItemContent>) => apiFetch<{ item: ServerItem }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PATCH", body: fields });
 export const deleteItemRemote = (deckId: string, itemId: string) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "DELETE" });
 export const setItemRemote = (deckId: string, itemId: string, state: ItemState) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/items/${itemId}`, { method: "PUT", body: state });
+/** "Bắt đầu lại": every item of the deck goes back to "not done yet" in the pass (its schedule is not touched). */
+export const restartResultsRemote = (deckId: string) => apiFetch<{ ok: true }>(`/api/decks/${deckId}/restart`, { method: "POST" });
 export const putTallyRemote = (entry: ServerTally) => apiFetch<{ ok: true }>("/api/learn/log", { method: "PUT", body: entry });
 
 export const importDecksRemote = (decks: (Omit<ServerDeck, "id" | "archivedAt" | "deletedAt"> & { localId: string; archivedAt: string | null; deletedAt: string | null })[]) =>

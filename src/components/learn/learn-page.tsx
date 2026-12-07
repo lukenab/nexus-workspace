@@ -35,6 +35,7 @@ export function LearnPage() {
   const createSubject = useSubjects((s) => s.create);
   const addDoc = useLearn((s) => s.addDoc);
   const removeDoc = useLearn((s) => s.removeDoc);
+  const restartResults = useLearn((s) => s.restartResults);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -180,6 +181,7 @@ export function LearnPage() {
   };
   const restartCards = ({ deck, review }: NonNullable<FlashResume>) => {
     setFlashAsk(null);
+    restartResults(deck.id);
     void clearProgress(deck.id, "cards");
     startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }), undefined, undefined, { deckId: deck.id, review });
   };

@@ -1,5 +1,5 @@
 import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
-import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
+import type { Deck, Grade, ItemResult, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
 const DAY_MS = 86_400_000;
@@ -36,11 +36,14 @@ export function nextEase(ease: number, grade: Grade): number {
   return ease;
 }
 
-/** The item after being graded on `today`. */
+/** The item after being graded on `today`: its schedule moves, and the pass records it as done: right (any answer but "Quên") or wrong. */
 export function gradeItem(item: LearnItem, grade: Grade, today: number): LearnItem {
   const ivl = nextInterval(item, grade);
-  return { ...item, ivl, ease: nextEase(item.ease, grade), dueDay: today + ivl };
+  return { ...item, ivl, ease: nextEase(item.ease, grade), dueDay: today + ivl, res: grade === 0 ? 2 : 1 };
 }
+
+/** A new pass through a deck ("Bắt đầu lại"): every item is "not done yet" for the bar. The schedule of the items is not touched. */
+export const restartPass = (items: LearnItem[]): LearnItem[] => items.map((i) => (i.res === 0 ? i : { ...i, res: 0 }));
 
 /** "Hôm nay", "3 ngày", "2 tháng": what the grade buttons show. */
 export function intervalText(days: number): string {
@@ -56,17 +59,25 @@ export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_
 export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
 /**
- * How the answers on a deck stand, from what is kept for each item: `right` (answered, and the last answer was not "Lại": the interval is 1 day or more), `wrong` (answered, and the last answer
- * was "Lại": the interval is back at 0) and `fresh` (never answered). They add up to the deck's size. An item that was wrong turns right with its next good answer.
+ * Where an item stands in the pass the bar shows: what was recorded (`res`), and for an item that has none (made before it was kept) what its schedule says: never answered is 0,
+ * the last answer was "Quên" (interval back at 0) is 2, anything else 1.
  */
+export function resultOf(item: LearnItem): ItemResult {
+  if (item.res !== undefined) return item.res;
+  if (isNew(item)) return 0;
+  return item.ivl >= 1 ? 1 : 2;
+}
+
+/** How the answers on a deck stand in the current pass: `right`, `wrong` and `fresh` (not done yet). They add up to the deck's size. */
 export function resultCounts(deck: Deck): { right: number; wrong: number; fresh: number } {
   let right = 0;
   let wrong = 0;
   let fresh = 0;
   for (const item of deck.items) {
-    if (isNew(item)) fresh++;
-    else if (item.ivl >= 1) right++;
-    else wrong++;
+    const r = resultOf(item);
+    if (r === 1) right++;
+    else if (r === 2) wrong++;
+    else fresh++;
   }
   return { right, wrong, fresh };
 }

@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   importDecksRemote: vi.fn(),
   importDocumentsRemote: vi.fn(),
   importTallyRemote: vi.fn(),
+  restartResultsRemote: vi.fn(),
 }));
 vi.mock("@/lib/learn-api", () => api);
 
@@ -210,10 +211,27 @@ describe("sending changes", () => {
     useLearn.getState().grade("a", "a-1", 2, true, TODAY);
     await advance(700);
     expect(api.setItemRemote).toHaveBeenCalledTimes(1);
-    expect(api.setItemRemote).toHaveBeenCalledWith("a", "a-1", { ease: 2.5, ivl: 2, dueDate: dayToDate(TODAY + 2) });
+    expect(api.setItemRemote).toHaveBeenCalledWith("a", "a-1", { ease: 2.5, ivl: 2, dueDate: dayToDate(TODAY + 2), res: 1 });
     expect(api.putTallyRemote).toHaveBeenCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 1, right: 1 });
     expect(api.patchDeckRemote).toHaveBeenCalledWith("a", { lastAt: expect.any(String) });
     expect(api.setItemRemote.mock.calls.some((c) => c[1] === "a-2")).toBe(false);
+  });
+  it("sends a new pass (Bắt đầu lại) as one request for the deck, not one for each item, and keeps the schedule", async () => {
+    await connected([serverDeck("a", { items: [1, 2, 3].map((n) => ({ id: `a-${n}`, q: `q${n}`, a: `a${n}`, ease: 2.5, ivl: 2, dueDate: dayToDate(TODAY + 2), res: 1 as const })) })]);
+    useLearn.getState().restartResults("a");
+    await advance(700);
+    expect(api.restartResultsRemote).toHaveBeenCalledTimes(1);
+    expect(api.restartResultsRemote).toHaveBeenCalledWith("a");
+    expect(api.setItemRemote).not.toHaveBeenCalled();
+    expect(useLearn.getState().decks[0].items.map((i) => [i.res, i.ivl])).toEqual([[0, 2], [0, 2], [0, 2]]);
+    // nothing is sent again, and an answer after it is sent on its own
+    await advance(5000);
+    expect(api.restartResultsRemote).toHaveBeenCalledTimes(1);
+    useLearn.getState().grade("a", "a-1", 2, true, TODAY);
+    await advance(700);
+    expect(api.restartResultsRemote).toHaveBeenCalledTimes(1);
+    expect(api.setItemRemote).toHaveBeenCalledTimes(1);
+    expect(api.setItemRemote).toHaveBeenCalledWith("a", "a-1", expect.objectContaining({ res: 1 }));
   });
   it("sends the numbers of a day once for a burst of answers, and a further answer later as the new total", async () => {
     await connected([serverDeck("a")]);
