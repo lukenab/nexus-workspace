@@ -868,7 +868,10 @@ function CheckBlock({ block, onChange, onRemove, onExit, onUnmark }: CheckProps)
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (text.trim() === "" && i === items.length - 1) return items.length === 1 ? onRemove() : onExit(items.filter((_, j) => j !== i));
+      // Enter on an empty last item leaves the list; but a list that has only one empty item (just started with "1. ") goes on with the next number, as the person asked for one, and
+      // Backspace is how the mark is taken off it
+      const justStarted = block.list !== undefined && items.length === 1;
+      if (text.trim() === "" && i === items.length - 1 && !justStarted) return items.length === 1 ? onRemove() : onExit(items.filter((_, j) => j !== i));
       if (items.length >= CHECK_ITEMS_MAX) return;
       set([...items.slice(0, i + 1), { t: "", done: false }, ...items.slice(i + 1)]);
       focusField(i + 1);
