@@ -301,11 +301,8 @@
   flex: none;
   border-radius: 0;
 }
-.lr-bar--stack > i[data-stage="learning"] {
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
-}
-:root[data-theme="dark"] .lr-bar--stack > i[data-stage="learning"] {
-  background: color-mix(in srgb, var(--accent) 60%, transparent);
+.lr-bar--stack > i[data-result="wrong"] {
+  background: repeating-linear-gradient(135deg, var(--danger) 0 3px, color-mix(in srgb, var(--danger) 55%, transparent) 3px 6px);
 }
 .lr-prog {
   display: flex;

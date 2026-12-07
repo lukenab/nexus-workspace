@@ -1,17 +1,18 @@
 import { LEARN_COPY } from "@/config/learn";
-import { stageCounts } from "@/lib/learn";
+import { resultCounts } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 
 /**
- * The bar of a deck row: three parts that add up to the deck, so a deck just started is not an empty bar for the week it takes to master a card:
- * thuộc (solid), đang học (light: answered, not mastered yet) and mới (the track). The line under it says the numbers.
+ * The bar of a deck row: what was answered fills it, so a deck that was gone through once is a full bar, in two parts, đúng (solid) and sai (hatched: the last answer was "Lại"); what was
+ * not answered yet is the track. The line under it says the numbers (`resultCounts`).
  */
 export function DeckBar({ deck }: { deck: Deck }) {
   const total = deck.items.length;
-  const { mastered, learning, fresh } = stageCounts(deck);
+  const { right, wrong, fresh } = resultCounts(deck);
+  const done = right + wrong;
   const part = (n: number) => `${total ? (n / total) * 100 : 0}%`;
-  const parts = [mastered > 0 && LEARN_COPY.bar.mastered(mastered), learning > 0 && LEARN_COPY.bar.learning(learning)].filter(Boolean);
-  const caption = total === 0 ? LEARN_COPY.bar.empty : parts.length > 0 ? parts.join(" · ") : LEARN_COPY.bar.fresh(fresh);
+  const says = [right > 0 && LEARN_COPY.bar.right(right), wrong > 0 && LEARN_COPY.bar.wrong(wrong)].filter(Boolean).join(" · ");
+  const caption = total === 0 ? LEARN_COPY.bar.empty : done === 0 ? LEARN_COPY.bar.fresh(fresh) : fresh > 0 ? `${LEARN_COPY.bar.done(done, total)} · ${says}` : says;
   return (
     <div className="lr-prog" title={LEARN_COPY.bar.tip}>
       <div
@@ -20,11 +21,11 @@ export function DeckBar({ deck }: { deck: Deck }) {
         aria-label={LEARN_COPY.bar.label(deck.title)}
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={mastered}
-        aria-valuetext={LEARN_COPY.bar.text(mastered, learning, fresh, total)}
+        aria-valuenow={done}
+        aria-valuetext={LEARN_COPY.bar.text(right, wrong, fresh, total)}
       >
-        <i style={{ width: part(mastered) }} />
-        <i data-stage="learning" style={{ width: part(learning) }} />
+        <i style={{ width: part(right) }} />
+        <i data-result="wrong" style={{ width: part(wrong) }} />
       </div>
       <span className="lr-prog-text" aria-hidden="true">
         {caption}

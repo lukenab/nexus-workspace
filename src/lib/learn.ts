@@ -55,15 +55,20 @@ export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_
 /** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
 export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
-/** Where the items of a deck stand: `mastered` (interval of 7 days or more), `learning` (answered at least once, not mastered yet: also the ones forgotten) and `fresh` (never answered). They add up to the deck's size. */
-export function stageCounts(deck: Deck): { mastered: number; learning: number; fresh: number } {
-  let mastered = 0;
+/**
+ * How the answers on a deck stand, from what is kept for each item: `right` (answered, and the last answer was not "Lại": the interval is 1 day or more), `wrong` (answered, and the last answer
+ * was "Lại": the interval is back at 0) and `fresh` (never answered). They add up to the deck's size. An item that was wrong turns right with its next good answer.
+ */
+export function resultCounts(deck: Deck): { right: number; wrong: number; fresh: number } {
+  let right = 0;
+  let wrong = 0;
   let fresh = 0;
   for (const item of deck.items) {
-    if (isMastered(item)) mastered++;
-    else if (isNew(item)) fresh++;
+    if (isNew(item)) fresh++;
+    else if (item.ivl >= 1) right++;
+    else wrong++;
   }
-  return { mastered, fresh, learning: deck.items.length - mastered - fresh };
+  return { right, wrong, fresh };
 }
 
 /** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */

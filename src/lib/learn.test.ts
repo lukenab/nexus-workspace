@@ -4,7 +4,7 @@ import {
   buildChoices,
   dueIn,
   isNew,
-  stageCounts,
+  resultCounts,
   reviewDueIn,
   studyModes,
   canChoose,
@@ -282,20 +282,20 @@ describe("the ways a deck can be studied", () => {
   });
 });
 
-describe("stageCounts", () => {
+describe("resultCounts", () => {
   const deckOf = (items: LearnItem[]): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items });
-  it("tells mastered, learning and never answered apart, and they add up to the size", () => {
+  it("tells right, wrong and never answered apart, and they add up to the size", () => {
     const d = deckOf([
       item({ id: "1", ivl: 0, ease: 2.5 }), // new
-      item({ id: "2", ivl: 0, ease: 2.3 }), // forgotten: learning
-      item({ id: "3", ivl: 2 }), // Nhớ: learning
-      item({ id: "4", ivl: 6 }), // learning
-      item({ id: "5", ivl: 7 }), // mastered
-      item({ id: "6", ivl: 40 }), // mastered
+      item({ id: "2", ivl: 0, ease: 2.3 }), // last answer was Lại: wrong
+      item({ id: "3", ivl: 1 }), // right (even a Khó)
+      item({ id: "4", ivl: 6 }), // right
+      item({ id: "5", ivl: 40 }), // right
+      item({ id: "6", ivl: 0, ease: 2.35 }), // wrong
     ]);
-    expect(stageCounts(d)).toEqual({ mastered: 2, learning: 3, fresh: 1 });
+    expect(resultCounts(d)).toEqual({ right: 3, wrong: 2, fresh: 1 });
   });
   it("a deck with nothing in it is all zeros", () => {
-    expect(stageCounts(deckOf([]))).toEqual({ mastered: 0, learning: 0, fresh: 0 });
+    expect(resultCounts(deckOf([]))).toEqual({ right: 0, wrong: 0, fresh: 0 });
   });
 });
