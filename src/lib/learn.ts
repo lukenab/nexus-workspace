@@ -55,6 +55,16 @@ export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_
 /** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
 export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
+/** Where the items of a deck stand: `mastered` (interval of 7 days or more), `learning` (answered at least once, not mastered yet: also the ones forgotten) and `fresh` (never answered). They add up to the deck's size. */
+export function stageCounts(deck: Deck): { mastered: number; learning: number; fresh: number } {
+  let mastered = 0;
+  let fresh = 0;
+  for (const item of deck.items) {
+    if (isMastered(item)) mastered++;
+    else if (isNew(item)) fresh++;
+  }
+  return { mastered, fresh, learning: deck.items.length - mastered - fresh };
+}
 
 /** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */
 export const inSubject = (subjectId: string | null, wanted: string) => wanted === ALL_SUBJECTS || (subjectId ?? "") === wanted;

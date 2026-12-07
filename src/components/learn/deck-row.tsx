@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
+import { DeckBar } from "@/components/learn/deck-bar";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
@@ -9,7 +10,7 @@ import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useIsOwner } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
-import { dueIn, lastStudiedText, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
+import { dueIn, lastStudiedText, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import type { Subject } from "@/types/subjects";
@@ -33,7 +34,6 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
   const [sharing, setSharing] = useState(false);
   const due = dueIn(deck, today);
   const total = deck.items.length;
-  const done = masteredIn(deck);
   // "Ôn" when something seen before is due; a deck of new cards (or one with nothing due) is learnt: "Học"
   const review = reviewDueIn(deck, today) > 0;
   const verb = review ? LEARN_COPY.review : LEARN_COPY.study;
@@ -56,17 +56,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
       <div className="lr-meta">
         {total} mục · {due} đến hạn
       </div>
-      <div
-        className="lr-bar"
-        role="progressbar"
-        aria-label={`Đã thuộc ${deck.title}`}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        aria-valuetext={`${done} trên ${total} mục`}
-      >
-        <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
-      </div>
+      <DeckBar deck={deck} />
       {pick ? (
         <div className="flex items-center justify-end pr-2">
           <button

@@ -4,6 +4,7 @@ import {
   buildChoices,
   dueIn,
   isNew,
+  stageCounts,
   reviewDueIn,
   studyModes,
   canChoose,
@@ -278,5 +279,23 @@ describe("the ways a deck can be studied", () => {
     expect(studyModes(mk("cards", ["a", "b", "c"]))).toEqual(["flashcard"]);
     expect(studyModes(mk("cards", ["a", "a", "a", "a", "b"]))).toEqual(["flashcard"]);
     expect(studyModes(mk("quiz", ["a", "b", "c", "d"]))).toEqual(["quiz"]);
+  });
+});
+
+describe("stageCounts", () => {
+  const deckOf = (items: LearnItem[]): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items });
+  it("tells mastered, learning and never answered apart, and they add up to the size", () => {
+    const d = deckOf([
+      item({ id: "1", ivl: 0, ease: 2.5 }), // new
+      item({ id: "2", ivl: 0, ease: 2.3 }), // forgotten: learning
+      item({ id: "3", ivl: 2 }), // Nhớ: learning
+      item({ id: "4", ivl: 6 }), // learning
+      item({ id: "5", ivl: 7 }), // mastered
+      item({ id: "6", ivl: 40 }), // mastered
+    ]);
+    expect(stageCounts(d)).toEqual({ mastered: 2, learning: 3, fresh: 1 });
+  });
+  it("a deck with nothing in it is all zeros", () => {
+    expect(stageCounts(deckOf([]))).toEqual({ mastered: 0, learning: 0, fresh: 0 });
   });
 });

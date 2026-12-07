@@ -58,6 +58,16 @@ export const LEARN_COPY = {
   nothingDue: "Hôm nay không còn mục nào đến hạn.",
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
+  /** The bar of a deck row: how many items are mastered, being learnt, or never answered. */
+  bar: {
+    mastered: (n: number) => `${n} thuộc`,
+    learning: (n: number) => `${n} đang học`,
+    fresh: (n: number) => `${n} mục mới`,
+    empty: "Chưa có mục",
+    label: (title: string) => `Tiến độ ${title}`,
+    text: (m: number, l: number, f: number, total: number) => `${m} thuộc, ${l} đang học, ${f} mới, trên ${total} mục`,
+    tip: "Thuộc: nhớ được từ 7 ngày trở lên. Đang học: đã trả lời nhưng chưa thuộc.",
+  },
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   /** The round button that makes the window of a round of study fill the screen, and gives it back. */
   expand: "Mở rộng toàn màn hình",
