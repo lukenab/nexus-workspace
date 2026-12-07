@@ -1,9 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { ICONS } from "@/config/icons";
 import { REMIND_SPAN_COPY } from "@/config/options";
-import { checkSpan, splitMinutes, SPAN_UNITS, UNIT_DEFAULT, UNIT_WORD, type SpanUnit } from "@/lib/remind-span";
+import { checkSpan, splitMinutes, SPAN_UNITS, stepSpan, UNIT_DEFAULT, UNIT_WORD, type SpanUnit } from "@/lib/remind-span";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +26,12 @@ export function SpanForm({ minutes, onApply }: { minutes: number; onApply: (minu
     if (r.ok) onApply(r.minutes);
     else setError(REMIND_SPAN_COPY.errors[r.error]);
   };
+  /** ArrowUp / ArrowDown and the two small buttons: one more or one less, within what the unit allows. A number stepped to is a number chosen. */
+  const step = (dir: 1 | -1) => {
+    setRaw((r) => stepSpan(r, unit, dir));
+    setTyped(true);
+    setError(null);
+  };
   /** Takes a unit; unless a number was typed, the box shows that unit's usual number (15 phút, 2 giờ, 1 ngày). Returns the number now in the box. */
   const pickUnit = (u: SpanUnit): string => {
     setUnit(u);
@@ -43,23 +51,46 @@ export function SpanForm({ minutes, onApply }: { minutes: number; onApply: (minu
       className="flex w-[260px] max-w-full flex-col gap-2.5"
     >
       <div className="flex items-center gap-2">
-        <input
-          type="text"
-          inputMode="numeric"
-          autoFocus
-          autoComplete="off"
-          aria-label={REMIND_SPAN_COPY.number}
-          aria-invalid={error !== null}
-          aria-describedby={error ? errorId : undefined}
-          value={raw}
-          onChange={(e) => {
-            setRaw(e.target.value);
-            setTyped(true);
-            setError(null);
-          }}
-          onFocus={(e) => e.currentTarget.select()}
-          className={cn("min-h-10 w-[84px] rounded-xl border bg-card px-3 text-center text-sm font-semibold text-ink tabular-nums", error ? "border-danger-line" : "border-card-line")}
-        />
+        <div className="relative shrink-0">
+          <input
+            type="text"
+            inputMode="numeric"
+            autoFocus
+            autoComplete="off"
+            aria-label={REMIND_SPAN_COPY.number}
+            aria-invalid={error !== null}
+            aria-describedby={error ? errorId : undefined}
+            value={raw}
+            onChange={(e) => {
+              setRaw(e.target.value);
+              setTyped(true);
+              setError(null);
+            }}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              step(e.key === "ArrowUp" ? 1 : -1);
+            }}
+            className={cn("min-h-10 w-[84px] rounded-xl border bg-card pr-8 pl-3 text-center text-sm font-semibold text-ink tabular-nums", error ? "border-danger-line" : "border-card-line")}
+          />
+          <div className="absolute inset-y-1 right-1 flex w-6 flex-col">
+            {([1, -1] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                tabIndex={-1}
+                aria-label={dir === 1 ? REMIND_SPAN_COPY.more : REMIND_SPAN_COPY.less}
+                // The box keeps the focus (and its selection) while the buttons are pressed.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => step(dir)}
+                className="flex flex-1 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink"
+              >
+                <Icon d={dir === 1 ? ICONS.chevronUp : ICONS.chevron} size={12} strokeWidth={2.4} />
+              </button>
+            ))}
+          </div>
+        </div>
         <div role="radiogroup" aria-label={REMIND_SPAN_COPY.unit} className="flex flex-auto gap-1">
           {SPAN_UNITS.map((u) => (
             <button

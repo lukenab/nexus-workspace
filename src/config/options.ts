@@ -17,6 +17,8 @@ export const REMIND_SPAN_COPY = {
   number: "Số",
   unit: "Đơn vị",
   apply: "Áp dụng",
+  more: "Tăng 1",
+  less: "Giảm 1",
   errors: {
     empty: "Hãy nhập một số.",
     whole: "Chỉ nhập số nguyên, ví dụ 45.",

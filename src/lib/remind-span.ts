@@ -43,3 +43,13 @@ export function checkSpan(raw: string, unit: SpanUnit): SpanCheck {
   const minutes = toMinutes(n, unit);
   return minutes > REMIND_MAX_MIN ? { ok: false, error: "max" } : { ok: true, minutes };
 }
+
+/** The most whole units of `unit` that fit in the limit: 10080 phút, 168 giờ, 7 ngày. */
+export const maxOf = (unit: SpanUnit): number => Math.floor(REMIND_MAX_MIN / UNIT_MINUTES[unit]);
+
+/** One step up (+1) or down (−1) from what is typed, kept between 1 and the most the unit allows; text that is not a whole number counts as 0, so up gives 1. Returns the new text. */
+export function stepSpan(raw: string, unit: SpanUnit, dir: 1 | -1): string {
+  const text = raw.trim();
+  const n = /^\d{1,6}$/.test(text) ? Number(text) : 0;
+  return String(Math.min(maxOf(unit), Math.max(1, n + dir)));
+}

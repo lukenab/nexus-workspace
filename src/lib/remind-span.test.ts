@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beforeText, checkSpan, REMIND_MAX_MIN, spanText, splitMinutes, toMinutes } from "@/lib/remind-span";
+import { beforeText, checkSpan, maxOf, REMIND_MAX_MIN, spanText, splitMinutes, stepSpan, toMinutes } from "@/lib/remind-span";
 
 describe("minutes and the words for them", () => {
   it("says a count of minutes in the biggest unit that divides it", () => {
@@ -50,5 +50,26 @@ describe("checkSpan", () => {
     expect(checkSpan("-5", "minute")).toEqual({ ok: false, error: "whole" });
     expect(checkSpan("1e3", "minute")).toEqual({ ok: false, error: "whole" });
     expect(checkSpan("hai", "hour")).toEqual({ ok: false, error: "whole" });
+  });
+});
+
+describe("stepping the number", () => {
+  it("goes up and down by one", () => {
+    expect(stepSpan("15", "minute", 1)).toBe("16");
+    expect(stepSpan("15", "minute", -1)).toBe("14");
+    expect(stepSpan(" 2 ", "hour", 1)).toBe("3");
+  });
+  it("stops at 1 and at the most the unit allows", () => {
+    expect(stepSpan("1", "minute", -1)).toBe("1");
+    expect(stepSpan("7", "day", 1)).toBe("7");
+    expect(stepSpan("168", "hour", 1)).toBe("168");
+    expect(stepSpan("10080", "minute", 1)).toBe("10080");
+    expect([maxOf("minute"), maxOf("hour"), maxOf("day")]).toEqual([10080, 168, 7]);
+  });
+  it("pulls a number that is too big for the unit back in, and starts from 1 when nothing usable is typed", () => {
+    expect(stepSpan("30", "day", -1)).toBe("7");
+    expect(stepSpan("", "hour", 1)).toBe("1");
+    expect(stepSpan("1.5", "hour", -1)).toBe("1");
+    expect(stepSpan("abc", "day", 1)).toBe("1");
   });
 });
