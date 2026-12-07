@@ -8,7 +8,7 @@ import { TableBlock } from "@/components/notes/table-block";
 import { EDITOR_COPY } from "@/config/notes";
 import { ICONS } from "@/config/icons";
 import { useFocusField } from "@/hooks/use-focus-field";
-import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
+import { BLOCKS_MAX, BLOCK_TEXT_MAX, FRAME_HEX, cellMarks, emptyTable, marksSetCell, CHECK_ITEM_MAX, CHECK_ITEMS_MAX, blockFromText, convertBlock, defaultStyleOf, emptyBlock, formatOf, frameOf, insertBlock, isBulletStyle, isEmptyBlock, isFormattable, listBlock, markerOf, removeBlock, replaceBlock, toggledKind, unmarkItem, withFormat, withListStyle, type BlockKind } from "@/lib/note-blocks";
 import { convertRange, deleteRange, formatRange, frameRange, isCross, replaceRange, sharedFrame, splitAt, styleOfBlocks, textOfRange, partsOf, type BlockRange } from "@/lib/block-range";
 import { applyStyle, joinBlocks, marksOf, shownStyles, spliceText, splitMarks, styleOfRange, withMarks, type StyleKey, type TextBlock } from "@/lib/note-marks";
 import { caretLine, isArea, placeCaret, type Field } from "@/lib/caret-lines";
@@ -645,6 +645,14 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
     placeCaret(target, at.x, up ? "last" : "first");
   };
 
+  /** Backspace at the start of an item of a list with bullets or numbers: the item becomes a paragraph where it stands (lib/note-blocks.ts `unmarkItem`), with the caret at its start. */
+  const unmark = (i: number, item: number) => {
+    const made = unmarkItem(blocks[i], item);
+    if (!made || blocks.length - 1 + made.blocks.length > BLOCKS_MAX) return;
+    setBlocks([...blocks.slice(0, i), ...made.blocks, ...blocks.slice(i + 1)]);
+    focusAt(i + made.paragraph, false, 0);
+  };
+
   /** Enter: cuts the paragraph at the caret; on an empty paragraph that stands in a frame it leaves the frame instead (as Enter on an empty item leaves a list). */
   const enter = (i: number, s: number, e: number) => {
     const block = blocks[i];
@@ -717,7 +725,7 @@ export function BlockEditor({ note, editing }: { note: Note; editing: ReturnType
           }}
         >
           {block.k === "check" ? (
-            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} />
+            <CheckBlock block={block} onChange={(next) => setBlocks(replaceBlock(blocks, i, next))} onRemove={() => removeAt(i)} onExit={(items) => exitList(i, items)} onUnmark={(item) => unmark(i, item)} />
           ) : block.k === "table" ? (
             <TableBlock
               value={{ rows: block.rows, widths: block.widths, marks: block.marks }}
@@ -841,13 +849,13 @@ function CodeFrame({ block, onToText, onChange, onKeyDown, onBlur }: { block: Ex
   );
 }
 
-type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void };
+type CheckProps = { block: Extract<NoteBlock, { k: "check" }>; onChange: (next: NoteBlock) => void; onRemove: () => void; onExit: (items: CheckItems) => void; onUnmark: (item: number) => void };
 
 /**
  * A checklist: items are ticked with the box, written in place, added with Enter and removed with Backspace on an empty one (the last one takes the list with it).
  * With `list` it is a list with a bullet or a number (in the style of the list) in place of each box, and nothing to tick.
  */
-function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
+function CheckBlock({ block, onChange, onRemove, onExit, onUnmark }: CheckProps) {
   const { items } = block;
   const list = useRef<HTMLUListElement>(null);
   const focusField = useFocusField(list);
@@ -864,6 +872,10 @@ function CheckBlock({ block, onChange, onRemove, onExit }: CheckProps) {
       if (items.length >= CHECK_ITEMS_MAX) return;
       set([...items.slice(0, i + 1), { t: "", done: false }, ...items.slice(i + 1)]);
       focusField(i + 1);
+    } else if (e.key === "Backspace" && block.list && e.currentTarget.selectionStart === 0 && e.currentTarget.selectionEnd === 0) {
+      // at the start of an item of a list with bullets or numbers (empty or not): the mark goes and the item is a paragraph where it is, not a jump to the line above
+      e.preventDefault();
+      onUnmark(i);
     } else if (e.key === "Backspace" && text === "") {
       e.preventDefault();
       if (items.length === 1) return onRemove();

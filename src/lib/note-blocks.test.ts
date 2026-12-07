@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL_SIZE, HEADING_SIZE, TEXT_SIZE, defaultSizeOf, sizesFor, emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, kindOf, listBlock, markerOf, withListStyle, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
+import { CELL_SIZE, HEADING_SIZE, TEXT_SIZE, defaultSizeOf, sizesFor, emptyTable, marksFit, cellMarks, marksAddCol, marksAddRow, marksRemoveCol, marksRemoveRow, marksSetCell, COL_MAX, COL_MIN, COL_NEW, TABLE_COLS_MAX, clampWidth, widthsAddCol, widthsRemoveCol, widthsSet, TABLE_ROWS_MAX, blockFromText, convertBlock, emptyBlock, insertBlock, isEmptyBlock, isFormattable, kindOf, listBlock, markerOf, unmarkItem, withListStyle, removeBlock, replaceBlock, tableAddCol, tableAddRow, tableRemoveCol, tableRemoveRow, tableSetCell, toggledFormat, toggledKind, withFormat } from "@/lib/note-blocks";
 import type { NoteBlock } from "@/types/nexus";
 
 const p = (text: string): NoteBlock => ({ k: "p", text });
@@ -276,5 +276,33 @@ describe("lists with bullets and with numbers", () => {
     expect(toggledKind({ k: "check", items: [{ t: "a", done: false }] }, "bullet")).toEqual(bullets("a"));
     expect(toggledKind({ k: "check", items: [{ t: "a", done: false }] }, "check")).toEqual({ k: "p", text: "a" });
     expect(toggledKind({ k: "p", text: "a" }, "bullet")).toEqual(bullets("a"));
+  });
+});
+
+describe("taking the mark off an item of a list", () => {
+  const nums = (start: number, ...t: string[]): NoteBlock => listBlock(t, "decimal", start);
+
+  it("makes the item a paragraph where it stands, keeping the items before as a list and the items after as a list that goes on from the next number (the item is not counted any more)", () => {
+    const res = unmarkItem(nums(1, "a", "b", "c", "d"), 1)!;
+    expect(res.blocks).toEqual([nums(1, "a"), { k: "p", text: "b" }, nums(2, "c", "d")]);
+    expect(res.paragraph).toBe(1);
+  });
+
+  it("is only the paragraph when the item was the only one, and the list goes on from where it was when the item was the first", () => {
+    expect(unmarkItem(nums(1, ""), 0)).toEqual({ blocks: [{ k: "p", text: "" }], paragraph: 0 });
+    expect(unmarkItem(nums(1, "a", "b"), 0)).toEqual({ blocks: [{ k: "p", text: "a" }, nums(1, "b")], paragraph: 0 });
+    expect(unmarkItem(nums(5, "a", "b", "c"), 2)).toEqual({ blocks: [nums(5, "a", "b"), { k: "p", text: "c" }], paragraph: 1 });
+  });
+
+  it("keeps the style, and a list with bullets has no numbers to go on from", () => {
+    const res = unmarkItem(listBlock(["a", "b", "c"], "square"), 1)!;
+    expect(res.blocks).toEqual([listBlock(["a"], "square"), { k: "p", text: "b" }, listBlock(["c"], "square")]);
+    expect(unmarkItem(listBlock(["a", "b", "c"], "upper", 3), 1)!.blocks[2]).toEqual(listBlock(["c"], "upper", 4));
+  });
+
+  it("does not apply to a checklist, to anything else, or to an item that is not there", () => {
+    expect(unmarkItem({ k: "check", items: [{ t: "a", done: false }] }, 0)).toBeNull();
+    expect(unmarkItem({ k: "p", text: "a" }, 0)).toBeNull();
+    expect(unmarkItem(nums(1, "a"), 3)).toBeNull();
   });
 });
