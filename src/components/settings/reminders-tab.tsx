@@ -66,7 +66,7 @@ export function RemindersTab() {
       <SettingRow
         id="nx-r-desktop"
         title="Thông báo trên máy"
-        description={perm === "denied" ? "Trình duyệt đang chặn thông báo của trang này. Hãy cho phép trong cài đặt của trang, rồi bật lại." : perm === "unsupported" ? "Trình duyệt này không có thông báo trên máy." : "Hiện thông báo của hệ điều hành khi bạn đang ở cửa sổ khác. Tối đa 5 thông báo mỗi ngày; cần Nexus còn mở trong trình duyệt."}
+        description={perm === "denied" ? "Trình duyệt đang chặn thông báo của trang này. Hãy cho phép trong cài đặt của trang, rồi bật lại." : perm === "unsupported" ? "Trình duyệt này không có thông báo trên máy." : "Hiện thông báo của hệ điều hành khi bạn ở cửa sổ khác. Tối đa 5 thông báo mỗi ngày, yêu cầu Nexus đang mở trong trình duyệt."}
       >
         <Switch checked={desktopNotify && perm === "granted"} onCheckedChange={(v) => void switchDesktop(v)} aria-labelledby="nx-r-desktop" className="w-[52px] justify-center" />
       </SettingRow>

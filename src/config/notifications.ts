@@ -7,7 +7,7 @@ export const NOTICE_GROUPS = [
   { id: "learn", label: "Học tập", desc: "Số thẻ đến hạn ôn.", icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13" },
   { id: "focus", label: "Tập trung", desc: "Khi bạn đạt mục tiêu tập trung của ngày.", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2" },
   { id: "summary", label: "Tổng kết", desc: "Tổng kết hôm qua và tổng kết tuần, kèm đường dẫn sang trang Nhìn lại.", icon: "M3 3v18h18M18 17V9M13 17V5M8 17v-3" },
-  { id: "system", label: "Hệ thống", desc: "Thay đổi chưa lưu lên máy chủ, email Gmail đang chờ và dung lượng tài liệu sắp đầy.", icon: "M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" },
+  { id: "system", label: "Hệ thống", desc: "Dữ liệu chưa lưu được, email Gmail chờ xử lý và dung lượng tài liệu sắp đầy.", icon: "M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" },
 ] as const;
 
 export type NoticeGroup = (typeof NOTICE_GROUPS)[number]["id"];
