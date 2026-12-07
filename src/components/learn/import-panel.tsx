@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 const FIELD = "min-h-11 rounded-xl border border-card-line bg-card px-3 text-sm text-ink";
 const FILE_MAX = 2 * 1024 * 1024;
-const PREVIEW_ROWS = 5;
 const PROBLEMS_SHOWN = 5;
 
 type Between = "tab" | "comma" | "custom";
@@ -165,20 +164,22 @@ export function ImportPanel({ kind, canSwitchKind, onApply, onBack, notify }: Pr
           {result.items.length === 0 ? (
             <p className="m-0 text-sm text-muted">{IMPORT_COPY.nothing}</p>
           ) : (
-            <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
-              {result.items.slice(0, PREVIEW_ROWS).map((it, i) => (
-                <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
-                  <span className="text-muted tabular-nums">{i + 1}</span>
-                  <span className="min-w-0">
-                    <span className="font-bold">{it.q}</span>
-                    {it.needsImage && <span className="ml-2 rounded-pill bg-track px-2 py-0.5 text-xs font-semibold">{IMPORT_COPY.needsImage}</span>}
-                    <span className="block truncate text-muted">{it.opts ? it.opts.map((o, k) => `${String.fromCharCode(65 + k)}. ${o}${(it.multi ? it.multi.includes(k) : k === it.ans) ? " ✓" : ""}`).join("  ") : it.a}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
+            // Every item is listed; a long list scrolls inside the panel (the box takes the focus so the arrow keys scroll it too).
+            <div role="region" aria-label={IMPORT_COPY.previewList} tabIndex={0} className="nx-scroll max-h-[min(340px,45vh)] overflow-y-auto rounded-lg pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+                {result.items.map((it, i) => (
+                  <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
+                    <span className="text-muted tabular-nums">{i + 1}</span>
+                    <span className="min-w-0">
+                      <span className="font-bold">{it.q}</span>
+                      {it.needsImage && <span className="ml-2 rounded-pill bg-track px-2 py-0.5 text-xs font-semibold">{IMPORT_COPY.needsImage}</span>}
+                      <span className="block truncate text-muted">{it.opts ? it.opts.map((o, k) => `${String.fromCharCode(65 + k)}. ${o}${(it.multi ? it.multi.includes(k) : k === it.ans) ? " ✓" : ""}`).join("  ") : it.a}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
-          {result.items.length > PREVIEW_ROWS && <p className="m-0 text-xs text-muted">{IMPORT_COPY.more(result.items.length - PREVIEW_ROWS)}</p>}
           {result.items.some((it) => it.needsImage) && <p className="m-0 text-[13px] text-muted">{IMPORT_COPY.needsImages(result.items.filter((it) => it.needsImage).length)}</p>}
           {repeats.repeated > 0 && (
             <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[13px]">

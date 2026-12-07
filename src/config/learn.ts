@@ -181,7 +181,7 @@ export const IMPORT_COPY = {
   custom: "Tùy chọn",
   customLabel: "Ký tự tùy chọn",
   preview: (n: number) => `Xem trước · ${n} mục`,
-  more: (n: number) => `và ${n} mục nữa`,
+  previewList: "Các mục sẽ được thêm",
   /** In the preview: a question marked "img": true, and how many there are. */
   needsImage: "cần hình",
   needsImages: (n: number) => `${n} câu có bảng hoặc hình: sau khi thêm vào bộ, mở từng câu để thêm hình.`,
