@@ -7,6 +7,8 @@ export type SpanUnit = "minute" | "hour" | "day";
 export const SPAN_UNITS: readonly SpanUnit[] = ["minute", "hour", "day"];
 export const UNIT_MINUTES: Record<SpanUnit, number> = { minute: 1, hour: 60, day: 1440 };
 export const UNIT_WORD: Record<SpanUnit, string> = { minute: "phút", hour: "giờ", day: "ngày" };
+/** The number a unit starts from when it is chosen before any number was typed: 15 phút, 2 giờ, 1 ngày (a lead time that makes sense in that unit). */
+export const UNIT_DEFAULT: Record<SpanUnit, number> = { minute: 15, hour: 2, day: 1 };
 /** A week: the most a reminder can come ahead. */
 export const REMIND_MAX_MIN = 10_080;
 
