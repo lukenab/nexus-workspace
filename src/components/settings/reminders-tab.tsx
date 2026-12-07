@@ -46,7 +46,7 @@ export function RemindersTab() {
         <MenuSelect label="Giờ nhắc mặc định" value={remindAt} options={timeOptions(REMIND_TIMES)} onChange={(time) => set("remindAt", time)} className="min-h-11 min-w-[110px] text-sm" />
       </SettingRow>
 
-      <SettingRow id="nx-r-digest" title="Tóm tắt buổi sáng" description="Một thông báo mỗi sáng, đúng giờ nhắc mặc định, nói hôm nay có bao nhiêu việc đến hạn. Việc chỉ có ngày không nhắc riêng.">
+      <SettingRow id="nx-r-digest" title="Tóm tắt buổi sáng" description="Mỗi sáng, vào giờ nhắc mặc định, báo số việc đến hạn trong ngày.">
         <Switch checked={digestOn} onCheckedChange={(v) => set("digestOn", v)} aria-labelledby="nx-r-digest" className="w-[52px] justify-center" />
       </SettingRow>
 
