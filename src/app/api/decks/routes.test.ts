@@ -11,6 +11,7 @@ import { DELETE, PATCH } from "@/app/api/decks/[id]/route";
 import { DELETE as itemDelete, PATCH as itemPatch, PUT as itemRoute } from "@/app/api/decks/[id]/items/[itemId]/route";
 import { POST as itemAdd } from "@/app/api/decks/[id]/items/route";
 import { POST as restartRoute } from "@/app/api/decks/[id]/restart/route";
+import { PUT as statesRoute } from "@/app/api/decks/[id]/states/route";
 import { POST as importRoute } from "@/app/api/decks/import/route";
 import { GET, POST } from "@/app/api/decks/route";
 import { DELETE as deleteDocumentRoute } from "@/app/api/documents/[id]/route";
@@ -99,6 +100,7 @@ describe("every learn route", () => {
       () => DELETE(req("DELETE"), ctx(id)),
       () => itemRoute(req("PUT", { ease: 2.5, ivl: 1, dueDate: "2026-11-27" }), { params: Promise.resolve({ id, itemId: id }) }),
       () => restartRoute(req("POST"), ctx(id)),
+      () => statesRoute(req("PUT", { items: [] }), ctx(id)),
       () => importRoute(req("POST", { decks: [] })),
       () => documentsGet(req("GET")),
       () => documentsPost(req("POST", {})),
@@ -240,6 +242,34 @@ describe("change", () => {
     expect((await restartRoute(req("POST"), ctx(uuid()))).status).toBe(404);
     expect((await restartRoute(req("POST"), ctx("nope"))).status).toBe(404);
   });
+  it("saves where many items of a deck are at once, keeps the result when none is given, and reaches nobody else's deck or items", async () => {
+    const deck = await make(A, { items: [card(1), card(2), card(3)] });
+    const other = await make(A, { items: [card(4)] });
+    const put = (who: string, body: unknown, d = deck.id) => {
+      as(who);
+      return statesRoute(req("PUT", body), ctx(d));
+    };
+    const [x, y, z] = deck.items;
+    const read = async (id: string) => (await listAll(A)).find((d) => d.id === id)!.items as unknown as { id: string; ivl: number; ease: number; dueDate: string; res?: number }[];
+    await (async () => {
+      as(A);
+      await itemRoute(req("PUT", { ease: 2.5, ivl: 2, dueDate: "2026-11-28", res: 1 }), { params: Promise.resolve({ id: deck.id, itemId: x.id }) });
+    })();
+    expect((await put(A, { items: [{ id: x.id, ease: 2.4, ivl: 3, dueDate: "2026-12-01" }, { id: y.id, ease: 2.6, ivl: 9, dueDate: "2026-12-02", res: 2 }] })).status).toBe(200);
+    const after = await read(deck.id);
+    expect(after.find((i) => i.id === x.id)).toMatchObject({ ease: 2.4, ivl: 3, dueDate: "2026-12-01", res: 1 }); // no result sent: the one kept stays
+    expect(after.find((i) => i.id === y.id)).toMatchObject({ ease: 2.6, ivl: 9, dueDate: "2026-12-02", res: 2 });
+    expect(after.find((i) => i.id === z.id)).toMatchObject({ ivl: 0, dueDate: "2026-11-26" }); // not named: untouched
+    expect((await put(A, { items: [{ id: other.items[0].id, ease: 2.9, ivl: 40, dueDate: "2027-01-01" }] })).status).toBe(200);
+    expect((await read(other.id))[0]).toMatchObject({ ivl: 0 }); // an item of another deck is not reached through this one
+    expect((await put(A, { items: [] })).status).toBe(200);
+    expect((await put(A, { items: [{ id: x.id, ease: 2.4, ivl: 3, dueDate: "2026-02-30" }] })).status).toBe(404);
+    expect((await put(A, { items: [{ id: x.id, ease: 0.1, ivl: 3, dueDate: "2026-12-01" }] })).status).toBe(422);
+    expect((await put(A, { items: [{ id: "nope", ease: 2.4, ivl: 3, dueDate: "2026-12-01" }] })).status).toBe(422);
+    expect((await put(B, { items: [{ id: x.id, ease: 2.4, ivl: 99, dueDate: "2026-12-01" }] })).status).toBe(404);
+    expect((await read(deck.id)).find((i) => i.id === x.id)?.ivl).toBe(3);
+    expect((await put(A, { items: [] }, uuid())).status).toBe(404);
+  });
   it("pauses a deck, with or without a last day, and resumes it; a pause is the deck's own and another person cannot make one", async () => {
     const deck = await make(A);
     expect(deck).toMatchObject({ paused: false, pausedUntil: null });
@@ -342,12 +372,23 @@ describe("review numbers (Tiến độ)", () => {
     const s = await subject(C, "Môn ôn tập");
     expect((await put(C, { day: today, subjectId: s, n: 5, right: 3 })).status).toBe(200);
     expect((await put(C, { day: today, subjectId: null, n: 2, right: 2 })).status).toBe(200);
-    expect(await entries(C)).toEqual(expect.arrayContaining([{ day: today, subjectId: s, n: 5, right: 3 }, { day: today, subjectId: null, n: 2, right: 2 }]));
+    expect(await entries(C)).toEqual(expect.arrayContaining([{ day: today, subjectId: s, n: 5, right: 3, fresh: 0 }, { day: today, subjectId: null, n: 2, right: 2, fresh: 0 }]));
     expect((await put(C, { day: today, subjectId: s, n: 7, right: 6 })).status).toBe(200);
-    expect((await entries(C)).filter((e) => e.subjectId === s)).toEqual([{ day: today, subjectId: s, n: 7, right: 6 }]);
+    expect((await entries(C)).filter((e) => e.subjectId === s)).toEqual([{ day: today, subjectId: s, n: 7, right: 6, fresh: 0 }]);
     expect((await put(C, { day: today, subjectId: s, n: 0, right: 0 })).status).toBe(200);
     expect((await entries(C)).filter((e) => e.subjectId === s)).toEqual([]);
     expect((await entries(C)).filter((e) => e.subjectId === null)).toHaveLength(1); // one row for "no subject", never two
+  });
+  it("keeps how many of the answers were on new items, and a later change without it puts it back to 0", async () => {
+    const C = await upsertUser(t.db, { email: "lf@example.com", name: "F" });
+    EMAIL[C] = "lf@example.com";
+    expect((await put(C, { day: today, subjectId: null, n: 12, right: 9, fresh: 5 })).status).toBe(200);
+    expect((await entries(C))[0]).toEqual({ day: today, subjectId: null, n: 12, right: 9, fresh: 5 });
+    expect((await put(C, { day: today, subjectId: null, n: 12, right: 9, fresh: 13 })).status).toBe(422);
+    expect((await put(C, { day: today, subjectId: null, n: 12, right: 9, fresh: -1 })).status).toBe(422);
+    expect(((await entries(C))[0] as { fresh?: number }).fresh).toBe(5);
+    expect((await put(C, { day: today, subjectId: null, n: 13, right: 10 })).status).toBe(200);
+    expect((await entries(C))[0]).toEqual({ day: today, subjectId: null, n: 13, right: 10, fresh: 0 });
   });
   it("refuses numbers that do not fit and a subject that is not the person's, and shows nobody else's", async () => {
     const theirs = await subject(B, "Môn của B ôn tập");

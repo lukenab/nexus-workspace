@@ -198,6 +198,22 @@ export async function setItemState(db: Db, userId: string, deckId: string, itemI
   });
 }
 
+/** Where several items of one deck are in the spaced repetition after a change of many at once (a new pass, a spread of overdue items). The ones that are not this person's deck are not found: false. */
+export async function setItemStates(db: Db, userId: string, deckId: string, states: { id: string; ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 }[]): Promise<boolean> {
+  if (!isUuid(deckId) || states.some((s) => !isUuid(s.id) || !isRealDay(s.dueDate))) return false;
+  return withUser(db, userId, async (tx) => {
+    const [deck] = await tx.select({ id: decks.id }).from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId)));
+    if (!deck) return false;
+    if (states.length === 0) return true;
+    const values = sql.join(states.map((s) => sql`(${s.id}::uuid, ${s.ease}::double precision, ${s.ivl}::integer, ${s.dueDate}::date, ${s.res ?? null}::smallint)`), sql`, `);
+    await tx.execute(sql`
+      update deck_items as d set ease = v.ease, interval_days = v.ivl, due_date = v.due, last_result = coalesce(v.res, d.last_result), updated_at = now()
+      from (values ${values}) as v(id, ease, ivl, due, res)
+      where d.id = v.id and d.deck_id = ${deckId}::uuid and d.user_id = ${userId}::uuid`);
+    return true;
+  });
+}
+
 /** "Bắt đầu lại": a new pass through the deck, so every item is "not done yet" for its bar. The schedule is not touched. false when the deck is not this person's. */
 export async function restartResults(db: Db, userId: string, deckId: string): Promise<boolean> {
   if (!isUuid(deckId)) return false;
@@ -450,16 +466,16 @@ export async function importDocuments(
 
 /* ---------- review numbers ---------- */
 
-export type TallyRecord = { day: string; subjectId: string | null; n: number; right: number };
+export type TallyRecord = { day: string; subjectId: string | null; n: number; right: number; /** Answers on items never answered before (0 when left out). */ fresh?: number };
 
 /** The numbers of the last `days` days (60 by default, what the browser keeps). */
 export async function listTally(db: Db, userId: string, opts: { days?: number } = {}): Promise<TallyRecord[]> {
   const days = Math.min(Math.max(1, Math.floor(opts.days ?? 60)), 400);
   return withUser(db, userId, async (tx) => {
     const res = await tx.execute(
-      sql`select day::text as day, subject_id as "subjectId", n, "right" from review_tally where user_id = ${userId} and day > current_date - ${days}::int order by day, subject_id nulls first`,
+      sql`select day::text as day, subject_id as "subjectId", n, "right", fresh from review_tally where user_id = ${userId} and day > current_date - ${days}::int order by day, subject_id nulls first`,
     );
-    return (res.rows as { day: string; subjectId: string | null; n: number; right: number }[]).map((r) => ({ day: r.day, subjectId: r.subjectId, n: Number(r.n), right: Number(r.right) }));
+    return (res.rows as { day: string; subjectId: string | null; n: number; right: number; fresh: number }[]).map((r) => ({ day: r.day, subjectId: r.subjectId, n: Number(r.n), right: Number(r.right), fresh: Number(r.fresh) }));
   });
 }
 
@@ -467,6 +483,8 @@ export async function listTally(db: Db, userId: string, opts: { days?: number } 
 export async function setTally(db: Db, userId: string, entry: TallyRecord): Promise<void> {
   if (!isRealDay(entry.day) || (entry.subjectId !== null && !isUuid(entry.subjectId))) throw new NotFoundError("tally");
   if (entry.right > entry.n || entry.n < 0 || entry.right < 0) throw new InvalidError("right", "Số lần nhớ đúng không thể nhiều hơn số lần ôn.");
+  const fresh = entry.fresh ?? 0;
+  if (fresh < 0 || fresh > entry.n) throw new InvalidError("fresh", "Số mục mới không thể nhiều hơn số lần ôn.");
   await withUser(db, userId, async (tx) => {
     await assertOwnSubject(tx, userId, entry.subjectId);
     const nil = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
@@ -475,7 +493,7 @@ export async function setTally(db: Db, userId: string, entry: TallyRecord): Prom
       return;
     }
     await tx.execute(sql`
-      insert into review_tally (user_id, day, subject_id, n, "right") values (${userId}, ${entry.day}::date, ${entry.subjectId}::uuid, ${entry.n}, ${entry.right})
-      on conflict (user_id, day, (coalesce(subject_id, ${nil}))) do update set n = excluded.n, "right" = excluded."right"`);
+      insert into review_tally (user_id, day, subject_id, n, "right", fresh) values (${userId}, ${entry.day}::date, ${entry.subjectId}::uuid, ${entry.n}, ${entry.right}, ${fresh})
+      on conflict (user_id, day, (coalesce(subject_id, ${nil}))) do update set n = excluded.n, "right" = excluded."right", fresh = excluded.fresh`);
   });
 }

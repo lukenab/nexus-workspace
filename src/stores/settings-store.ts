@@ -30,6 +30,9 @@ export type SettingsState = {
   quietTo: string;
   /** One notice in the morning, at `remindAt`, with how many tasks are due today. */
   digestOn: boolean;
+  /** Học tập: the most new items, and the most items to review, one day takes in (0 = no limit). See `planDay` in lib/learn.ts. */
+  learnNew: number;
+  learnReview: number;
 };
 
 type SettingsActions = {
@@ -52,6 +55,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   quietFrom: "22:00",
   quietTo: "07:00",
   digestOn: true,
+  learnNew: 20,
+  learnReview: 100,
 };
 
 export const useSettings = create<SettingsState & SettingsActions>()(
@@ -82,6 +87,8 @@ export const useSettings = create<SettingsState & SettingsActions>()(
         quietFrom: s.quietFrom,
         quietTo: s.quietTo,
         digestOn: s.digestOn,
+        learnNew: s.learnNew,
+        learnReview: s.learnReview,
       }),
       merge: (persisted, current) => {
         // `sounds` (the four ambient sliders of the preview) was dropped: an old saved copy is ignored

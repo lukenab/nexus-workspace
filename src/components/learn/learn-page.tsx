@@ -15,11 +15,12 @@ import { ReviewTab } from "@/components/learn/review-tab";
 import { SubjectSelect } from "@/components/learn/subject-select";
 import { ALL_SUBJECTS, LEARN_COPY, LEARN_TABS, MERGE_COPY } from "@/config/learn";
 import { useDatabaseOn } from "@/hooks/use-database-on";
+import { useDayLimits } from "@/hooks/use-day-limits";
 import { useLearnView } from "@/hooks/use-learn-view";
 import { DOCUMENT_ACCEPT, openDocument, removeDocument, uploadDocument } from "@/lib/documents-upload";
 import { SUBJECT_MESSAGES } from "@/config/subjects";
 import { useSubjects } from "@/stores/subjects-store";
-import { buildChoices, buildQueue, canChoose, isHard } from "@/lib/learn";
+import { buildChoices, buildQueue, canChoose, doneToday, isHard, planDay } from "@/lib/learn";
 import { quizScope, type QuizOptions } from "@/lib/quiz-options";
 import type { QuizRun } from "@/lib/quiz-run";
 import { unpackFlash } from "@/lib/flash-save";
@@ -32,6 +33,7 @@ import type { Deck, LearnDoc, LearnTab } from "@/types/learn";
 /** Học tập: one panel; Ôn tập, Bộ thẻ, Tài liệu and Tiến độ are tabs, and the subject filter applies to all of them. */
 export function LearnPage() {
   const { today, decks, docs, log, subjects, byId } = useLearnView();
+  const limits = useDayLimits();
   const createSubject = useSubjects((s) => s.create);
   const addDoc = useLearn((s) => s.addDoc);
   const removeDoc = useLearn((s) => s.removeDoc);
@@ -147,7 +149,7 @@ export function LearnPage() {
   /** `deck` null = everything due in the chosen subject; `review` false = go through a whole deck ahead of time. */
   const onStart = (deck: Deck | null, review: boolean) => {
     if (!deck) {
-      startSession(activeSubject === ALL_SUBJECTS ? LEARN_COPY.today : `${LEARN_COPY.today} · ${activeSubject}`, buildQueue(decks, today, { subject: activeSubject }));
+      startSession(activeSubject === ALL_SUBJECTS ? LEARN_COPY.today : `${LEARN_COPY.today} · ${activeSubject}`, planDay(decks, today, { subject: activeSubject, limits, done: doneToday(log, today) }).queue);
       return;
     }
     // a deck written as a quiz is multiple choice only: it asks how to go through it, like the multiple choice of a deck of cards
@@ -278,7 +280,7 @@ export function LearnPage() {
       </div>
 
       <div role="tabpanel" id={`lr-panel-${tab}`} aria-labelledby={`lr-tab-${tab}`}>
-        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} onSeeAll={() => selectTab("decks")} />}
+        {tab === "review" && <ReviewTab decks={decks} today={today} byId={byId} subject={activeSubject} limits={limits} done={doneToday(log, today)} onStart={onStartDeck} onEdit={(d) => openEditor(d.id)} onSeeAll={() => selectTab("decks")} />}
         {tab === "decks" && (
           <DecksTab
             decks={decks}

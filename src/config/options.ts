@@ -61,6 +61,12 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; desc
     desc: "Giờ nhắc mặc định và cách Nexus báo cho bạn.",
   },
   {
+    id: "learn",
+    label: "Học tập",
+    icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13",
+    desc: "Số mục mỗi ngày trong lượt ôn của Học tập.",
+  },
+  {
     id: "notify",
     label: "Thông báo",
     icon: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0M4 2C2.8 3.7 2 5.7 2 8M22 8c0-2.3-.8-4.3-2-6",

@@ -65,7 +65,8 @@ export type LearnDoc = {
 };
 
 /** What was reviewed on one day for one subject. */
-export type Tally = { n: number; right: number };
+/** `fresh`: how many of the `n` were on an item never answered before (what the daily limit of new items counts); absent in what was kept before it was counted. */
+export type Tally = { n: number; right: number; fresh?: number };
 /** day number → subject id ("" = no subject) → tally. */
 export type ReviewLog = Record<string, Record<string, Tally>>;
 

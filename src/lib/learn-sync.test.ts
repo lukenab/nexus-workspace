@@ -211,6 +211,22 @@ describe("the review numbers", () => {
     const clamped = mergeLog({ [String(DAY)]: { s1: { n: 5, right: 0 } } }, { [String(DAY)]: { s1: { n: 5, right: 5 } } }, { [String(DAY)]: { s1: { n: 5, right: 3 } } });
     expect(clamped[String(DAY)].s1.right).toBeLessThanOrEqual(clamped[String(DAY)].s1.n);
   });
+  it("carries how many answers were on new items (fresh) to rows and back, and sees a change of it", () => {
+    const withFresh: ReviewLog = { [String(DAY)]: { "": { n: 6, right: 4, fresh: 3 } } };
+    expect(tallyRows(withFresh)).toEqual([{ day: "2025-11-26", subjectId: null, n: 6, right: 4, fresh: 3 }]);
+    expect(logFromRows(tallyRows(withFresh))).toEqual(withFresh);
+    expect(logFromRows([{ day: "2025-11-26", subjectId: null, n: 6, right: 4, fresh: 0 }])).toEqual({ [String(DAY)]: { "": { n: 6, right: 4 } } });
+    expect(diffLog({ [String(DAY)]: { "": { n: 6, right: 4 } } }, withFresh)).toHaveLength(1);
+    expect(diffLog(withFresh, withFresh)).toEqual([]);
+  });
+  it("adds up fresh like the other counters, and never counts more new than reviewed", () => {
+    const base: ReviewLog = { [String(DAY)]: { s1: { n: 5, right: 4, fresh: 1 } } };
+    const local: ReviewLog = { [String(DAY)]: { s1: { n: 8, right: 6, fresh: 3 } } }; // +3, +2, +2 here
+    const server: ReviewLog = { [String(DAY)]: { s1: { n: 9, right: 8, fresh: 2 } } }; // +4, +4, +1 elsewhere
+    expect(mergeLog(base, local, server)[String(DAY)].s1).toEqual({ n: 12, right: 10, fresh: 4 });
+    const clamped = mergeLog({ [String(DAY)]: { s1: { n: 2, right: 2 } } }, { [String(DAY)]: { s1: { n: 2, right: 2, fresh: 2 } } }, { [String(DAY)]: { s1: { n: 2, right: 2, fresh: 2 } } });
+    expect(clamped[String(DAY)].s1.fresh).toBeLessThanOrEqual(2);
+  });
   it("trusts the server when nothing is known about the browser's earlier state, but keeps a day only this browser has", () => {
     const merged = mergeLog({}, { [String(DAY)]: { s1: { n: 99, right: 99 } }, [String(DAY + 1)]: { s1: { n: 2, right: 1 } } }, { [String(DAY)]: { s1: { n: 5, right: 4 } } });
     expect(merged[String(DAY)].s1).toEqual({ n: 5, right: 4 });

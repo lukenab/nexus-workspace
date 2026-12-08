@@ -24,7 +24,7 @@ export type NavItem = {
 export type TaskGroup = "over" | "today" | "soon";
 
 
-export type SettingsTab = "ui" | "remind" | "notify" | "account";
+export type SettingsTab = "ui" | "remind" | "learn" | "notify" | "account";
 /** auto = dark from 18:00 to 06:00 */
 export type ThemeMode = "light" | "dark" | "auto";
 export type ResolvedTheme = "light" | "dark";

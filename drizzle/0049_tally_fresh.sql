@@ -1,0 +1,2 @@
+ALTER TABLE "review_tally" ADD COLUMN "fresh" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "review_tally" ADD CONSTRAINT "review_tally_fresh_check" CHECK ("review_tally"."fresh" between 0 and "review_tally"."n");

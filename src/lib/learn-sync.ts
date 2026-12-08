@@ -165,7 +165,7 @@ export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.lengt
 export function tallyRows(log: ReviewLog): ServerTally[] {
   const rows: ServerTally[] = [];
   for (const [day, subjects] of Object.entries(log)) {
-    for (const [subject, t] of Object.entries(subjects)) rows.push({ day: dayToDate(Number(day)), subjectId: subject === "" ? null : subject, n: t.n, right: t.right });
+    for (const [subject, t] of Object.entries(subjects)) rows.push({ day: dayToDate(Number(day)), subjectId: subject === "" ? null : subject, n: t.n, right: t.right, ...(t.fresh ? { fresh: t.fresh } : {}) });
   }
   return rows;
 }
@@ -173,7 +173,7 @@ export function logFromRows(rows: ServerTally[]): ReviewLog {
   const log: ReviewLog = {};
   for (const r of rows) {
     const key = String(dateToDay(r.day));
-    (log[key] ??= {})[r.subjectId ?? ""] = { n: r.n, right: r.right };
+    (log[key] ??= {})[r.subjectId ?? ""] = { n: r.n, right: r.right, ...(r.fresh ? { fresh: r.fresh } : {}) };
   }
   return log;
 }
@@ -183,7 +183,7 @@ export function diffLog(known: ReviewLog, current: ReviewLog): ServerTally[] {
   const out: ServerTally[] = [];
   for (const row of tallyRows(current)) {
     const was = known[String(dateToDay(row.day))]?.[row.subjectId ?? ""];
-    if (!was || was.n !== row.n || was.right !== row.right) out.push(row);
+    if (!was || was.n !== row.n || was.right !== row.right || (was.fresh ?? 0) !== (row.fresh ?? 0)) out.push(row);
   }
   return out;
 }
@@ -284,10 +284,12 @@ export function mergeLog(base: ReviewLog, local: ReviewLog, server: ReviewLog): 
       const b: Tally = base[day]?.[k] ?? { n: 0, right: 0 };
       const dn = l.n - b.n;
       const dr = l.right - b.right;
-      if (dn === 0 && dr === 0) continue;
+      const df = (l.fresh ?? 0) - (b.fresh ?? 0);
+      if (dn === 0 && dr === 0 && df === 0) continue;
       const s: Tally = out[day]?.[k] ?? { n: 0, right: 0 };
       const n = Math.max(0, s.n + dn);
-      (out[day] ??= {})[k] = { n, right: Math.min(n, Math.max(0, s.right + dr)) };
+      const fresh = Math.min(n, Math.max(0, (s.fresh ?? 0) + df));
+      (out[day] ??= {})[k] = { n, right: Math.min(n, Math.max(0, s.right + dr)), ...(fresh > 0 ? { fresh } : {}) };
     }
   }
   return out;

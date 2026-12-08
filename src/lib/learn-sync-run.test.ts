@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   deleteDeckRemote: vi.fn(),
   lifecycleDeckRemote: vi.fn(),
   setItemRemote: vi.fn(),
+  setItemStatesRemote: vi.fn(),
   addItemRemote: vi.fn(),
   patchItemRemote: vi.fn(),
   deleteItemRemote: vi.fn(),
@@ -222,7 +223,7 @@ describe("sending changes", () => {
     await advance(700);
     expect(api.setItemRemote).toHaveBeenCalledTimes(1);
     expect(api.setItemRemote).toHaveBeenCalledWith("a", "a-1", { ease: 2.5, ivl: 2, dueDate: dayToDate(TODAY + 2), res: 1 });
-    expect(api.putTallyRemote).toHaveBeenCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 1, right: 1 });
+    expect(api.putTallyRemote).toHaveBeenCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 1, right: 1, fresh: 1 });
     expect(api.patchDeckRemote).toHaveBeenCalledWith("a", { lastAt: expect.any(String) });
     expect(api.setItemRemote.mock.calls.some((c) => c[1] === "a-2")).toBe(false);
   });
@@ -243,16 +244,39 @@ describe("sending changes", () => {
     expect(api.setItemRemote).toHaveBeenCalledTimes(1);
     expect(api.setItemRemote).toHaveBeenCalledWith("a", "a-1", expect.objectContaining({ res: 1 }));
   });
+  it("sends many changed items of a deck in one request (a spread of long-overdue items), and the few as one each", async () => {
+    const late = Array.from({ length: 12 }, (_, k) => ({ id: `a-${k}`, q: `q${k}`, a: `a${k}`, ease: 2.5, ivl: 3, dueDate: dayToDate(TODAY - 30 - k) }));
+    await connected([serverDeck("a", { items: late })]);
+    const moved = useLearn.getState().spreadOverdue("a", TODAY);
+    expect(moved).toBe(12);
+    await advance(700);
+    expect(api.setItemStatesRemote).toHaveBeenCalledTimes(1);
+    const [deckId, items] = api.setItemStatesRemote.mock.calls[0];
+    expect(deckId).toBe("a");
+    expect(items).toHaveLength(12);
+    expect(items.find((i: { id: string }) => i.id === "a-11")).toMatchObject({ ease: 2.5, ivl: 3, dueDate: dayToDate(TODAY) }); // the longest overdue is due today
+    expect(api.setItemRemote).not.toHaveBeenCalled();
+    // sent once: nothing new on the next turn
+    await advance(5000);
+    expect(api.setItemStatesRemote).toHaveBeenCalledTimes(1);
+    expect(hasUnsyncedLearn()).toBe(false);
+    // a handful go one by one, as before
+    useLearn.getState().grade("a", "a-0", 2, true, TODAY);
+    useLearn.getState().grade("a", "a-1", 2, true, TODAY);
+    await advance(700);
+    expect(api.setItemStatesRemote).toHaveBeenCalledTimes(1);
+    expect(api.setItemRemote).toHaveBeenCalledTimes(2);
+  });
   it("sends the numbers of a day once for a burst of answers, and a further answer later as the new total", async () => {
     await connected([serverDeck("a")]);
     useLearn.getState().grade("a", "a-1", 2, true, TODAY);
     useLearn.getState().grade("a", "a-2", 0, false, TODAY);
     await advance(700);
     expect(api.putTallyRemote).toHaveBeenCalledTimes(1);
-    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 2, right: 1 });
+    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 2, right: 1, fresh: 2 });
     useLearn.getState().grade("a", "a-1", 3, true, TODAY);
     await advance(700);
-    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 3, right: 2 });
+    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 3, right: 2, fresh: 2 });
     // "last studied" moved only the first time (within five minutes it is not worth a request)
     expect(api.patchDeckRemote).toHaveBeenCalledTimes(1);
   });

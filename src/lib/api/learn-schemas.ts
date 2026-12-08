@@ -53,6 +53,9 @@ export const patchDeckBody = z
 
 export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res });
 
+/** Where many items of a deck are in the schedule at once (at most the 500 a deck can hold). */
+export const itemStatesBody = z.object({ items: z.array(z.object({ id: z.uuid(), ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res })).max(500) });
+
 export const importDecksBody = z.object({
   decks: z
     // a subject id that is not a uuid (an old one) is not the person's: the deck comes in with no subject
@@ -75,7 +78,7 @@ export const importDocumentsBody = z.object({
     .max(200),
 });
 
-const tally = z.object({ day, subjectId: z.uuid().nullable(), n: z.number().int().min(0).max(100_000), right: z.number().int().min(0).max(100_000) });
+const tally = z.object({ day, subjectId: z.uuid().nullable(), n: z.number().int().min(0).max(100_000), right: z.number().int().min(0).max(100_000), fresh: z.number().int().min(0).max(100_000).optional() });
 export const putTallyBody = tally;
 /** A subject id that is not a uuid (an old one) is skipped by the route, not a reason to refuse every day. */
 export const importTallyBody = z.object({ entries: z.array(tally.extend({ subjectId: z.string().max(80).nullable() })).max(600) });

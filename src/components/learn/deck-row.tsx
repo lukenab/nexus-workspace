@@ -11,7 +11,7 @@ import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useIsOwner } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
-import { dueIn, lastStudiedText, pausedOn, reviewDueIn, studyModes } from "@/lib/learn";
+import { dueSplit, lastStudiedText, pausedOn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import { useLearn } from "@/stores/learn-store";
@@ -38,7 +38,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
   const pauseDeck = useLearn((s) => s.pauseDeck);
   const resumeDeck = useLearn((s) => s.resumeDeck);
   const paused = pausedOn(deck, today);
-  const due = dueIn(deck, today);
+  const split = dueSplit(deck, today);
   const total = deck.items.length;
   // "Ôn" when something seen before is due; a deck of new cards (or one with nothing due) is learnt: "Học"
   const review = reviewDueIn(deck, today) > 0;
@@ -60,7 +60,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
         </span>
       </div>
       <div className="lr-meta">
-        {total} mục · {paused ? PAUSE_COPY.state(deck.pausedUntil ?? null) : `${due} đến hạn`}
+        {total} mục · {paused ? PAUSE_COPY.state(deck.pausedUntil ?? null) : LEARN_COPY.split(split.review, split.fresh) || "0 đến hạn"}
       </div>
       <DeckBar deck={deck} />
       {pick ? (

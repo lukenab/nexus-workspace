@@ -38,6 +38,18 @@ export const SECONDS_PER_ITEM = 25;
 /** "Tiếp tục học": how many recent decks; the rest are one click away ("Xem tất cả"). */
 export const RECENT_DECKS = 5;
 
+/** Cài đặt → Học tập: the daily limits of Ôn tập. 0 is "no limit". */
+export const LEARN_SETTINGS_COPY = {
+  newTitle: "Mục mới mỗi ngày",
+  newDesc: "Số mục chưa học được đưa vào lượt ôn hôm nay. Phần còn lại chờ các ngày sau.",
+  newChoices: [5, 10, 20, 30, 50, 100, 0],
+  reviewTitle: "Mục ôn tối đa mỗi ngày",
+  reviewDesc: "Số mục đã học cần ôn trong một ngày. Mục trễ hạn lâu nhất được ôn trước, phần còn lại chờ ngày sau.",
+  reviewChoices: [30, 50, 100, 200, 300, 0],
+  noLimit: "Không giới hạn",
+  note: "Nút Ôn và Học ở từng bộ thẻ không bị giới hạn.",
+} as const;
+
 /** "Tạm dừng ôn" of a deck: the menu items, the window that asks until when, and what the row says while it is on. */
 export const PAUSE_COPY = {
   action: "Tạm dừng ôn…",
@@ -72,7 +84,22 @@ export const LEARN_COPY = {
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
   today: "Ôn tập hôm nay",
-  dueUnit: "mục đến hạn",
+  dueUnit: "mục hôm nay",
+  /** Under the number of Ôn tập: how it is made up, and what was left for the next days. */
+  split: (review: number, fresh: number) => [review > 0 && `${review} cần ôn`, fresh > 0 && `${fresh} mới`].filter(Boolean).join(" · "),
+  waiting: (n: number) => `${n} mục còn lại chờ các ngày sau.`,
+  /** The offer for a deck that was left alone for a long time: a spread over the next days, a pause, or leave it. */
+  neglect: {
+    label: "Bộ thẻ trễ lâu",
+    text: (title: string, n: number) => `${title}: ${n} mục đã trễ hơn 14 ngày.`,
+    spread: "Rải ra 7 ngày",
+    pause: "Tạm dừng",
+    dismiss: "Để sau",
+    spreadTip: "Chia các mục trễ lâu đều ra 7 ngày tới, mục trễ nhất ôn trước. Tiến độ không đổi.",
+    spreadDone: (n: number) => `Đã rải ${n} mục ra 7 ngày tới.`,
+  },
+  limitDone: "Hôm nay bạn đã ôn đủ số mục. Muốn ôn thêm, bấm Ôn hoặc Học ở từng bộ thẻ.",
+  limitLink: "Đổi giới hạn mỗi ngày",
   start: "Bắt đầu ôn",
   allDone: "Đã ôn xong",
   nothingDue: "Hôm nay không còn mục nào đến hạn.",

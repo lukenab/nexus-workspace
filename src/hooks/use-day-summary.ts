@@ -3,11 +3,12 @@
 import { useMemo } from "react";
 import { DAY_FOCUS_GOAL_MIN } from "@/config/day-summary";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
+import { useDayLimits } from "@/hooks/use-day-limits";
 import { useHabitsToday } from "@/hooks/use-habits-view";
 import { useNowMinute } from "@/hooks/use-now";
 import { live } from "@/lib/archive";
 import { habitDayKey } from "@/lib/habits";
-import { dueIn, learnDay } from "@/lib/learn";
+import { dueToday, learnDay } from "@/lib/learn";
 import { buildDaySummary, type DaySummary } from "@/lib/day-summary";
 import { useFocusLog } from "@/stores/focus-store";
 import { useLearn } from "@/stores/learn-store";
@@ -26,6 +27,7 @@ export function useDaySummary(): DaySummary | null {
   const habits = useHabitsToday();
   const decks = useLearn((s) => s.decks);
   const log = useLearn((s) => s.log);
+  const limits = useDayLimits();
   const minutes = useFocusLog((s) => s.minutes);
   const timerUsed = usePomodoro((s) => s.started);
   const minute = useNowMinute();
@@ -37,7 +39,7 @@ export function useDaySummary(): DaySummary | null {
     const tally = Object.values(log[String(today)] ?? {});
     const n = tally.reduce((sum, t) => sum + t.n, 0);
     const right = tally.reduce((sum, t) => sum + t.right, 0);
-    const dueLeft = live(decks).reduce((sum, d) => sum + dueIn(d, today), 0);
+    const dueLeft = dueToday(live(decks), log, today, limits);
     const focusMinutes = minutes[habitDayKey(minute)] ?? 0;
     return buildDaySummary({
       now: minute,
@@ -50,5 +52,5 @@ export function useDaySummary(): DaySummary | null {
       focusGoal: DAY_FOCUS_GOAL_MIN,
       streak,
     });
-  }, [hydrated, minute, habits, allTasks, doneTodayIds, streak, decks, log, minutes, timerUsed]);
+  }, [hydrated, minute, habits, allTasks, doneTodayIds, streak, decks, log, limits, minutes, timerUsed]);
 }

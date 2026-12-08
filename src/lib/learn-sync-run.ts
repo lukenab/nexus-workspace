@@ -16,6 +16,7 @@ import {
   putTallyRemote,
   restartResultsRemote,
   setItemRemote,
+  setItemStatesRemote,
   type ServerDeck,
   type ServerDoc,
   type ServerTally,
@@ -33,6 +34,9 @@ import type { Deck, ItemResult, LearnItem, ReviewLog } from "@/types/learn";
  * is in the spaced repetition, the numbers of the day, and (not every time) when the deck was last studied. The documents are not
  * sent from here: a file is added by the upload (lib/documents-upload.ts) and the server's list replaces the browser's.
  */
+
+/** More changed items than this in one deck go in one request. */
+const BULK_FROM = 8;
 
 const known = new Map<string, Deck>();
 let knownLog: ReviewLog = {};
@@ -142,7 +146,25 @@ function plan(): Step[] {
       rollback: () => void known.set(id, before),
     });
   }
+  // many items of one deck at once (a spread of overdue items, an answer after a new pass on top of it): one request for the deck, in place of the 120 a minute the server allows
+  const perDeck = new Map<string, typeof ops.items>();
+  for (const op of ops.items) perDeck.set(op.deckId, [...(perDeck.get(op.deckId) ?? []), op]);
+  const bulk = new Set([...perDeck].filter(([, list]) => list.length > BULK_FROM).map(([deckId]) => deckId));
+  for (const deckId of bulk) {
+    const list = perDeck.get(deckId)!;
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(deckId)!;
+        const byId = new Map(list.map((o) => [o.itemId, o.state]));
+        known.set(deckId, { ...before, items: before.items.map((i) => { const st = byId.get(i.id); return st ? withResult({ ...i, ease: st.ease, ivl: st.ivl, dueDay: dateToDay(st.dueDate) }, st.res) : i; }) });
+      },
+      run: async () => void (await setItemStatesRemote(deckId, list.map((o) => ({ id: o.itemId, ...o.state })))),
+      rollback: () => void known.set(deckId, before),
+    });
+  }
   for (const { deckId, itemId, state: item } of ops.items) {
+    if (bulk.has(deckId)) continue;
     let before: Deck;
     steps.push({
       apply: () => {
@@ -194,7 +216,7 @@ function plan(): Step[] {
       apply: () => {
         before = knownLog;
         knownLog = copyLog(knownLog);
-        (knownLog[key] ??= {})[subject] = { n: row.n, right: row.right };
+        (knownLog[key] ??= {})[subject] = { n: row.n, right: row.right, ...(row.fresh ? { fresh: row.fresh } : {}) };
       },
       run: async () => void (await putTallyRemote(row)),
       rollback: () => void (knownLog = before),

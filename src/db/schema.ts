@@ -471,12 +471,15 @@ export const reviewTally = pgTable(
     subjectId: uuid("subject_id"),
     n: integer("n").notNull().default(0),
     right: integer("right").notNull().default(0),
+    /** How many of the `n` answers were on an item never answered before (the new items of the day: what the daily limit of new items counts). */
+    fresh: integer("fresh").notNull().default(0),
   },
   (t) => [
     uniqueIndex("review_tally_key").on(t.userId, t.day, sql`coalesce(${t.subjectId}, '00000000-0000-0000-0000-000000000000'::uuid)`),
     foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "review_tally_subject_fk" }).onDelete("cascade"),
     index("review_tally_user_idx").on(t.userId),
     check("review_tally_check", sql`${t.n} >= 0 and ${t.right} between 0 and ${t.n}`),
+    check("review_tally_fresh_check", sql`${t.fresh} between 0 and ${t.n}`),
   ],
 );
 

@@ -89,6 +89,26 @@
 :root[data-theme="dark"] .lr-ghost {
   --lr-accent: var(--focus);
 }
+/* a link inside a line of text (not a button of its own): the accent, and the lighter one on the dark theme */
+.lr-link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+:root[data-theme="dark"] .lr-link {
+  color: var(--focus);
+}
+.lr-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .lr-ghost:hover,
 .lr-ghost:focus-visible {
   background: rgba(127, 127, 127, 0.16);

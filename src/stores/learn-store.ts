@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
 import { databaseOn } from "@/lib/db-flag";
-import { addReview, gradeItem, learnDay, restartPass } from "@/lib/learn";
+import { addReview, gradeItem, isNew, learnDay, restartPass, spreadOverdue } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
 
@@ -27,6 +27,8 @@ type LearnActions = {
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   /** "Bắt đầu lại": a new pass through the deck, so the bar of its row starts from nothing again. The schedule of its items is kept. */
   restartResults: (deckId: string) => void;
+  /** Moves the long-overdue items of a deck to new due days spread over the next days (`spreadOverdue`); returns how many moved. Only their due days change. */
+  spreadOverdue: (deckId: string, today: number) => number;
   /** "Tạm dừng ôn": the deck's items stop counting as due, until the day given ('YYYY-MM-DD') or, with null, until it is resumed. The progress is kept. */
   pauseDeck: (deckId: string, until: string | null) => void;
   /** "Tiếp tục ôn": the deck counts as due again. */
@@ -80,11 +82,18 @@ export const useLearn = create<LearnState & LearnActions>()(
             decks: s.decks.map((d) =>
               d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d,
             ),
-            log: addReview(s.log, today, deck.subjectId, right),
+            log: addReview(s.log, today, deck.subjectId, right, isNew(deck.items.find((i) => i.id === itemId)!)),
           };
         }),
 
       restartResults: (deckId) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: restartPass(d.items) } : d)) })),
+      spreadOverdue: (deckId, today) => {
+        const deck = get().decks.find((d) => d.id === deckId);
+        const moves = deck ? spreadOverdue(deck, today) : new Map<string, number>();
+        if (moves.size === 0) return 0;
+        set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: d.items.map((i) => (moves.has(i.id) ? { ...i, dueDay: moves.get(i.id)! } : i)) } : d)) }));
+        return moves.size;
+      },
       pauseDeck: (deckId, until) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, paused: true, pausedUntil: until } : d)) })),
       resumeDeck: (deckId) =>
         set((s) => ({
