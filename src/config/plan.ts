@@ -68,6 +68,8 @@ export const PLAN_MESSAGES = {
 
 export const PLAN_ICONS = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3",
+  /** Three lines getting shorter: the "Lọc" button. */
+  filter: "M3 6h18M6 12h12M10 18h4",
   plus: "M12 5v14M5 12h14",
   close: "M18 6L6 18M6 6l12 12",
   alarm: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M5 3L2 6M22 6l-3-3",

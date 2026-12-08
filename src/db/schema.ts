@@ -324,6 +324,10 @@ export const decks = pgTable(
     lastAt: timestamp("last_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** "Tạm dừng ôn": the deck's items do not count as due (and are left out of today's round) while this is on; the progress is kept. */
+    paused: boolean("paused").notNull().default(false),
+    /** The last day it stays paused ('YYYY-MM-DD'); null = until the person resumes it. */
+    pausedUntil: date("paused_until", { mode: "string" }),
     createdAt: at("created_at"),
     updatedAt: at("updated_at"),
   },
@@ -385,6 +389,8 @@ export const deckItems = pgTable(
     ease: doublePrecision("ease").notNull().default(2.5),
     intervalDays: integer("interval_days").notNull().default(0),
     dueDate: date("due_date", { mode: "string" }).notNull(),
+    /** How the item stands in the current pass through its deck, for the bar of the deck: 0 not done yet, 1 done and not forgotten, 2 forgotten; null = never recorded (read from the schedule). */
+    lastResult: smallint("last_result"),
     updatedAt: at("updated_at"),
   },
   (t) => [
@@ -394,6 +400,7 @@ export const deckItems = pgTable(
     index("deck_items_user_idx").on(t.userId),
     index("deck_items_deck_idx").on(t.userId, t.deckId),
     check("deck_items_interval_check", sql`${t.intervalDays} between 0 and 36500`),
+    check("deck_items_last_result_check", sql`${t.lastResult} is null or ${t.lastResult} between 0 and 2`),
     check("deck_items_answer_indexes_check", sql`${t.answerIndexes} is null or cardinality(${t.answerIndexes}) between 2 and 8`),
   ],
 );
@@ -464,12 +471,15 @@ export const reviewTally = pgTable(
     subjectId: uuid("subject_id"),
     n: integer("n").notNull().default(0),
     right: integer("right").notNull().default(0),
+    /** How many of the `n` answers were on an item never answered before (the new items of the day: what the daily limit of new items counts). */
+    fresh: integer("fresh").notNull().default(0),
   },
   (t) => [
     uniqueIndex("review_tally_key").on(t.userId, t.day, sql`coalesce(${t.subjectId}, '00000000-0000-0000-0000-000000000000'::uuid)`),
     foreignKey({ columns: [t.userId, t.subjectId], foreignColumns: [subjects.userId, subjects.id], name: "review_tally_subject_fk" }).onDelete("cascade"),
     index("review_tally_user_idx").on(t.userId),
     check("review_tally_check", sql`${t.n} >= 0 and ${t.right} between 0 and ${t.n}`),
+    check("review_tally_fresh_check", sql`${t.fresh} between 0 and ${t.n}`),
   ],
 );
 

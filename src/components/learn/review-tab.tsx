@@ -1,7 +1,11 @@
+"use client";
+
 import { DeckRow } from "@/components/learn/deck-row";
+import { LimitInfo } from "@/components/learn/limit-info";
+import { NeglectBanner } from "@/components/learn/neglect-banner";
 import { Button } from "@/components/ui/button";
 import { LEARN_COPY, RECENT_DECKS } from "@/config/learn";
-import { buildQueue, estimateMinutes, inSubject } from "@/lib/learn";
+import { estimateMinutes, inSubject, planDay, type DayLimits, type DoneToday } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
@@ -11,6 +15,9 @@ type Props = {
   byId: (id: string | null) => Subject | null;
   /** A subject id, or ALL_SUBJECTS. */
   subject: string;
+  /** The most items a day takes in, and what was already answered today (Cài đặt → Học tập). */
+  limits: DayLimits;
+  done: DoneToday;
   /** `deck` null = everything due in the chosen subject. */
   onStart: (deck: Deck | null, review: boolean) => void;
   onEdit: (deck: Deck) => void;
@@ -19,8 +26,9 @@ type Props = {
 };
 
 /** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with (the latest few, and a link to all of them when there are more). */
-export function ReviewTab({ decks, today, byId, subject, onStart, onEdit, onSeeAll }: Props) {
-  const due = buildQueue(decks, today, { subject }).length;
+export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, onEdit, onSeeAll }: Props) {
+  const plan = planDay(decks, today, { subject, limits, done });
+  const due = plan.queue.length;
   const inChosen = decks.filter((d) => inSubject(d.subjectId, subject));
   const recent = inChosen
     .filter((d) => d.lastAt > 0)
@@ -35,15 +43,21 @@ export function ReviewTab({ decks, today, byId, subject, onStart, onEdit, onSeeA
           <span className="lr-big" aria-live="polite">
             {due}
           </span>
-          <span className="text-base text-muted">{LEARN_COPY.dueUnit}</span>
+          <span className="inline-flex items-center gap-1 text-base text-muted">
+            {LEARN_COPY.dueUnit}
+            {plan.waiting > 0 && <LimitInfo limits={limits} waiting={plan.waiting} />}
+          </span>
         </div>
+        {due > 0 && <div className="text-sm font-semibold text-ink">{LEARN_COPY.split(plan.review, plan.fresh)}</div>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="primary" disabled={due === 0} onClick={() => onStart(null, true)}>
             {due === 0 ? LEARN_COPY.allDone : LEARN_COPY.start}
           </Button>
-          <span className="text-sm text-muted">{due === 0 ? LEARN_COPY.nothingDue : LEARN_COPY.minutes(estimateMinutes(due))}</span>
+          <span className="text-sm text-muted">{due === 0 ? (plan.waiting > 0 ? LEARN_COPY.limitDone : LEARN_COPY.nothingDue) : LEARN_COPY.minutes(estimateMinutes(due))}</span>
         </div>
       </div>
+
+      <NeglectBanner decks={decks} today={today} />
 
       {recent.length > 0 && (
         <div className="flex flex-col gap-1">

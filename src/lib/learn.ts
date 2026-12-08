@@ -1,5 +1,5 @@
 import { ALL_SUBJECTS, CHART_DAYS, LOG_KEEP_DAYS, MASTERED_DAYS, MIN_EASE, SECONDS_PER_ITEM, START_EASE } from "@/config/learn";
-import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
+import type { Deck, Grade, ItemResult, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
 const DAY_MS = 86_400_000;
@@ -18,6 +18,15 @@ export function weekdayLabel(day: number): string {
 }
 
 export const isDue = (item: LearnItem, today: number) => item.dueDay <= today;
+
+/** A date 'YYYY-MM-DD' as a day number (see `learnDay`). */
+const dateDay = (date: string): number => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+/** Is the deck paused ("Tạm dừng ôn") on `today`: switched on, and its last day (when it has one) has not gone by. Nothing is lost by it: the schedule of its items stays as it is. */
+export function pausedOn(deck: Deck, today: number): boolean {
+  if (!deck.paused) return false;
+  return !deck.pausedUntil || today <= dateDay(deck.pausedUntil);
+}
 export const isMastered = (item: LearnItem) => item.ivl >= MASTERED_DAYS;
 
 /** The interval (days) an item would get for a grade. 0 = again today. */
@@ -36,11 +45,14 @@ export function nextEase(ease: number, grade: Grade): number {
   return ease;
 }
 
-/** The item after being graded on `today`. */
+/** The item after being graded on `today`: its schedule moves, and the pass records it as done: right (any answer but "Quên") or wrong. */
 export function gradeItem(item: LearnItem, grade: Grade, today: number): LearnItem {
   const ivl = nextInterval(item, grade);
-  return { ...item, ivl, ease: nextEase(item.ease, grade), dueDay: today + ivl };
+  return { ...item, ivl, ease: nextEase(item.ease, grade), dueDay: today + ivl, res: grade === 0 ? 2 : 1 };
 }
+
+/** A new pass through a deck ("Bắt đầu lại"): every item is "not done yet" for the bar. The schedule of the items is not touched. */
+export const restartPass = (items: LearnItem[]): LearnItem[] => items.map((i) => (i.res === 0 ? i : { ...i, res: 0 }));
 
 /** "Hôm nay", "3 ngày", "2 tháng": what the grade buttons show. */
 export function intervalText(days: number): string {
@@ -49,29 +61,153 @@ export function intervalText(days: number): string {
   return `${Math.round(days / 30)} tháng`;
 }
 
-export const dueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today)).length;
+/** How many items of a deck are due today; a paused deck has none. */
+export const dueIn = (deck: Deck, today: number) => (pausedOn(deck, today) ? 0 : deck.items.filter((i) => isDue(i, today)).length);
 /** Never answered yet: still where a new item starts (any answer moves the ease or the interval). */
 export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_EASE;
 /** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
-export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
+export const reviewDueIn = (deck: Deck, today: number) => (pausedOn(deck, today) ? 0 : deck.items.filter((i) => isDue(i, today) && !isNew(i)).length);
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
+/**
+ * Where an item stands in the pass the bar shows: what was recorded (`res`), and for an item that has none (made before it was kept) what its schedule says: never answered is 0,
+ * the last answer was "Quên" (interval back at 0) is 2, anything else 1.
+ */
+export function resultOf(item: LearnItem): ItemResult {
+  if (item.res !== undefined) return item.res;
+  if (isNew(item)) return 0;
+  return item.ivl >= 1 ? 1 : 2;
+}
+
+/** How the answers on a deck stand in the current pass: `right`, `wrong` and `fresh` (not done yet). They add up to the deck's size. */
+export function resultCounts(deck: Deck): { right: number; wrong: number; fresh: number } {
+  let right = 0;
+  let wrong = 0;
+  let fresh = 0;
+  for (const item of deck.items) {
+    const r = resultOf(item);
+    if (r === 1) right++;
+    else if (r === 2) wrong++;
+    else fresh++;
+  }
+  return { right, wrong, fresh };
+}
 
 /** Does an item of `subjectId` (null = none) belong to the filter `wanted` (a subject id, or ALL_SUBJECTS)? */
 export const inSubject = (subjectId: string | null, wanted: string) => wanted === ALL_SUBJECTS || (subjectId ?? "") === wanted;
 
 export type QueueEntry = { deckId: string; itemId: string };
 
-/** The items to go through: the due ones, or every item of one deck when it is studied ahead of time. */
+/** The items to go through: the due ones of the decks that are not paused, or every item of one deck when it is studied ahead of time (a paused deck can still be studied by name). */
 export function buildQueue(decks: Deck[], today: number, opts: { subject: string; deckId?: string; all?: boolean }): QueueEntry[] {
   const out: QueueEntry[] = [];
   for (const deck of decks) {
-    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subjectId, opts.subject)) continue;
+    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subjectId, opts.subject) || pausedOn(deck, today)) continue;
     for (const item of deck.items) {
       if (opts.all || isDue(item, today)) out.push({ deckId: deck.id, itemId: item.id });
     }
   }
   return out;
 }
+
+/** How many items are due in a deck, told apart: `review` (seen before) and `fresh` (never answered). A paused deck has none of either. */
+export function dueSplit(deck: Deck, today: number): { review: number; fresh: number } {
+  let review = 0;
+  let fresh = 0;
+  if (pausedOn(deck, today)) return { review, fresh };
+  for (const item of deck.items) {
+    if (!isDue(item, today)) continue;
+    if (isNew(item)) fresh++;
+    else review++;
+  }
+  return { review, fresh };
+}
+
+/** An item seen before that is due more than this many days ago counts as long overdue (see `overdueCount`, `spreadOverdue`). */
+export const LONG_OVERDUE_DAYS = 14;
+/** A deck with at least this many long-overdue items is offered a spread or a pause (`neglected`). */
+export const NEGLECT_MIN_ITEMS = 20;
+/** How many days a spread of long-overdue items goes over. */
+export const SPREAD_DAYS = 7;
+
+/** How many items of a deck are long overdue: seen before and due more than `LONG_OVERDUE_DAYS` days ago. */
+export const overdueCount = (deck: Deck, today: number): number => deck.items.filter((i) => !isNew(i) && i.dueDay < today - LONG_OVERDUE_DAYS).length;
+
+/**
+ * The long-overdue items of a deck, the longest first, given new due days that spread them evenly over `SPREAD_DAYS` days starting today (the longest overdue come first).
+ * Only the due day moves: the interval, the ease and the result of the pass are not touched. Returns item id → new due day; empty when nothing is long overdue.
+ */
+export function spreadOverdue(deck: Deck, today: number): Map<string, number> {
+  const late = deck.items.filter((i) => !isNew(i) && i.dueDay < today - LONG_OVERDUE_DAYS).sort((a, b) => a.dueDay - b.dueDay);
+  const out = new Map<string, number>();
+  late.forEach((item, k) => out.set(item.id, today + Math.floor((k * SPREAD_DAYS) / late.length)));
+  return out;
+}
+
+/** The decks (not paused, at most `max`) that hold so many long-overdue items that they are offered a spread or a pause, the most overdue first, with how many. */
+export function neglected(decks: Deck[], today: number, max = 2): { deck: Deck; late: number }[] {
+  return decks
+    .filter((d) => !pausedOn(d, today))
+    .map((deck) => ({ deck, late: overdueCount(deck, today) }))
+    .filter((x) => x.late >= NEGLECT_MIN_ITEMS)
+    .sort((a, b) => b.late - a.late)
+    .slice(0, max);
+}
+
+/** The most items of each kind a day takes in: new ones and ones to review. 0 = no limit. */
+export type DayLimits = { newPerDay: number; reviewPerDay: number };
+/** What was answered today (over all subjects): in all, and how many of them on an item never answered before. */
+export type DoneToday = { total: number; fresh: number };
+
+export function doneToday(log: ReviewLog, today: number): DoneToday {
+  let total = 0;
+  let fresh = 0;
+  for (const t of Object.values(log[dayKey(today)] ?? {})) {
+    total += t.n;
+    fresh += t.fresh ?? 0;
+  }
+  return { total, fresh };
+}
+
+export type DayPlan = {
+  /** The round of the day: the items to review (the longest overdue first), then the new ones. */
+  queue: QueueEntry[];
+  /** How many of `queue` are to review, and how many are new. */
+  review: number;
+  fresh: number;
+  /** Due, but over the limit of the day: they wait for the next days. */
+  waiting: number;
+};
+
+/**
+ * What "Ôn tập hôm nay" holds. Due items of the decks that are not paused (in the subject chosen), split in two: the ones seen before, longest overdue first, and the ones never answered.
+ * Each kind takes at most what its limit still allows today (the limit minus what was already answered today: `done`); the rest `waiting`. Pure, so it can be tested without a clock.
+ */
+export function planDay(decks: Deck[], today: number, opts: { subject: string; limits: DayLimits; done: DoneToday }): DayPlan {
+  const review: { entry: QueueEntry; due: number }[] = [];
+  const fresh: QueueEntry[] = [];
+  for (const deck of decks) {
+    if (!inSubject(deck.subjectId, opts.subject) || pausedOn(deck, today)) continue;
+    for (const item of deck.items) {
+      if (!isDue(item, today)) continue;
+      const entry = { deckId: deck.id, itemId: item.id };
+      if (isNew(item)) fresh.push(entry);
+      else review.push({ entry, due: item.dueDay });
+    }
+  }
+  review.sort((a, b) => a.due - b.due);
+  const room = (limit: number, used: number) => (limit <= 0 ? Infinity : Math.max(0, limit - used));
+  const takeReview = Math.min(review.length, room(opts.limits.reviewPerDay, opts.done.total - opts.done.fresh));
+  const takeFresh = Math.min(fresh.length, room(opts.limits.newPerDay, opts.done.fresh));
+  return {
+    queue: [...review.slice(0, takeReview).map((r) => r.entry), ...fresh.slice(0, takeFresh)],
+    review: takeReview,
+    fresh: takeFresh,
+    waiting: review.length - takeReview + fresh.length - takeFresh,
+  };
+}
+
+/** How many items count as due today in all (the number of Ôn tập, the morning summary and the notices): the plan of the day over every deck. */
+export const dueToday = (decks: Deck[], log: ReviewLog, today: number, limits: DayLimits): number => planDay(decks, today, { subject: ALL_SUBJECTS, limits, done: doneToday(log, today) }).queue.length;
 
 export const estimateMinutes = (items: number) => Math.max(1, Math.ceil((items * SECONDS_PER_ITEM) / 60));
 
@@ -83,8 +219,8 @@ export function studyTimeText(items: number): string {
   return rest ? `${Math.floor(minutes / 60)} giờ ${rest} phút` : `${Math.floor(minutes / 60)} giờ`;
 }
 
-/** Adds one answered item to the log (and drops days older than the history kept). `subjectId` null = no subject. */
-export function addReview(log: ReviewLog, day: number, subjectId: string | null, right: boolean): ReviewLog {
+/** Adds one answered item to the log (`fresh`: it was never answered before), and drops days older than the history kept). `subjectId` null = no subject. */
+export function addReview(log: ReviewLog, day: number, subjectId: string | null, right: boolean, fresh = false): ReviewLog {
   const next: ReviewLog = {};
   for (const [key, subjects] of Object.entries(log)) {
     if (Number(key) > day - LOG_KEEP_DAYS) next[key] = subjects;
@@ -92,7 +228,8 @@ export function addReview(log: ReviewLog, day: number, subjectId: string | null,
   const today = { ...next[dayKey(day)] };
   const subject = subjectId ?? "";
   const t = today[subject] ?? { n: 0, right: 0 };
-  today[subject] = { n: t.n + 1, right: t.right + (right ? 1 : 0) };
+  const freshN = (t.fresh ?? 0) + (fresh ? 1 : 0);
+  today[subject] = { n: t.n + 1, right: t.right + (right ? 1 : 0), ...(freshN > 0 ? { fresh: freshN } : {}) };
   next[dayKey(day)] = today;
   return next;
 }

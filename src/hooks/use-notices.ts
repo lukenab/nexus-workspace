@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DAY_FOCUS_GOAL_MIN } from "@/config/day-summary";
 import { RESTORES_PER_MONTH } from "@/config/streak";
+import { useDayLimits } from "@/hooks/use-day-limits";
 import { useDaySummary } from "@/hooks/use-day-summary";
 import { useHabitsToday } from "@/hooks/use-habits-view";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
@@ -10,7 +11,7 @@ import { useReminderSettings } from "@/hooks/use-reminder-settings";
 import { useNowMinute } from "@/hooks/use-now";
 import { useReviewData } from "@/hooks/use-review";
 import { live } from "@/lib/archive";
-import { dueIn, learnDay } from "@/lib/learn";
+import { dueToday, learnDay } from "@/lib/learn";
 import { buildNotices, unreadActions, unreadAll, visibleNotices, type Notice } from "@/lib/notifications";
 import { activeReminders } from "@/lib/reminders";
 import { buildReview, periodOf, reviewSentence, shiftAnchor } from "@/lib/review";
@@ -49,6 +50,8 @@ export function useBell(): Bell | null {
   const restoreUsed = useStreak((s) => s.restoreUsed);
   const habits = useHabitsToday();
   const decks = useLearn((s) => s.decks);
+  const learnLog = useLearn((s) => s.log);
+  const limits = useDayLimits();
   const docs = useLearn((s) => s.docs);
   const minutes = useFocusLog((s) => s.minutes);
   const gmailLive = useGmail((s) => s.live);
@@ -100,7 +103,7 @@ export function useBell(): Bell | null {
       reminders: activeReminders(openTasks, minute, remindSettings, { snoozedUntil, snoozes }),
       streak: { count: streakCount, lastCountedDay, pending, restoresLeft: RESTORES_PER_MONTH - (restoreMonth === month ? restoreUsed : 0) },
       habits,
-      dueCards: live(decks).reduce((n, d) => n + dueIn(d, todayDay), 0),
+      dueCards: dueToday(live(decks), learnLog, todayDay, limits),
       focusMinutes: minutes[today] ?? 0,
       focusGoal: DAY_FOCUS_GOAL_MIN,
       summaries: { yesterday, yesterdayKey, week },
@@ -108,5 +111,5 @@ export function useBell(): Bell | null {
     });
     const notices = visibleNotices(all, off);
     return { notices, read, unreadActions: unreadActions(notices, read), unreadAll: unreadAll(notices, read), summary };
-  }, [hydrated, minute, data, allTasks, streakCount, lastCountedDay, pending, restoreMonth, restoreUsed, habits, decks, docs, minutes, gmailLive, gmailConnected, gmailWaiting, read, off, unsynced, summary, remindSettings, snoozedUntil, snoozes]);
+  }, [hydrated, minute, data, allTasks, streakCount, lastCountedDay, pending, restoreMonth, restoreUsed, habits, decks, learnLog, limits, docs, minutes, gmailLive, gmailConnected, gmailWaiting, read, off, unsynced, summary, remindSettings, snoozedUntil, snoozes]);
 }

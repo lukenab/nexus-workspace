@@ -15,6 +15,8 @@ export const itemFields = {
   ease: z.number().min(1.3).max(10),
   ivl: z.number().int().min(0).max(36_500),
   dueDate: day,
+  /** Where it stands in the current pass through the deck, for the bar of the deck: 0 not done yet, 1 right, 2 wrong (left out: not recorded). */
+  res: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
 };
 /** A question's picture: the id of one the person sent (see /api/learn-images). Not in an import of the browser's old decks (no picture was ever kept there). */
 const picture = { img: z.uuid().optional() };
@@ -32,6 +34,8 @@ export const createDeckBody = z.object({
   id: z.uuid().optional(),
   ...deckFields,
   lastAt: iso.nullable().optional(),
+  paused: z.boolean().optional(),
+  pausedUntil: day.nullable().optional(),
   items: z.array(item).max(500).default([]),
 });
 
@@ -44,10 +48,13 @@ export const patchItemBody = z
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
 export const patchDeckBody = z
-  .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional() })
+  .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional(), paused: z.boolean().optional(), pausedUntil: day.nullable().optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
-export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate });
+export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res });
+
+/** Where many items of a deck are in the schedule at once (at most the 500 a deck can hold). */
+export const itemStatesBody = z.object({ items: z.array(z.object({ id: z.uuid(), ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res })).max(500) });
 
 export const importDecksBody = z.object({
   decks: z
@@ -71,7 +78,7 @@ export const importDocumentsBody = z.object({
     .max(200),
 });
 
-const tally = z.object({ day, subjectId: z.uuid().nullable(), n: z.number().int().min(0).max(100_000), right: z.number().int().min(0).max(100_000) });
+const tally = z.object({ day, subjectId: z.uuid().nullable(), n: z.number().int().min(0).max(100_000), right: z.number().int().min(0).max(100_000), fresh: z.number().int().min(0).max(100_000).optional() });
 export const putTallyBody = tally;
 /** A subject id that is not a uuid (an old one) is skipped by the route, not a reason to refuse every day. */
 export const importTallyBody = z.object({ entries: z.array(tally.extend({ subjectId: z.string().max(80).nullable() })).max(600) });

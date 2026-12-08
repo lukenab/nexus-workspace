@@ -4,6 +4,7 @@ import { DEFAULT_QUOTE, NEW_TASK_DEFAULTS } from "@/config/plan";
 import { buildSamplePlan } from "@/data/sample-plan";
 import { databaseOn } from "@/lib/db-flag";
 import { toYmd } from "@/lib/plan-date";
+import { withCondition, withoutField, type FilterField, type PlanCondition } from "@/lib/plan-filter";
 import type { Lifecycle } from "@/lib/archive";
 import { cloneTask, reinsertTask, removeTaskAt, type RemovedTask } from "@/lib/plan-task";
 import { STORAGE_KEYS } from "@/lib/storage";
@@ -23,6 +24,8 @@ type PlanState = {
   /** Session only. */
   filter: PlanFilter;
   query: string;
+  /** Session only: what the "Lọc" button holds (lib/plan-filter.ts). */
+  conditions: PlanCondition[];
   /**
    * Row order frozen while a cell editor (menu, popover, textarea) is open, so rows do not jump
    * under the pointer after a change. null = rows follow the normal sort.
@@ -66,6 +69,10 @@ type PlanActions = {
   setQuote: (quote: Quote) => void;
   setFilter: (filter: PlanFilter) => void;
   setQuery: (query: string) => void;
+  /** Sets the condition of its field (one for each field); one that says nothing takes the field out. */
+  setCondition: (condition: PlanCondition) => void;
+  removeCondition: (field: FilterField) => void;
+  clearConditions: () => void;
   clear: () => void;
 };
 
@@ -88,6 +95,7 @@ export const usePlan = create<PlanState & PlanActions>()(
         remote: false,
         filter: "all",
         query: "",
+        conditions: [],
         frozen: null,
 
         seedIfNeeded: () => {
@@ -163,6 +171,9 @@ export const usePlan = create<PlanState & PlanActions>()(
         setQuote: (quote) => set({ quote }),
         setFilter: (filter) => set({ filter }),
         setQuery: (query) => set({ query }),
+        setCondition: (condition) => set((s) => ({ conditions: withCondition(s.conditions, condition) })),
+        removeCondition: (field) => set((s) => ({ conditions: withoutField(s.conditions, field) })),
+        clearConditions: () => set({ conditions: [] }),
         clear: () => set({ tasks: [] }),
       };
     },

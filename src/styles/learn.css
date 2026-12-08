@@ -89,6 +89,26 @@
 :root[data-theme="dark"] .lr-ghost {
   --lr-accent: var(--focus);
 }
+/* a link inside a line of text (not a button of its own): the accent, and the lighter one on the dark theme */
+.lr-link {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+:root[data-theme="dark"] .lr-link {
+  color: var(--focus);
+}
+.lr-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .lr-ghost:hover,
 .lr-ghost:focus-visible {
   background: rgba(127, 127, 127, 0.16);
@@ -215,7 +235,7 @@
 .lr-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 120px auto;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 140px 112px;
   align-items: center;
   gap: 4px 14px;
   min-height: 60px;
@@ -240,6 +260,13 @@
 .lr-row:hover::before,
 .lr-row:hover + .lr-row::before {
   opacity: 0;
+}
+/* a deck whose review is paused: its name goes quiet and the bar fades; the texts keep their contrast, the buttons stay as they are */
+.lr-row--paused .lr-name {
+  color: var(--muted);
+}
+.lr-row--paused .lr-prog {
+  opacity: 0.5;
 }
 .lr-row--doc {
   grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -293,6 +320,55 @@
   height: 100%;
   border-radius: 3px;
   background: var(--accent);
+}
+.lr-bar--stack {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+}
+.lr-bar--stack > i {
+  flex: none;
+  border-radius: 0;
+}
+.lr-bar--stack > i[data-result="wrong"] {
+  background: repeating-linear-gradient(135deg, var(--danger) 0 3px, color-mix(in srgb, var(--danger) 55%, transparent) 3px 6px);
+}
+.lr-prog {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+.lr-prog-text {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* each count has a dot of the colour of its part of the bar, so the numbers read as the key of the bar */
+.lr-prog-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.lr-prog-key::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lr-prog-key[data-result="wrong"]::before {
+  background: var(--danger);
 }
 .lr-tag {
   display: inline-grid;
@@ -352,7 +428,7 @@
 }
 @container (max-width: 620px) {
   .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
-    grid-template-columns: minmax(0, 1fr) 120px auto;
+    grid-template-columns: minmax(0, 1fr) 140px 112px;
   }
   .lr-meta {
     display: none;
@@ -362,6 +438,7 @@
   .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  .lr-prog,
   .lr-bar {
     display: none;
   }

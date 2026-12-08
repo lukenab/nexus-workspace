@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
+import { PlanFilterButton, PlanFilterChips } from "@/components/plan-table/plan-filter";
 import { Button } from "@/components/ui/button";
 import { PLAN_FILTERS, PLAN_ICONS } from "@/config/plan";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
@@ -38,6 +39,7 @@ export function PlanToolbar({ counts, onNewTask }: Props) {
       </div>
       <div className="flex-auto" />
       <div className="flex items-center gap-1.5">
+        <PlanFilterButton />
         {open && (
           <input
             type="search"
@@ -80,6 +82,7 @@ export function PlanToolbar({ counts, onNewTask }: Props) {
           Việc mới
         </Button>
       </div>
+      <PlanFilterChips />
     </div>
   );
 }

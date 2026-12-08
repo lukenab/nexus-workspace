@@ -14,16 +14,19 @@ import {
   patchDeckRemote,
   patchItemRemote,
   putTallyRemote,
+  restartResultsRemote,
   setItemRemote,
+  setItemStatesRemote,
   type ServerDeck,
   type ServerDoc,
   type ServerTally,
 } from "@/lib/learn-api";
 import { dateToDay, deckFromServer, deckToServer, diffDecks, diffLog, docFromServer, itemToServer, logFromRows, mergeDecks, mergeLog, tallyRows } from "@/lib/learn-sync";
+import { restartPass } from "@/lib/learn";
 import { chunkBySize, createSyncCore, type Step } from "@/lib/sync-core";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import { useLearn } from "@/stores/learn-store";
-import type { Deck, ReviewLog } from "@/types/learn";
+import type { Deck, ItemResult, LearnItem, ReviewLog } from "@/types/learn";
 
 /**
  * Keeps the server's copy of the person's decks and review numbers in step with the browser's, through the shared engine
@@ -32,10 +35,21 @@ import type { Deck, ReviewLog } from "@/types/learn";
  * sent from here: a file is added by the upload (lib/documents-upload.ts) and the server's list replaces the browser's.
  */
 
+/** More changed items than this in one deck go in one request. */
+const BULK_FROM = 8;
+
 const known = new Map<string, Deck>();
 let knownLog: ReviewLog = {};
 let adopted = false;
 let applying: Promise<void> | null = null;
+
+/** The item with the result of the pass the server will have (none: the item goes back to being read from its schedule). */
+function withResult(item: LearnItem, res: ItemResult | undefined): LearnItem {
+  const next = { ...item };
+  if (res === undefined) delete next.res;
+  else next.res = res;
+  return next;
+}
 
 const copyDeck = (d: Deck): Deck => ({ ...d, items: d.items.map((i) => ({ ...i })) });
 const copyLog = (l: ReviewLog): ReviewLog => Object.fromEntries(Object.entries(l).map(([d, s]) => [d, Object.fromEntries(Object.entries(s).map(([k, t]) => [k, { ...t }]))]));
@@ -71,6 +85,8 @@ function plan(): Step[] {
         const next = { ...before };
         if (fields.title !== undefined) next.title = fields.title;
         if (fields.subjectId !== undefined) next.subjectId = fields.subjectId;
+        if (fields.paused !== undefined) next.paused = fields.paused;
+        if (fields.pausedUntil !== undefined) next.pausedUntil = fields.pausedUntil;
         if (fields.lastAt !== undefined) next.lastAt = fields.lastAt ? Date.parse(fields.lastAt) : 0;
         known.set(id, next);
       },
@@ -119,13 +135,42 @@ function plan(): Step[] {
       rollback: () => void known.set(deckId, before),
     });
   }
+  for (const id of ops.restart) {
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(id)!;
+        known.set(id, { ...before, items: restartPass(before.items) });
+      },
+      run: async () => void (await restartResultsRemote(id)),
+      rollback: () => void known.set(id, before),
+    });
+  }
+  // many items of one deck at once (a spread of overdue items, an answer after a new pass on top of it): one request for the deck, in place of the 120 a minute the server allows
+  const perDeck = new Map<string, typeof ops.items>();
+  for (const op of ops.items) perDeck.set(op.deckId, [...(perDeck.get(op.deckId) ?? []), op]);
+  const bulk = new Set([...perDeck].filter(([, list]) => list.length > BULK_FROM).map(([deckId]) => deckId));
+  for (const deckId of bulk) {
+    const list = perDeck.get(deckId)!;
+    let before: Deck;
+    steps.push({
+      apply: () => {
+        before = known.get(deckId)!;
+        const byId = new Map(list.map((o) => [o.itemId, o.state]));
+        known.set(deckId, { ...before, items: before.items.map((i) => { const st = byId.get(i.id); return st ? withResult({ ...i, ease: st.ease, ivl: st.ivl, dueDay: dateToDay(st.dueDate) }, st.res) : i; }) });
+      },
+      run: async () => void (await setItemStatesRemote(deckId, list.map((o) => ({ id: o.itemId, ...o.state })))),
+      rollback: () => void known.set(deckId, before),
+    });
+  }
   for (const { deckId, itemId, state: item } of ops.items) {
+    if (bulk.has(deckId)) continue;
     let before: Deck;
     steps.push({
       apply: () => {
         before = known.get(deckId)!;
         const day = dateToDay(item.dueDate);
-        known.set(deckId, { ...before, items: before.items.map((i) => (i.id === itemId ? { ...i, ease: item.ease, ivl: item.ivl, dueDay: day } : i)) });
+        known.set(deckId, { ...before, items: before.items.map((i) => (i.id === itemId ? withResult({ ...i, ease: item.ease, ivl: item.ivl, dueDay: day }, item.res) : i)) });
       },
       run: async () => void (await setItemRemote(deckId, itemId, item)),
       rollback: () => void known.set(deckId, before),
@@ -171,7 +216,7 @@ function plan(): Step[] {
       apply: () => {
         before = knownLog;
         knownLog = copyLog(knownLog);
-        (knownLog[key] ??= {})[subject] = { n: row.n, right: row.right };
+        (knownLog[key] ??= {})[subject] = { n: row.n, right: row.right, ...(row.fresh ? { fresh: row.fresh } : {}) };
       },
       run: async () => void (await putTallyRemote(row)),
       rollback: () => void (knownLog = before),

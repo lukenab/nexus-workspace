@@ -40,6 +40,8 @@ export type ItemRecord = {
   ivl: number;
   /** The day it is due, 'YYYY-MM-DD'. */
   dueDate: string;
+  /** Where it stands in the current pass through the deck (0 not done yet, 1 right, 2 wrong); absent = never recorded. */
+  res?: 0 | 1 | 2;
 };
 export type ItemInput = Omit<ItemRecord, "id"> & { id?: string };
 export type DeckRecord = {
@@ -52,8 +54,11 @@ export type DeckRecord = {
   lastAt: string | null;
   archivedAt: string | null;
   deletedAt: string | null;
+  /** "Tạm dừng ôn" and the last day of it ('YYYY-MM-DD', null = until resumed). */
+  paused: boolean;
+  pausedUntil: string | null;
 };
-export type DeckInput = { subjectId: string | null; title: string; kind: "cards" | "quiz"; items: ItemInput[]; lastAt?: string | null };
+export type DeckInput = { subjectId: string | null; title: string; kind: "cards" | "quiz"; items: ItemInput[]; lastAt?: string | null; paused?: boolean; pausedUntil?: string | null };
 
 const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   id: r.id,
@@ -67,6 +72,7 @@ const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   ease: r.ease,
   ivl: r.intervalDays,
   dueDate: r.dueDate,
+  ...(r.lastResult === 0 || r.lastResult === 1 || r.lastResult === 2 ? { res: r.lastResult } : {}),
 });
 
 const toDeck = (d: typeof decks.$inferSelect, items: (typeof deckItems.$inferSelect)[]): DeckRecord => ({
@@ -78,6 +84,8 @@ const toDeck = (d: typeof decks.$inferSelect, items: (typeof deckItems.$inferSel
   lastAt: d.lastAt ? d.lastAt.toISOString() : null,
   archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
   deletedAt: d.deletedAt ? d.deletedAt.toISOString() : null,
+  paused: d.paused,
+  pausedUntil: d.paused ? d.pausedUntil : null,
 });
 
 /** A subject must be this person's (or none); anything else is "not found". */
@@ -103,6 +111,7 @@ const itemRow = (userId: string, deckId: string, i: ItemInput, position: number)
   ease: i.ease,
   intervalDays: i.ivl,
   dueDate: i.dueDate,
+  lastResult: i.res ?? null,
 });
 
 /** The person's decks with their items. `scope: "all"` also returns the archived and the deleted ones (the browser needs them for Lưu trữ and Hoàn tác). */
@@ -138,7 +147,7 @@ export async function createDeck(db: Db, userId: string, input: DeckInput, opts:
       if (Number(count) >= MAX_DECKS) throw new InvalidError("title", "Bạn đã có quá nhiều bộ thẻ.");
       const [deck] = await tx
         .insert(decks)
-        .values({ ...(opts.id ? { id: opts.id } : {}), userId, subjectId: input.subjectId, title: input.title, kind: input.kind, lastAt: input.lastAt ? new Date(input.lastAt) : null })
+        .values({ ...(opts.id ? { id: opts.id } : {}), userId, subjectId: input.subjectId, title: input.title, kind: input.kind, lastAt: input.lastAt ? new Date(input.lastAt) : null, ...pauseColumns(input) })
         .returning();
       const items = input.items.length ? await tx.insert(deckItems).values(input.items.map((i, p) => itemRow(userId, deck.id, i, p))).returning() : [];
       return toDeck(deck, items);
@@ -149,7 +158,15 @@ export async function createDeck(db: Db, userId: string, input: DeckInput, opts:
   }
 }
 
-export type DeckPatch = { title?: string; subjectId?: string | null; lastAt?: string | null };
+export type DeckPatch = { title?: string; subjectId?: string | null; lastAt?: string | null; paused?: boolean; pausedUntil?: string | null };
+
+/** The pause as the columns hold it: the end day only means something while the deck is paused. */
+function pauseColumns(p: { paused?: boolean; pausedUntil?: string | null }): { paused?: boolean; pausedUntil?: string | null } {
+  if (p.paused === undefined && p.pausedUntil === undefined) return {};
+  if (p.paused === false) return { paused: false, pausedUntil: null };
+  if (p.pausedUntil && !isRealDay(p.pausedUntil)) throw new InvalidError("pausedUntil", "Ngày không hợp lệ.");
+  return { ...(p.paused !== undefined ? { paused: p.paused } : {}), ...(p.pausedUntil !== undefined ? { pausedUntil: p.pausedUntil } : {}) };
+}
 
 /** null when the deck is not this person's. */
 export async function updateDeck(db: Db, userId: string, id: string, patch: DeckPatch): Promise<DeckRecord | null> {
@@ -160,6 +177,7 @@ export async function updateDeck(db: Db, userId: string, id: string, patch: Deck
     if (patch.title !== undefined) set.title = patch.title;
     if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
     if (patch.lastAt !== undefined) set.lastAt = patch.lastAt ? new Date(patch.lastAt) : null;
+    Object.assign(set, pauseColumns(patch));
     const [row] = await tx.update(decks).set(set).where(and(eq(decks.id, id), eq(decks.userId, userId), live(decks))).returning();
     if (!row) return null;
     const items = await tx.select().from(deckItems).where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, id))).orderBy(asc(deckItems.position), asc(deckItems.id));
@@ -168,15 +186,42 @@ export async function updateDeck(db: Db, userId: string, id: string, patch: Deck
 }
 
 /** Where one item is in the spaced repetition. false when the deck or the item is not this person's. */
-export async function setItemState(db: Db, userId: string, deckId: string, itemId: string, state: { ease: number; ivl: number; dueDate: string }): Promise<boolean> {
+export async function setItemState(db: Db, userId: string, deckId: string, itemId: string, state: { ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 }): Promise<boolean> {
   if (!isUuid(deckId) || !isUuid(itemId) || !isRealDay(state.dueDate)) return false;
   return withUser(db, userId, async (tx) => {
     const rows = await tx
       .update(deckItems)
-      .set({ ease: state.ease, intervalDays: state.ivl, dueDate: state.dueDate, updatedAt: new Date() })
+      .set({ ease: state.ease, intervalDays: state.ivl, dueDate: state.dueDate, ...(state.res !== undefined ? { lastResult: state.res } : {}), updatedAt: new Date() })
       .where(and(eq(deckItems.id, itemId), eq(deckItems.deckId, deckId), eq(deckItems.userId, userId)))
       .returning({ id: deckItems.id });
     return rows.length > 0;
+  });
+}
+
+/** Where several items of one deck are in the spaced repetition after a change of many at once (a new pass, a spread of overdue items). The ones that are not this person's deck are not found: false. */
+export async function setItemStates(db: Db, userId: string, deckId: string, states: { id: string; ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 }[]): Promise<boolean> {
+  if (!isUuid(deckId) || states.some((s) => !isUuid(s.id) || !isRealDay(s.dueDate))) return false;
+  return withUser(db, userId, async (tx) => {
+    const [deck] = await tx.select({ id: decks.id }).from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId)));
+    if (!deck) return false;
+    if (states.length === 0) return true;
+    const values = sql.join(states.map((s) => sql`(${s.id}::uuid, ${s.ease}::double precision, ${s.ivl}::integer, ${s.dueDate}::date, ${s.res ?? null}::smallint)`), sql`, `);
+    await tx.execute(sql`
+      update deck_items as d set ease = v.ease, interval_days = v.ivl, due_date = v.due, last_result = coalesce(v.res, d.last_result), updated_at = now()
+      from (values ${values}) as v(id, ease, ivl, due, res)
+      where d.id = v.id and d.deck_id = ${deckId}::uuid and d.user_id = ${userId}::uuid`);
+    return true;
+  });
+}
+
+/** "Bắt đầu lại": a new pass through the deck, so every item is "not done yet" for its bar. The schedule is not touched. false when the deck is not this person's. */
+export async function restartResults(db: Db, userId: string, deckId: string): Promise<boolean> {
+  if (!isUuid(deckId)) return false;
+  return withUser(db, userId, async (tx) => {
+    const [deck] = await tx.select({ id: decks.id }).from(decks).where(and(eq(decks.id, deckId), eq(decks.userId, userId)));
+    if (!deck) return false;
+    await tx.update(deckItems).set({ lastResult: 0, updatedAt: new Date() }).where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, deckId)));
+    return true;
   });
 }
 
@@ -421,16 +466,16 @@ export async function importDocuments(
 
 /* ---------- review numbers ---------- */
 
-export type TallyRecord = { day: string; subjectId: string | null; n: number; right: number };
+export type TallyRecord = { day: string; subjectId: string | null; n: number; right: number; /** Answers on items never answered before (0 when left out). */ fresh?: number };
 
 /** The numbers of the last `days` days (60 by default, what the browser keeps). */
 export async function listTally(db: Db, userId: string, opts: { days?: number } = {}): Promise<TallyRecord[]> {
   const days = Math.min(Math.max(1, Math.floor(opts.days ?? 60)), 400);
   return withUser(db, userId, async (tx) => {
     const res = await tx.execute(
-      sql`select day::text as day, subject_id as "subjectId", n, "right" from review_tally where user_id = ${userId} and day > current_date - ${days}::int order by day, subject_id nulls first`,
+      sql`select day::text as day, subject_id as "subjectId", n, "right", fresh from review_tally where user_id = ${userId} and day > current_date - ${days}::int order by day, subject_id nulls first`,
     );
-    return (res.rows as { day: string; subjectId: string | null; n: number; right: number }[]).map((r) => ({ day: r.day, subjectId: r.subjectId, n: Number(r.n), right: Number(r.right) }));
+    return (res.rows as { day: string; subjectId: string | null; n: number; right: number; fresh: number }[]).map((r) => ({ day: r.day, subjectId: r.subjectId, n: Number(r.n), right: Number(r.right), fresh: Number(r.fresh) }));
   });
 }
 
@@ -438,6 +483,8 @@ export async function listTally(db: Db, userId: string, opts: { days?: number } 
 export async function setTally(db: Db, userId: string, entry: TallyRecord): Promise<void> {
   if (!isRealDay(entry.day) || (entry.subjectId !== null && !isUuid(entry.subjectId))) throw new NotFoundError("tally");
   if (entry.right > entry.n || entry.n < 0 || entry.right < 0) throw new InvalidError("right", "Số lần nhớ đúng không thể nhiều hơn số lần ôn.");
+  const fresh = entry.fresh ?? 0;
+  if (fresh < 0 || fresh > entry.n) throw new InvalidError("fresh", "Số mục mới không thể nhiều hơn số lần ôn.");
   await withUser(db, userId, async (tx) => {
     await assertOwnSubject(tx, userId, entry.subjectId);
     const nil = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
@@ -446,7 +493,7 @@ export async function setTally(db: Db, userId: string, entry: TallyRecord): Prom
       return;
     }
     await tx.execute(sql`
-      insert into review_tally (user_id, day, subject_id, n, "right") values (${userId}, ${entry.day}::date, ${entry.subjectId}::uuid, ${entry.n}, ${entry.right})
-      on conflict (user_id, day, (coalesce(subject_id, ${nil}))) do update set n = excluded.n, "right" = excluded."right"`);
+      insert into review_tally (user_id, day, subject_id, n, "right", fresh) values (${userId}, ${entry.day}::date, ${entry.subjectId}::uuid, ${entry.n}, ${entry.right}, ${fresh})
+      on conflict (user_id, day, (coalesce(subject_id, ${nil}))) do update set n = excluded.n, "right" = excluded."right", fresh = excluded.fresh`);
   });
 }

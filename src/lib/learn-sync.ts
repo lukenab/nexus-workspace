@@ -23,6 +23,7 @@ export const itemFromServer = (s: ServerItem): LearnItem => ({
   ease: s.ease,
   ivl: s.ivl,
   dueDay: dateToDay(s.dueDate),
+  ...(s.res !== undefined ? { res: s.res } : {}),
 });
 
 export const itemToServer = (i: LearnItem): ServerItem => ({
@@ -37,6 +38,7 @@ export const itemToServer = (i: LearnItem): ServerItem => ({
   ease: i.ease,
   ivl: i.ivl,
   dueDate: dayToDate(i.dueDay),
+  ...(i.res !== undefined ? { res: i.res } : {}),
 });
 
 export const deckFromServer = (s: ServerDeck): Deck => ({
@@ -48,6 +50,7 @@ export const deckFromServer = (s: ServerDeck): Deck => ({
   lastAt: s.lastAt ? Date.parse(s.lastAt) : 0,
   archivedAt: s.archivedAt,
   deletedAt: s.deletedAt,
+  ...(s.paused ? { paused: true, pausedUntil: s.pausedUntil ?? null } : {}),
 });
 
 export const docFromServer = (s: ServerDoc): LearnDoc => ({ id: s.id, name: s.name, subjectId: s.subjectId, ext: s.ext, addedAt: Date.parse(s.createdAt), hasFile: s.hasFile, size: s.sizeBytes });
@@ -60,16 +63,19 @@ export const deckToServer = (d: Deck) => ({
   kind: d.kind,
   lastAt: d.lastAt > 0 ? new Date(d.lastAt).toISOString() : null,
   items: d.items.map(itemToServer),
+  ...(d.paused ? { paused: true, pausedUntil: d.pausedUntil ?? null } : {}),
 });
 
 /** The parts of a deck that are changed with a patch (the items go one at a time). */
-export const deckFieldsOf = (d: Deck) => ({ subjectId: d.subjectId, title: d.title });
-const DECK_FIELD_KEYS = ["subjectId", "title"] as const;
+export const deckFieldsOf = (d: Deck) => ({ subjectId: d.subjectId, title: d.title, paused: d.paused === true, pausedUntil: d.paused ? (d.pausedUntil ?? null) : null });
+const DECK_FIELD_KEYS = ["subjectId", "title", "paused", "pausedUntil"] as const;
 
 /** "Last studied" changes with every answer: it is only sent when it moved by more than this (the order of "Tiếp tục học" does not need seconds). */
 const LAST_AT_SLACK_MS = 5 * 60_000;
 
-const stateOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}`;
+/** Where an item is in the schedule, and in the pass of the bar (`res`): the three numbers of the schedule and the result go together. */
+const stateOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}|${i.res ?? "-"}`;
+const scheduleOf = (i: LearnItem) => `${i.ease}|${i.ivl}|${i.dueDay}`;
 
 /** What is written on an item: compared to see what to send when somebody edits a card or a question. */
 const CONTENT_KEYS = ["q", "a", "opts", "ans", "multi", "ex", "img"] as const;
@@ -96,6 +102,8 @@ export type DeckOps = {
   create: Deck[];
   patch: { id: string; fields: Partial<ReturnType<typeof deckFieldsOf>> & { lastAt?: string | null } }[];
   items: { deckId: string; itemId: string; state: ItemState }[];
+  /** Decks that started a new pass ("Bắt đầu lại"): all their items are "not done yet" now, which is one request instead of one for each item. */
+  restart: string[];
   /** Cards or questions made in a deck the server already has, edited there, or taken out of it. */
   itemsAdd: { deckId: string; item: LearnItem }[];
   itemsPatch: { deckId: string; itemId: string; fields: Partial<ItemContent> }[];
@@ -106,7 +114,7 @@ export type DeckOps = {
 
 /** What has to be sent so that the server holds the decks the browser holds now (see diffTasks: the same idea). */
 export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
-  const ops: DeckOps = { create: [], patch: [], items: [], itemsAdd: [], itemsPatch: [], itemsRemove: [], lifecycle: [], remove: [] };
+  const ops: DeckOps = { create: [], patch: [], items: [], restart: [], itemsAdd: [], itemsPatch: [], itemsRemove: [], lifecycle: [], remove: [] };
   const seen = new Set<string>();
   for (const deck of current) {
     seen.add(deck.id);
@@ -124,6 +132,13 @@ export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
     if (Math.abs(deck.lastAt - before.lastAt) >= LAST_AT_SLACK_MS) fields.lastAt = deck.lastAt > 0 ? new Date(deck.lastAt).toISOString() : null;
     if (Object.keys(fields).length) ops.patch.push({ id: deck.id, fields });
     const was2 = new Map(before.items.map((i) => [i.id, i]));
+    // a new pass ("Bắt đầu lại"): items that only went back to "not done yet" (their schedule is the same) are one request for the deck, not one each
+    const backToZero = (item: LearnItem) => {
+      const b = was2.get(item.id);
+      return b !== undefined && item.res === 0 && b.res !== 0 && scheduleOf(b) === scheduleOf(item);
+    };
+    const restarted = deck.items.filter(backToZero).length >= 2;
+    if (restarted) ops.restart.push(deck.id);
     for (const item of deck.items) {
       const b = was2.get(item.id);
       if (!b) {
@@ -131,7 +146,9 @@ export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
         continue;
       }
       if (contentKey(b) !== contentKey(item)) ops.itemsPatch.push({ deckId: deck.id, itemId: item.id, fields: contentPatch(item, b) });
-      if (stateOf(b) !== stateOf(item)) ops.items.push({ deckId: deck.id, itemId: item.id, state: { ease: item.ease, ivl: item.ivl, dueDate: dayToDate(item.dueDay) } });
+      if (stateOf(b) === stateOf(item)) continue;
+      if (restarted && backToZero(item)) continue;
+      ops.items.push({ deckId: deck.id, itemId: item.id, state: { ease: item.ease, ivl: item.ivl, dueDate: dayToDate(item.dueDay), ...(item.res !== undefined ? { res: item.res } : {}) } });
     }
     const now2 = new Set(deck.items.map((i) => i.id));
     for (const b of before.items) if (!now2.has(b.id)) ops.itemsRemove.push({ deckId: deck.id, itemId: b.id });
@@ -142,13 +159,13 @@ export function diffDecks(known: Map<string, Deck>, current: Deck[]): DeckOps {
   return ops;
 }
 
-export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.length && !o.items.length && !o.itemsAdd.length && !o.itemsPatch.length && !o.itemsRemove.length && !o.lifecycle.length && !o.remove.length;
+export const isEmptyDeckOps = (o: DeckOps) => !o.create.length && !o.patch.length && !o.items.length && !o.restart.length && !o.itemsAdd.length && !o.itemsPatch.length && !o.itemsRemove.length && !o.lifecycle.length && !o.remove.length;
 
 /** The review numbers (day number → subject → tally) as a list of rows the server keeps, and back. */
 export function tallyRows(log: ReviewLog): ServerTally[] {
   const rows: ServerTally[] = [];
   for (const [day, subjects] of Object.entries(log)) {
-    for (const [subject, t] of Object.entries(subjects)) rows.push({ day: dayToDate(Number(day)), subjectId: subject === "" ? null : subject, n: t.n, right: t.right });
+    for (const [subject, t] of Object.entries(subjects)) rows.push({ day: dayToDate(Number(day)), subjectId: subject === "" ? null : subject, n: t.n, right: t.right, ...(t.fresh ? { fresh: t.fresh } : {}) });
   }
   return rows;
 }
@@ -156,7 +173,7 @@ export function logFromRows(rows: ServerTally[]): ReviewLog {
   const log: ReviewLog = {};
   for (const r of rows) {
     const key = String(dateToDay(r.day));
-    (log[key] ??= {})[r.subjectId ?? ""] = { n: r.n, right: r.right };
+    (log[key] ??= {})[r.subjectId ?? ""] = { n: r.n, right: r.right, ...(r.fresh ? { fresh: r.fresh } : {}) };
   }
   return log;
 }
@@ -166,7 +183,7 @@ export function diffLog(known: ReviewLog, current: ReviewLog): ServerTally[] {
   const out: ServerTally[] = [];
   for (const row of tallyRows(current)) {
     const was = known[String(dateToDay(row.day))]?.[row.subjectId ?? ""];
-    if (!was || was.n !== row.n || was.right !== row.right) out.push(row);
+    if (!was || was.n !== row.n || was.right !== row.right || (was.fresh ?? 0) !== (row.fresh ?? 0)) out.push(row);
   }
   return out;
 }
@@ -177,7 +194,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * The browser meets the server again after a while (see mergeTasks, the same idea): the title and the subject of a deck, and each item's
- * place in the spaced repetition (its three numbers together), go the way of whoever changed them since `base`; "last studied" is the
+ * place in the spaced repetition (its three numbers and its result in the pass together), go the way of whoever changed them since `base`; "last studied" is the
  * later of the two. A deck the browser removed stays removed, one removed elsewhere is gone, one made offline is kept, one made
  * elsewhere is added. Without a base the server wins.
  */
@@ -229,7 +246,11 @@ export function mergeDecks(base: Map<string, Deck>, local: Deck[], server: Deck[
           if (!ex) delete out.ex;
           if (!img) delete out.img;
         }
-        if (stateOf(li) !== stateOf(bi)) out = { ...out, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay };
+        if (stateOf(li) !== stateOf(bi)) {
+          out = { ...out, ease: li.ease, ivl: li.ivl, dueDay: li.dueDay };
+          if (li.res !== undefined) out.res = li.res;
+          else delete out.res;
+        }
         return out;
       });
     // items made in the browser since the base (the server has not seen them) are kept
@@ -263,10 +284,12 @@ export function mergeLog(base: ReviewLog, local: ReviewLog, server: ReviewLog): 
       const b: Tally = base[day]?.[k] ?? { n: 0, right: 0 };
       const dn = l.n - b.n;
       const dr = l.right - b.right;
-      if (dn === 0 && dr === 0) continue;
+      const df = (l.fresh ?? 0) - (b.fresh ?? 0);
+      if (dn === 0 && dr === 0 && df === 0) continue;
       const s: Tally = out[day]?.[k] ?? { n: 0, right: 0 };
       const n = Math.max(0, s.n + dn);
-      (out[day] ??= {})[k] = { n, right: Math.min(n, Math.max(0, s.right + dr)) };
+      const fresh = Math.min(n, Math.max(0, (s.fresh ?? 0) + df));
+      (out[day] ??= {})[k] = { n, right: Math.min(n, Math.max(0, s.right + dr)), ...(fresh > 0 ? { fresh } : {}) };
     }
   }
   return out;

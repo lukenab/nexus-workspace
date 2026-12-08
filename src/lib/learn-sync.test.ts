@@ -42,6 +42,12 @@ describe("a deck as the server and the browser see it", () => {
     expect(deckToServer(deck("d", { lastAt: 0 })).lastAt).toBeNull();
     expect(deckToServer(deck("d", { lastAt: Date.parse("2026-11-25T08:00:00.000Z") })).lastAt).toBe("2026-11-25T08:00:00.000Z");
   });
+  it("carries the result of the pass (res) both ways, and leaves the key out when none was recorded", () => {
+    expect(itemFromServer({ id: "i", q: "Q", a: "A", ease: 2.5, ivl: 3, dueDate: "2025-11-26", res: 2 }).res).toBe(2);
+    expect("res" in itemFromServer({ id: "i", q: "Q", a: "A", ease: 2.5, ivl: 3, dueDate: "2025-11-26" })).toBe(false);
+    expect(itemToServer(item("a", { res: 0 })).res).toBe(0);
+    expect("res" in itemToServer(item("a"))).toBe(false);
+  });
   it("copies the options, so a request does not change when the screen does", () => {
     const i = item("a", { opts: ["x", "y"], ans: 0 });
     const s = itemToServer(i);
@@ -115,6 +121,69 @@ describe("what to send to the server", () => {
   });
 });
 
+describe("Tạm dừng ôn travels with the deck", () => {
+  const paused = (over: Partial<Deck> = {}) => deck("a", { paused: true, pausedUntil: "2026-12-20", ...over });
+  it("is read from the server and goes back, and the keys are left out for a deck that is not paused", () => {
+    const server: ServerDeck = { id: "a", subjectId: null, title: "a", kind: "cards", lastAt: null, archivedAt: null, deletedAt: null, items: [], paused: true, pausedUntil: "2026-12-20" };
+    expect(deckFromServer(server)).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect("paused" in deckFromServer({ ...server, paused: false, pausedUntil: null })).toBe(false);
+    expect(deckToServer(paused())).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect("paused" in deckToServer(deck("a"))).toBe(false);
+  });
+  it("sends a pause, a change of its day, and a resume, each as a change of the deck", () => {
+    expect(diffDecks(known(deck("a")), [paused()]).patch).toEqual([{ id: "a", fields: { paused: true, pausedUntil: "2026-12-20" } }]);
+    expect(diffDecks(known(paused()), [paused({ pausedUntil: "2026-12-25" })]).patch).toEqual([{ id: "a", fields: { pausedUntil: "2026-12-25" } }]);
+    expect(diffDecks(known(paused()), [deck("a")]).patch).toEqual([{ id: "a", fields: { paused: false, pausedUntil: null } }]);
+    expect(isEmptyDeckOps(diffDecks(known(paused()), [paused()]))).toBe(true);
+  });
+  it("is kept by the merge when the person paused here, and taken from the server where the person did nothing", () => {
+    expect(mergeDecks(known(deck("a")), [paused()], [deck("a")])[0]).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect(mergeDecks(known(deck("a")), [deck("a")], [paused()])[0]).toMatchObject({ paused: true });
+  });
+});
+
+describe("a new pass through a deck (Bắt đầu lại)", () => {
+  const withRes = (d: Deck, res: (0 | 1 | 2 | undefined)[]): Deck => ({ ...d, items: d.items.map((i, k) => (res[k] === undefined ? i : { ...i, res: res[k] })) });
+  const three = (res: (0 | 1 | 2 | undefined)[]) => withRes(deck("a", { items: [item("a-1", { ivl: 2 }), item("a-2", { ivl: 5 }), item("a-3")] }), res);
+  it("is one request for the deck, and the items are not sent one by one", () => {
+    const before = three([1, 2, 1]);
+    const after = three([0, 0, 0]);
+    const ops = diffDecks(known(before), [after]);
+    expect(ops.restart).toEqual(["a"]);
+    expect(ops.items).toEqual([]);
+    expect(isEmptyDeckOps(ops)).toBe(false);
+  });
+  it("counts items that only had no recorded result before (read from the schedule) as going back too", () => {
+    expect(diffDecks(known(three([undefined, undefined, undefined])), [three([0, 0, 0])]).restart).toEqual(["a"]);
+  });
+  it("is not a restart when fewer than two items went back (it goes as the one item's state), and not when nothing changed", () => {
+    const one = diffDecks(known(three([1, 0, 0])), [three([0, 0, 0])]);
+    expect(one.restart).toEqual([]);
+    expect(one.items).toEqual([{ deckId: "a", itemId: "a-1", state: { ease: 2.5, ivl: 2, dueDate: dayToDate(DAY), res: 0 } }]);
+    expect(isEmptyDeckOps(diffDecks(known(three([0, 0, 0])), [three([0, 0, 0])]))).toBe(true);
+  });
+  it("sends an answer given after the restart on its own, with its result", () => {
+    const before = three([1, 2, 1]);
+    const after = three([0, 0, 0]);
+    after.items[1] = { ...after.items[1], ivl: 6, dueDay: DAY + 6, res: 1 };
+    const ops = diffDecks(known(before), [after]);
+    expect(ops.restart).toEqual(["a"]);
+    expect(ops.items).toEqual([{ deckId: "a", itemId: "a-2", state: { ease: 2.5, ivl: 6, dueDate: dayToDate(DAY + 6), res: 1 } }]);
+  });
+  it("sends the result with a grade", () => {
+    const before = deck("a");
+    const after = { ...before, items: [{ ...before.items[0], ivl: 2, dueDay: DAY + 2, res: 1 as const }, before.items[1]] };
+    expect(diffDecks(known(before), [after]).items[0].state).toEqual({ ease: 2.5, ivl: 2, dueDate: dayToDate(DAY + 2), res: 1 });
+  });
+  it("is kept by the merge when the person restarted here, and the server's result stays where the person did nothing", () => {
+    const base = three([1, 2, 1]);
+    const merged = mergeDecks(known(base), [three([0, 0, 0])], [three([1, 2, 1])])[0];
+    expect(merged.items.map((i) => i.res)).toEqual([0, 0, 0]);
+    const elsewhere = mergeDecks(known(base), [three([1, 2, 1])], [three([0, 0, 0])])[0];
+    expect(elsewhere.items.map((i) => i.res)).toEqual([0, 0, 0]);
+  });
+});
+
 describe("the review numbers", () => {
   const log: ReviewLog = { [String(DAY)]: { "": { n: 3, right: 2 }, s1: { n: 5, right: 5 } }, [String(DAY - 1)]: { s1: { n: 1, right: 0 } } };
   it("goes to rows and back, with 'no subject' as null", () => {
@@ -141,6 +210,22 @@ describe("the review numbers", () => {
     expect(merged[String(DAY + 1)][""]).toEqual({ n: 2, right: 1 });
     const clamped = mergeLog({ [String(DAY)]: { s1: { n: 5, right: 0 } } }, { [String(DAY)]: { s1: { n: 5, right: 5 } } }, { [String(DAY)]: { s1: { n: 5, right: 3 } } });
     expect(clamped[String(DAY)].s1.right).toBeLessThanOrEqual(clamped[String(DAY)].s1.n);
+  });
+  it("carries how many answers were on new items (fresh) to rows and back, and sees a change of it", () => {
+    const withFresh: ReviewLog = { [String(DAY)]: { "": { n: 6, right: 4, fresh: 3 } } };
+    expect(tallyRows(withFresh)).toEqual([{ day: "2025-11-26", subjectId: null, n: 6, right: 4, fresh: 3 }]);
+    expect(logFromRows(tallyRows(withFresh))).toEqual(withFresh);
+    expect(logFromRows([{ day: "2025-11-26", subjectId: null, n: 6, right: 4, fresh: 0 }])).toEqual({ [String(DAY)]: { "": { n: 6, right: 4 } } });
+    expect(diffLog({ [String(DAY)]: { "": { n: 6, right: 4 } } }, withFresh)).toHaveLength(1);
+    expect(diffLog(withFresh, withFresh)).toEqual([]);
+  });
+  it("adds up fresh like the other counters, and never counts more new than reviewed", () => {
+    const base: ReviewLog = { [String(DAY)]: { s1: { n: 5, right: 4, fresh: 1 } } };
+    const local: ReviewLog = { [String(DAY)]: { s1: { n: 8, right: 6, fresh: 3 } } }; // +3, +2, +2 here
+    const server: ReviewLog = { [String(DAY)]: { s1: { n: 9, right: 8, fresh: 2 } } }; // +4, +4, +1 elsewhere
+    expect(mergeLog(base, local, server)[String(DAY)].s1).toEqual({ n: 12, right: 10, fresh: 4 });
+    const clamped = mergeLog({ [String(DAY)]: { s1: { n: 2, right: 2 } } }, { [String(DAY)]: { s1: { n: 2, right: 2, fresh: 2 } } }, { [String(DAY)]: { s1: { n: 2, right: 2, fresh: 2 } } });
+    expect(clamped[String(DAY)].s1.fresh).toBeLessThanOrEqual(2);
   });
   it("trusts the server when nothing is known about the browser's earlier state, but keeps a day only this browser has", () => {
     const merged = mergeLog({}, { [String(DAY)]: { s1: { n: 99, right: 99 } }, [String(DAY + 1)]: { s1: { n: 2, right: 1 } } }, { [String(DAY)]: { s1: { n: 5, right: 4 } } });

@@ -37,6 +37,41 @@ export const MASTERED_DAYS = 7;
 export const SECONDS_PER_ITEM = 25;
 /** "Tiếp tục học": how many recent decks; the rest are one click away ("Xem tất cả"). */
 export const RECENT_DECKS = 5;
+
+/** Cài đặt → Học tập: the daily limits of Ôn tập. 0 is "no limit". */
+export const LEARN_SETTINGS_COPY = {
+  newTitle: "Mục mới mỗi ngày",
+  newDesc: "Số mục chưa học được đưa vào lượt ôn hôm nay. Phần còn lại chờ các ngày sau.",
+  newChoices: [5, 10, 20, 30, 50, 100, 0],
+  reviewTitle: "Mục ôn tối đa mỗi ngày",
+  reviewDesc: "Số mục đã học cần ôn trong một ngày. Mục trễ hạn lâu nhất được ôn trước, phần còn lại chờ ngày sau.",
+  reviewChoices: [30, 50, 100, 200, 300, 0],
+  noLimit: "Không giới hạn",
+  note: "Nút Ôn và Học ở từng bộ thẻ không bị giới hạn.",
+} as const;
+
+/** "Tạm dừng ôn" of a deck: the menu items, the window that asks until when, and what the row says while it is on. */
+export const PAUSE_COPY = {
+  action: "Tạm dừng ôn",
+  /** The tooltips of the two items of the menu of a row. */
+  actionTip: "Ẩn bộ này khỏi các mục cần ôn và khỏi lượt ôn hôm nay. Tiến độ vẫn được giữ, bạn chọn tạm dừng đến khi nào.",
+  resume: "Tiếp tục ôn",
+  resumeTip: "Đưa bộ này trở lại các mục cần ôn.",
+  title: "Tạm dừng ôn",
+  note: "Các mục của bộ này không còn tính là đến hạn và không vào lượt ôn hôm nay. Tiến độ vẫn được giữ nguyên.",
+  untilLabel: "Tạm dừng đến khi nào?",
+  options: [
+    { id: "forever", label: "Đến khi tôi bật lại", days: null },
+    { id: "week", label: "1 tuần", days: 7 },
+    { id: "twoWeeks", label: "2 tuần", days: 14 },
+    { id: "month", label: "1 tháng", days: 30 },
+  ],
+  pickDay: "Chọn ngày…",
+  confirm: "Tạm dừng",
+  cancel: "Hủy",
+  /** The row: "Tạm dừng", or "Tạm dừng đến 20/12" for one with a last day (`ymd` is 'YYYY-MM-DD'). */
+  state: (ymd: string | null) => (ymd ? `Tạm dừng đến ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "Tạm dừng"),
+} as const;
 /** Days of review history kept. */
 export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */
@@ -52,12 +87,45 @@ export const LEARN_COPY = {
   addDoc: "+ Thêm tài liệu",
   makeQuestions: "Tạo câu hỏi",
   today: "Ôn tập hôm nay",
-  dueUnit: "mục đến hạn",
+  dueUnit: "mục hôm nay",
+  /** Under the number of Ôn tập: how it is made up, and what was left for the next days. */
+  split: (review: number, fresh: number) => [review > 0 && `${review} cần ôn`, fresh > 0 && `${fresh} mới`].filter(Boolean).join(" · "),
+  /** The "i" next to the number, shown when some of what is due waits for the next days: the limits of the day, how many wait, and where to change them. */
+  limitInfo: {
+    label: "Vì sao hôm nay chỉ có chừng này mục?",
+    title: "Giới hạn hôm nay",
+    newRow: "Mục mới",
+    reviewRow: "Mục ôn",
+    perDay: (n: number) => (n > 0 ? `${n} / ngày` : "Không giới hạn"),
+    waiting: (n: number) => `${n} mục chờ các ngày sau`,
+    change: "Đổi giới hạn",
+  },
+  /** The offer for a deck that was left alone for a long time: a spread over the next days, a pause, or leave it. */
+  neglect: {
+    label: "Bộ thẻ trễ lâu",
+    text: (title: string, n: number) => `${title}: ${n} mục đã trễ hơn 14 ngày.`,
+    spread: "Rải ra 7 ngày",
+    pause: "Tạm dừng",
+    dismiss: "Để sau",
+    spreadTip: "Chia các mục trễ lâu đều ra 7 ngày tới, mục trễ nhất ôn trước. Tiến độ không đổi.",
+    spreadDone: (n: number) => `Đã rải ${n} mục ra 7 ngày tới.`,
+  },
+  limitDone: "Hôm nay bạn đã ôn đủ số mục. Muốn ôn thêm, bấm Ôn hoặc Học ở từng bộ thẻ.",
   start: "Bắt đầu ôn",
   allDone: "Đã ôn xong",
   nothingDue: "Hôm nay không còn mục nào đến hạn.",
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
+  /** The bar of a deck row: how many items were answered right, wrong (the last answer was "Lại") and not at all yet. */
+  bar: {
+    right: (n: number) => `${n} đúng`,
+    wrong: (n: number) => `${n} sai`,
+    fresh: (n: number) => `${n} mục chưa làm`,
+    empty: "Chưa có mục",
+    label: (title: string) => `Tiến độ ${title}`,
+    text: (r: number, w: number, f: number, total: number) => `${r} đúng, ${w} sai, ${f} chưa làm, trên ${total} mục`,
+    tip: "Đúng và sai tính theo lần trả lời gần nhất của mỗi mục. Mục sai thành đúng khi bạn trả lời đúng lần sau.",
+  },
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   /** The round button that makes the window of a round of study fill the screen, and gives it back. */
   expand: "Mở rộng toàn màn hình",
@@ -181,7 +249,7 @@ export const IMPORT_COPY = {
   custom: "Tùy chọn",
   customLabel: "Ký tự tùy chọn",
   preview: (n: number) => `Xem trước · ${n} mục`,
-  more: (n: number) => `và ${n} mục nữa`,
+  previewList: "Các mục sẽ được thêm",
   /** In the preview: a question marked "img": true, and how many there are. */
   needsImage: "cần hình",
   needsImages: (n: number) => `${n} câu có bảng hoặc hình: sau khi thêm vào bộ, mở từng câu để thêm hình.`,

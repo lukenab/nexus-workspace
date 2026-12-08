@@ -53,12 +53,12 @@ export function remapSubjectIds(data: SubjectRefs, idMap: Record<string, string>
   let logChanged = false;
   const log: ReviewLog = {};
   for (const [day, bySubject] of Object.entries(data.log)) {
-    const next: Record<string, { n: number; right: number }> = {};
+    const next: Record<string, { n: number; right: number; fresh?: number }> = {};
     for (const [id, tally] of Object.entries(bySubject)) {
       const to = id === "" ? "" : (idMap[id] ?? id);
       if (to !== id) logChanged = true;
       const t = next[to] ?? { n: 0, right: 0 };
-      next[to] = { n: t.n + tally.n, right: t.right + tally.right };
+      next[to] = { n: t.n + tally.n, right: t.right + tally.right, ...((t.fresh ?? 0) + (tally.fresh ?? 0) > 0 ? { fresh: (t.fresh ?? 0) + (tally.fresh ?? 0) } : {}) };
     }
     log[day] = next;
   }

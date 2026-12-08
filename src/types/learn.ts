@@ -21,7 +21,14 @@ export type LearnItem = {
   ease: number;
   ivl: number;
   dueDay: number;
+  /**
+   * How the item stands in the current pass through its deck, for the bar of the deck: 0 not done yet (a "Bắt đầu lại" puts every item here), 1 done and not forgotten
+   * (any answer but "Quên"), 2 done and forgotten. Absent = never recorded: it is read from the schedule (`resultOf`). The schedule above is never touched by it.
+   */
+  res?: ItemResult;
 };
+
+export type ItemResult = 0 | 1 | 2;
 
 export type Deck = {
   id: string;
@@ -37,6 +44,10 @@ export type Deck = {
   archivedAt?: string | null;
   /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
   deletedAt?: string | null;
+  /** "Tạm dừng ôn": its items do not count as due while it is on (see `pausedOn`); the progress is kept. */
+  paused?: boolean;
+  /** The last day of the pause ('YYYY-MM-DD'); null or absent = until it is resumed. */
+  pausedUntil?: string | null;
 };
 
 export type LearnDoc = {
@@ -54,7 +65,8 @@ export type LearnDoc = {
 };
 
 /** What was reviewed on one day for one subject. */
-export type Tally = { n: number; right: number };
+/** `fresh`: how many of the `n` were on an item never answered before (what the daily limit of new items counts); absent in what was kept before it was counted. */
+export type Tally = { n: number; right: number; fresh?: number };
 /** day number → subject id ("" = no subject) → tally. */
 export type ReviewLog = Record<string, Record<string, Tally>>;
 

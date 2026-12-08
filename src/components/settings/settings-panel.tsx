@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { Icon } from "@/components/icon";
 import { AccountTab } from "@/components/settings/account-tab";
 import { AppearanceTab } from "@/components/settings/appearance-tab";
+import { LearnTab } from "@/components/settings/learn-tab";
 import { NotifyTab } from "@/components/settings/notify-tab";
 import { RemindersTab } from "@/components/settings/reminders-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,6 +15,7 @@ import type { SettingsTab } from "@/types/nexus";
 const TAB_CONTENT: Record<SettingsTab, ComponentType> = {
   ui: AppearanceTab,
   remind: RemindersTab,
+  learn: LearnTab,
   notify: NotifyTab,
   account: AccountTab,
 };

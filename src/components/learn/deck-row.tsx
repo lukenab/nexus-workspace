@@ -1,17 +1,20 @@
 import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
+import { DeckBar } from "@/components/learn/deck-bar";
+import { PauseDialog } from "@/components/learn/pause-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
-import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY } from "@/config/learn";
+import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY, PAUSE_COPY } from "@/config/learn";
 import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useIsOwner } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
-import { dueIn, lastStudiedText, masteredIn, reviewDueIn, studyModes } from "@/lib/learn";
+import { dueSplit, lastStudiedText, pausedOn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import { archiveWithUndo } from "@/stores/archive-actions";
+import { useLearn } from "@/stores/learn-store";
 import type { Subject } from "@/types/subjects";
 
 type Props = {
@@ -31,15 +34,18 @@ type Props = {
 export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) {
   const owner = useIsOwner();
   const [sharing, setSharing] = useState(false);
-  const due = dueIn(deck, today);
+  const [pausing, setPausing] = useState(false);
+  const pauseDeck = useLearn((s) => s.pauseDeck);
+  const resumeDeck = useLearn((s) => s.resumeDeck);
+  const paused = pausedOn(deck, today);
+  const split = dueSplit(deck, today);
   const total = deck.items.length;
-  const done = masteredIn(deck);
   // "Ôn" when something seen before is due; a deck of new cards (or one with nothing due) is learnt: "Học"
   const review = reviewDueIn(deck, today) > 0;
   const verb = review ? LEARN_COPY.review : LEARN_COPY.study;
   return (
     <div
-      className={cn("lr-row", pick && "cursor-pointer", pick?.checked && "bg-accent/10", pick?.blocked && "cursor-default opacity-45")}
+      className={cn("lr-row", paused && "lr-row--paused", pick && "cursor-pointer", pick?.checked && "bg-accent/10", pick?.blocked && "cursor-default opacity-45")}
       onClick={pick && !pick.blocked ? pick.onToggle : undefined}
     >
       <div className="lr-main">
@@ -54,19 +60,9 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
         </span>
       </div>
       <div className="lr-meta">
-        {total} mục · {due} đến hạn
+        {total} mục · {paused ? PAUSE_COPY.state(deck.pausedUntil ?? null) : LEARN_COPY.split(split.review, split.fresh) || "0 đến hạn"}
       </div>
-      <div
-        className="lr-bar"
-        role="progressbar"
-        aria-label={`Đã thuộc ${deck.title}`}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        aria-valuetext={`${done} trên ${total} mục`}
-      >
-        <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
-      </div>
+      <DeckBar deck={deck} />
       {pick ? (
         <div className="flex items-center justify-end pr-2">
           <button
@@ -84,7 +80,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           </button>
         </div>
       ) : (
-      <div className="flex items-center">
+      <div className="flex items-center justify-end">
         <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
           {verb}
         </button>
@@ -97,11 +93,31 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
             <DropdownMenuItem onClick={() => onEdit(deck)}>{EDIT_COPY.editDeck}</DropdownMenuItem>
+            {paused ? (
+              <DropdownMenuItem title={PAUSE_COPY.resumeTip} onClick={() => resumeDeck(deck.id)}>
+                {PAUSE_COPY.resume}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem title={PAUSE_COPY.actionTip} onClick={() => setPausing(true)}>
+                {PAUSE_COPY.action}
+              </DropdownMenuItem>
+            )}
             {owner && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      )}
+      {pausing && (
+        <PauseDialog
+          deck={deck}
+          today={today}
+          onClose={() => setPausing(false)}
+          onPause={(d, until) => {
+            pauseDeck(d.id, until);
+            setPausing(false);
+          }}
+        />
       )}
       {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="deck" sourceId={deck.id} title={deck.title} itemCount={total} />}
     </div>

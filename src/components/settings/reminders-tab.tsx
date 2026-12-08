@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Segmented } from "@/components/settings/segmented";
+import { RemindBefore } from "@/components/settings/remind-before";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { MenuSelect } from "@/components/ui/menu-select";
 import { Switch } from "@/components/ui/switch";
-import { QUIET_FROM_TIMES, QUIET_TO_TIMES, REMIND_BEFORE, REMIND_TIMES } from "@/config/options";
+import { QUIET_FROM_TIMES, QUIET_TO_TIMES, REMIND_TIMES } from "@/config/options";
 import { useSettings } from "@/stores/settings-store";
 import { useUi } from "@/stores/ui-store";
 
-const BEFORE_OPTIONS = REMIND_BEFORE.map((m) => ({ id: m, label: m === 0 ? "Đúng giờ" : `${m} phút` }));
 const timeOptions = (times: string[]) => times.map((time) => ({ id: time, label: time }));
 
 /** What the browser says about notices of the system: whether it can show them, and whether the person allowed or refused them. */
@@ -39,15 +38,15 @@ export function RemindersTab() {
         <Switch checked={remindOn} onCheckedChange={(v) => set("remindOn", v)} aria-labelledby="nx-r-on" className="w-[52px] justify-center" />
       </SettingRow>
 
-      <SettingRow id="nx-r-bf" title="Nhắc trước" description="Báo trước bao lâu khi đến giờ của một việc. Từng việc có thể chọn khác trong phần chi tiết của việc.">
-        <Segmented labelledBy="nx-r-bf" value={remindBefore} options={BEFORE_OPTIONS} onChange={(v) => set("remindBefore", v)} />
+      <SettingRow id="nx-r-bf" title="Nhắc trước" description="Báo trước bao lâu khi đến giờ của một việc. Từng việc có thể chọn khác trong phần chi tiết của việc." controlClassName="flex-[0_0_auto] max-w-full">
+        <RemindBefore labelledBy="nx-r-bf" value={remindBefore} onChange={(v) => set("remindBefore", v)} />
       </SettingRow>
 
       <SettingRow id="nx-r-at" title="Giờ nhắc mặc định" description="Giờ của tóm tắt buổi sáng, và giờ nhắc cho một việc chỉ có ngày mà bạn đã chọn nhắc.">
         <MenuSelect label="Giờ nhắc mặc định" value={remindAt} options={timeOptions(REMIND_TIMES)} onChange={(time) => set("remindAt", time)} className="min-h-11 min-w-[110px] text-sm" />
       </SettingRow>
 
-      <SettingRow id="nx-r-digest" title="Tóm tắt buổi sáng" description="Một thông báo mỗi sáng, đúng giờ nhắc mặc định, nói hôm nay có bao nhiêu việc đến hạn. Việc chỉ có ngày không nhắc riêng.">
+      <SettingRow id="nx-r-digest" title="Tóm tắt buổi sáng" description="Mỗi sáng, vào giờ nhắc mặc định, báo số việc đến hạn trong ngày.">
         <Switch checked={digestOn} onCheckedChange={(v) => set("digestOn", v)} aria-labelledby="nx-r-digest" className="w-[52px] justify-center" />
       </SettingRow>
 
@@ -67,7 +66,7 @@ export function RemindersTab() {
       <SettingRow
         id="nx-r-desktop"
         title="Thông báo trên máy"
-        description={perm === "denied" ? "Trình duyệt đang chặn thông báo của trang này. Hãy cho phép trong cài đặt của trang, rồi bật lại." : perm === "unsupported" ? "Trình duyệt này không có thông báo trên máy." : "Hiện thông báo của hệ điều hành khi bạn đang ở cửa sổ khác. Tối đa 5 thông báo mỗi ngày; cần Nexus còn mở trong trình duyệt."}
+        description={perm === "denied" ? "Trình duyệt đang chặn thông báo của trang này. Hãy cho phép trong cài đặt của trang, rồi bật lại." : perm === "unsupported" ? "Trình duyệt này không có thông báo trên máy." : "Hiện thông báo của hệ điều hành khi bạn ở cửa sổ khác. Tối đa 5 thông báo mỗi ngày, yêu cầu Nexus đang mở trong trình duyệt."}
       >
         <Switch checked={desktopNotify && perm === "granted"} onCheckedChange={(v) => void switchDesktop(v)} aria-labelledby="nx-r-desktop" className="w-[52px] justify-center" />
       </SettingRow>

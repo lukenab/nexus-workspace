@@ -73,6 +73,7 @@ function Chip({ on, label, hint, onClick }: { on: boolean; label: string; hint: 
 function Body({ request, decks, today, onClose, onStart, onResume }: Props & { request: NonNullable<QuizRequest> }) {
   const { deck, review } = request;
   const grade = useLearn((s) => s.grade);
+  const restartResults = useLearn((s) => s.restartResults);
   // what was chosen last time (this window only opens from a click, so it is never built on the server)
   const [options, setOptions] = useState<QuizOptions>(() => readQuizOptions());
   const start = useRef<HTMLButtonElement>(null);
@@ -150,6 +151,8 @@ function Body({ request, decks, today, onClose, onStart, onResume }: Props & { r
             <Button
               onClick={() => {
                 giveUp(left.run);
+                // a new pass: the bar of the deck starts from nothing again (the schedule, with the "Quên" just given, stays)
+                restartResults(deck.id);
                 setLeft(null);
               }}
             >

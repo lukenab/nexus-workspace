@@ -73,7 +73,7 @@ const strip = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g
 type Mode = { kind: "list" } | { kind: "edit"; value: string; fresh: boolean };
 
 /** ArrowUp/Down/Home/End move between the menu's buttons. */
-function onMenuKeys(e: KeyboardEvent<HTMLElement>) {
+export function onMenuKeys(e: KeyboardEvent<HTMLElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
   if ((e.target as HTMLElement).tagName === "INPUT" && (e.key === "Home" || e.key === "End")) return;
   const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-nav]")];

@@ -8,10 +8,12 @@ type SettingRowProps = {
   description: ReactNode;
   children: ReactNode;
   className?: string;
+  /** For a control that needs more than the usual 300px to stay on one line. */
+  controlClassName?: string;
 };
 
 /** Title + description on the left, control right-aligned. Rows are separated by the parent (divide-y). */
-export function SettingRow({ id, title, description, children, className }: SettingRowProps) {
+export function SettingRow({ id, title, description, children, className, controlClassName }: SettingRowProps) {
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5", className)}>
       <div className="min-w-0 flex-[1_1_200px]">
@@ -22,7 +24,7 @@ export function SettingRow({ id, title, description, children, className }: Sett
           {description}
         </div>
       </div>
-      <div className="flex min-w-0 flex-[0_1_300px] flex-wrap items-center justify-end gap-2">{children}</div>
+      <div className={cn("flex min-w-0 flex-[0_1_300px] flex-wrap items-center justify-end gap-2", controlClassName)}>{children}</div>
     </div>
   );
 }

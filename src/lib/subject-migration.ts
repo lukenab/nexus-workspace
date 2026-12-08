@@ -78,11 +78,11 @@ export function migrateLegacySubjects(data: LegacyData, makeId: () => string, no
   // The review history was keyed by subject name; it is keyed by id now ("" = none).
   const log: ReviewLog = {};
   for (const [day, bySubject] of Object.entries(data.log)) {
-    const next: Record<string, { n: number; right: number }> = {};
+    const next: Record<string, { n: number; right: number; fresh?: number }> = {};
     for (const [name, tally] of Object.entries(bySubject)) {
       const id = idFor(name) ?? "";
       const t = next[id] ?? { n: 0, right: 0 };
-      next[id] = { n: t.n + tally.n, right: t.right + tally.right };
+      next[id] = { n: t.n + tally.n, right: t.right + tally.right, ...((t.fresh ?? 0) + (tally.fresh ?? 0) > 0 ? { fresh: (t.fresh ?? 0) + (tally.fresh ?? 0) } : {}) };
     }
     log[day] = next;
   }
