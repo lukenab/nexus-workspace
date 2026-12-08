@@ -5,7 +5,7 @@ import { LimitInfo } from "@/components/learn/limit-info";
 import { NeglectBanner } from "@/components/learn/neglect-banner";
 import { Button } from "@/components/ui/button";
 import { LEARN_COPY, RECENT_DECKS } from "@/config/learn";
-import { estimateMinutes, inSubject, planDay, type DayLimits, type DoneToday } from "@/lib/learn";
+import { estimateMinutes, inSubject, pausedOn, planDay, type DayLimits, type DoneToday } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
@@ -30,8 +30,9 @@ export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, 
   const plan = planDay(decks, today, { subject, limits, done });
   const due = plan.queue.length;
   const inChosen = decks.filter((d) => inSubject(d.subjectId, subject));
+  // a deck whose review is paused is out of this page (it stays in Bộ thẻ, where it is resumed)
   const recent = inChosen
-    .filter((d) => d.lastAt > 0)
+    .filter((d) => d.lastAt > 0 && !pausedOn(d, today))
     .sort((a, b) => b.lastAt - a.lastAt)
     .slice(0, RECENT_DECKS);
 
