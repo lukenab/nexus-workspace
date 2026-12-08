@@ -93,7 +93,15 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={`Hành động với ${deck.title}`} align="end">
             <DropdownMenuItem onClick={() => onEdit(deck)}>{EDIT_COPY.editDeck}</DropdownMenuItem>
-            {paused ? <DropdownMenuItem onClick={() => resumeDeck(deck.id)}>{PAUSE_COPY.resume}</DropdownMenuItem> : <DropdownMenuItem onClick={() => setPausing(true)}>{PAUSE_COPY.action}</DropdownMenuItem>}
+            {paused ? (
+              <DropdownMenuItem title={PAUSE_COPY.resumeTip} onClick={() => resumeDeck(deck.id)}>
+                {PAUSE_COPY.resume}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem title={PAUSE_COPY.actionTip} onClick={() => setPausing(true)}>
+                {PAUSE_COPY.action}
+              </DropdownMenuItem>
+            )}
             {owner && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>

@@ -52,8 +52,11 @@ export const LEARN_SETTINGS_COPY = {
 
 /** "Tạm dừng ôn" of a deck: the menu items, the window that asks until when, and what the row says while it is on. */
 export const PAUSE_COPY = {
-  action: "Tạm dừng ôn…",
+  action: "Tạm dừng ôn",
+  /** The tooltips of the two items of the menu of a row. */
+  actionTip: "Ẩn bộ này khỏi các mục cần ôn và khỏi lượt ôn hôm nay. Tiến độ vẫn được giữ, bạn chọn tạm dừng đến khi nào.",
   resume: "Tiếp tục ôn",
+  resumeTip: "Đưa bộ này trở lại các mục cần ôn.",
   title: "Tạm dừng ôn",
   note: "Các mục của bộ này không còn tính là đến hạn và không vào lượt ôn hôm nay. Tiến độ vẫn được giữ nguyên.",
   untilLabel: "Tạm dừng đến khi nào?",
