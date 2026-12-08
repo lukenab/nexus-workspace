@@ -1,15 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { DeckRow } from "@/components/learn/deck-row";
+import { LimitInfo } from "@/components/learn/limit-info";
 import { NeglectBanner } from "@/components/learn/neglect-banner";
-import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ICONS } from "@/config/icons";
 import { LEARN_COPY, RECENT_DECKS } from "@/config/learn";
 import { estimateMinutes, inSubject, planDay, type DayLimits, type DoneToday } from "@/lib/learn";
-import { useUi } from "@/stores/ui-store";
 import type { Deck } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
@@ -31,7 +27,6 @@ type Props = {
 
 /** Ôn tập: how many items are due (for the subject chosen in the header), the button to begin, and the decks to carry on with (the latest few, and a link to all of them when there are more). */
 export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, onEdit, onSeeAll }: Props) {
-  const router = useRouter();
   const plan = planDay(decks, today, { subject, limits, done });
   const due = plan.queue.length;
   const inChosen = decks.filter((d) => inSubject(d.subjectId, subject));
@@ -48,27 +43,10 @@ export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, 
           <span className="lr-big" aria-live="polite">
             {due}
           </span>
-          <span className="text-base text-muted">{LEARN_COPY.dueUnit}</span>
-          {plan.waiting > 0 && (
-            <Popover>
-              <PopoverTrigger aria-label={LEARN_COPY.limitInfo.label} className="-ml-1 grid size-11 cursor-pointer place-items-center self-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink">
-                <Icon d={ICONS.info} size={18} strokeWidth={2} />
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-[min(300px,calc(100vw-32px))] gap-1 p-3">
-                <p className="m-0 text-sm leading-normal">{LEARN_COPY.limitInfo.text(limits, plan.waiting)}</p>
-                <button
-                  type="button"
-                  className="lr-ghost self-start"
-                  onClick={() => {
-                    useUi.getState().setSettingsTab("learn");
-                    router.push("/settings");
-                  }}
-                >
-                  {LEARN_COPY.limitInfo.change}
-                </button>
-              </PopoverContent>
-            </Popover>
-          )}
+          <span className="inline-flex items-center gap-1 text-base text-muted">
+            {LEARN_COPY.dueUnit}
+            {plan.waiting > 0 && <LimitInfo limits={limits} waiting={plan.waiting} />}
+          </span>
         </div>
         {due > 0 && <div className="text-sm font-semibold text-ink">{LEARN_COPY.split(plan.review, plan.fresh)}</div>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

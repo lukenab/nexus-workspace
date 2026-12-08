@@ -90,13 +90,14 @@ export const LEARN_COPY = {
   dueUnit: "mục hôm nay",
   /** Under the number of Ôn tập: how it is made up, and what was left for the next days. */
   split: (review: number, fresh: number) => [review > 0 && `${review} cần ôn`, fresh > 0 && `${fresh} mới`].filter(Boolean).join(" · "),
-  /** The "ⓘ" next to the number, shown when some of what is due waits for the next days: why, and where to change it. */
+  /** The "i" next to the number, shown when some of what is due waits for the next days: the limits of the day, how many wait, and where to change them. */
   limitInfo: {
     label: "Vì sao hôm nay chỉ có chừng này mục?",
-    text: (limits: { newPerDay: number; reviewPerDay: number }, waiting: number) => {
-      const caps = [limits.newPerDay > 0 && `${limits.newPerDay} mục mới`, limits.reviewPerDay > 0 && `${limits.reviewPerDay} mục ôn`].filter(Boolean).join(" và ");
-      return `Hôm nay hiện tối đa ${caps}. ${waiting} mục còn lại chờ các ngày sau.`;
-    },
+    title: "Giới hạn hôm nay",
+    newRow: "Mục mới",
+    reviewRow: "Mục ôn",
+    perDay: (n: number) => (n > 0 ? `${n} / ngày` : "Không giới hạn"),
+    waiting: (n: number) => `${n} mục chờ các ngày sau`,
     change: "Đổi giới hạn",
   },
   /** The offer for a deck that was left alone for a long time: a spread over the next days, a pause, or leave it. */

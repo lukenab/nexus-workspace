@@ -19,9 +19,11 @@ function PopoverContent({
   align = "start",
   side = "bottom",
   sideOffset = 6,
+  arrow = false,
   className,
+  children,
   ...props
-}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "align" | "side" | "sideOffset">) {
+}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "align" | "side" | "sideOffset"> & { /** A small arrow from the popup to its trigger. */ arrow?: boolean }) {
   return (
     <PopoverPrimitive.Portal>
       {/* Above the task dialog (z-40) so the same popover works inside it. */}
@@ -34,7 +36,15 @@ function PopoverContent({
             className,
           )}
           {...props}
-        />
+        >
+          {arrow && (
+            <PopoverPrimitive.Arrow
+              aria-hidden="true"
+              className="block size-3 rotate-45 border-card-line bg-menu data-[side=bottom]:-top-1.5 data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=top]:-bottom-1.5 data-[side=top]:border-r data-[side=top]:border-b"
+            />
+          )}
+          {children}
+        </PopoverPrimitive.Popup>
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );
