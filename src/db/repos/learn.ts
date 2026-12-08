@@ -54,8 +54,11 @@ export type DeckRecord = {
   lastAt: string | null;
   archivedAt: string | null;
   deletedAt: string | null;
+  /** "Tạm dừng ôn" and the last day of it ('YYYY-MM-DD', null = until resumed). */
+  paused: boolean;
+  pausedUntil: string | null;
 };
-export type DeckInput = { subjectId: string | null; title: string; kind: "cards" | "quiz"; items: ItemInput[]; lastAt?: string | null };
+export type DeckInput = { subjectId: string | null; title: string; kind: "cards" | "quiz"; items: ItemInput[]; lastAt?: string | null; paused?: boolean; pausedUntil?: string | null };
 
 const toItem = (r: typeof deckItems.$inferSelect): ItemRecord => ({
   id: r.id,
@@ -81,6 +84,8 @@ const toDeck = (d: typeof decks.$inferSelect, items: (typeof deckItems.$inferSel
   lastAt: d.lastAt ? d.lastAt.toISOString() : null,
   archivedAt: d.archivedAt ? d.archivedAt.toISOString() : null,
   deletedAt: d.deletedAt ? d.deletedAt.toISOString() : null,
+  paused: d.paused,
+  pausedUntil: d.paused ? d.pausedUntil : null,
 });
 
 /** A subject must be this person's (or none); anything else is "not found". */
@@ -142,7 +147,7 @@ export async function createDeck(db: Db, userId: string, input: DeckInput, opts:
       if (Number(count) >= MAX_DECKS) throw new InvalidError("title", "Bạn đã có quá nhiều bộ thẻ.");
       const [deck] = await tx
         .insert(decks)
-        .values({ ...(opts.id ? { id: opts.id } : {}), userId, subjectId: input.subjectId, title: input.title, kind: input.kind, lastAt: input.lastAt ? new Date(input.lastAt) : null })
+        .values({ ...(opts.id ? { id: opts.id } : {}), userId, subjectId: input.subjectId, title: input.title, kind: input.kind, lastAt: input.lastAt ? new Date(input.lastAt) : null, ...pauseColumns(input) })
         .returning();
       const items = input.items.length ? await tx.insert(deckItems).values(input.items.map((i, p) => itemRow(userId, deck.id, i, p))).returning() : [];
       return toDeck(deck, items);
@@ -153,7 +158,15 @@ export async function createDeck(db: Db, userId: string, input: DeckInput, opts:
   }
 }
 
-export type DeckPatch = { title?: string; subjectId?: string | null; lastAt?: string | null };
+export type DeckPatch = { title?: string; subjectId?: string | null; lastAt?: string | null; paused?: boolean; pausedUntil?: string | null };
+
+/** The pause as the columns hold it: the end day only means something while the deck is paused. */
+function pauseColumns(p: { paused?: boolean; pausedUntil?: string | null }): { paused?: boolean; pausedUntil?: string | null } {
+  if (p.paused === undefined && p.pausedUntil === undefined) return {};
+  if (p.paused === false) return { paused: false, pausedUntil: null };
+  if (p.pausedUntil && !isRealDay(p.pausedUntil)) throw new InvalidError("pausedUntil", "Ngày không hợp lệ.");
+  return { ...(p.paused !== undefined ? { paused: p.paused } : {}), ...(p.pausedUntil !== undefined ? { pausedUntil: p.pausedUntil } : {}) };
+}
 
 /** null when the deck is not this person's. */
 export async function updateDeck(db: Db, userId: string, id: string, patch: DeckPatch): Promise<DeckRecord | null> {
@@ -164,6 +177,7 @@ export async function updateDeck(db: Db, userId: string, id: string, patch: Deck
     if (patch.title !== undefined) set.title = patch.title;
     if (patch.subjectId !== undefined) set.subjectId = patch.subjectId;
     if (patch.lastAt !== undefined) set.lastAt = patch.lastAt ? new Date(patch.lastAt) : null;
+    Object.assign(set, pauseColumns(patch));
     const [row] = await tx.update(decks).set(set).where(and(eq(decks.id, id), eq(decks.userId, userId), live(decks))).returning();
     if (!row) return null;
     const items = await tx.select().from(deckItems).where(and(eq(deckItems.userId, userId), eq(deckItems.deckId, id))).orderBy(asc(deckItems.position), asc(deckItems.id));

@@ -206,6 +206,16 @@ describe("sending changes", () => {
     expect(api.deleteItemRemote).toHaveBeenCalledTimes(1);
     expect(useUi.getState().toast).toBeNull();
   });
+  it("sends a pause, and a resume, as a change of the deck", async () => {
+    await connected([serverDeck("a")]);
+    useLearn.getState().pauseDeck("a", "2026-12-20");
+    await advance(700);
+    expect(api.patchDeckRemote).toHaveBeenCalledWith("a", { paused: true, pausedUntil: "2026-12-20" });
+    useLearn.getState().resumeDeck("a");
+    await advance(700);
+    expect(api.patchDeckRemote).toHaveBeenLastCalledWith("a", { paused: false, pausedUntil: null });
+    expect(useLearn.getState().decks[0].paused).toBeUndefined();
+  });
   it("sends a grade as the item's new place in the spaced repetition, the numbers of the day, and 'last studied'", async () => {
     await connected([serverDeck("a")]);
     useLearn.getState().grade("a", "a-1", 2, true, TODAY);

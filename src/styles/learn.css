@@ -241,6 +241,13 @@
 .lr-row:hover + .lr-row::before {
   opacity: 0;
 }
+/* a deck whose review is paused: its name goes quiet and the bar fades; the texts keep their contrast, the buttons stay as they are */
+.lr-row--paused .lr-name {
+  color: var(--muted);
+}
+.lr-row--paused .lr-prog {
+  opacity: 0.5;
+}
 .lr-row--doc {
   grid-template-columns: 52px minmax(0, 1fr) auto;
 }

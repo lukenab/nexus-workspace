@@ -37,6 +37,26 @@ export const MASTERED_DAYS = 7;
 export const SECONDS_PER_ITEM = 25;
 /** "Tiếp tục học": how many recent decks; the rest are one click away ("Xem tất cả"). */
 export const RECENT_DECKS = 5;
+
+/** "Tạm dừng ôn" of a deck: the menu items, the window that asks until when, and what the row says while it is on. */
+export const PAUSE_COPY = {
+  action: "Tạm dừng ôn…",
+  resume: "Tiếp tục ôn",
+  title: "Tạm dừng ôn",
+  note: "Các mục của bộ này không còn tính là đến hạn và không vào lượt ôn hôm nay. Tiến độ vẫn được giữ nguyên.",
+  untilLabel: "Tạm dừng đến khi nào?",
+  options: [
+    { id: "forever", label: "Đến khi tôi bật lại", days: null },
+    { id: "week", label: "1 tuần", days: 7 },
+    { id: "twoWeeks", label: "2 tuần", days: 14 },
+    { id: "month", label: "1 tháng", days: 30 },
+  ],
+  pickDay: "Chọn ngày…",
+  confirm: "Tạm dừng",
+  cancel: "Hủy",
+  /** The row: "Tạm dừng", or "Tạm dừng đến 20/12" for one with a last day (`ymd` is 'YYYY-MM-DD'). */
+  state: (ymd: string | null) => (ymd ? `Tạm dừng đến ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "Tạm dừng"),
+} as const;
 /** Days of review history kept. */
 export const LOG_KEEP_DAYS = 60;
 /** Days shown in the chart and in the 7-day statistics. */

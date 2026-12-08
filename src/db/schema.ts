@@ -324,6 +324,10 @@ export const decks = pgTable(
     lastAt: timestamp("last_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** "Tạm dừng ôn": the deck's items do not count as due (and are left out of today's round) while this is on; the progress is kept. */
+    paused: boolean("paused").notNull().default(false),
+    /** The last day it stays paused ('YYYY-MM-DD'); null = until the person resumes it. */
+    pausedUntil: date("paused_until", { mode: "string" }),
     createdAt: at("created_at"),
     updatedAt: at("updated_at"),
   },

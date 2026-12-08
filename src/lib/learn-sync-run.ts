@@ -81,6 +81,8 @@ function plan(): Step[] {
         const next = { ...before };
         if (fields.title !== undefined) next.title = fields.title;
         if (fields.subjectId !== undefined) next.subjectId = fields.subjectId;
+        if (fields.paused !== undefined) next.paused = fields.paused;
+        if (fields.pausedUntil !== undefined) next.pausedUntil = fields.pausedUntil;
         if (fields.lastAt !== undefined) next.lastAt = fields.lastAt ? Date.parse(fields.lastAt) : 0;
         known.set(id, next);
       },

@@ -34,6 +34,8 @@ export const createDeckBody = z.object({
   id: z.uuid().optional(),
   ...deckFields,
   lastAt: iso.nullable().optional(),
+  paused: z.boolean().optional(),
+  pausedUntil: day.nullable().optional(),
   items: z.array(item).max(500).default([]),
 });
 
@@ -46,7 +48,7 @@ export const patchItemBody = z
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
 export const patchDeckBody = z
-  .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional() })
+  .object({ title: deckFields.title.optional(), subjectId: deckFields.subjectId.optional(), lastAt: iso.nullable().optional(), paused: z.boolean().optional(), pausedUntil: day.nullable().optional() })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
 export const itemStateBody = z.object({ ease: itemFields.ease, ivl: itemFields.ivl, dueDate: itemFields.dueDate, res: itemFields.res });

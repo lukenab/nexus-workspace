@@ -240,6 +240,26 @@ describe("change", () => {
     expect((await restartRoute(req("POST"), ctx(uuid()))).status).toBe(404);
     expect((await restartRoute(req("POST"), ctx("nope"))).status).toBe(404);
   });
+  it("pauses a deck, with or without a last day, and resumes it; a pause is the deck's own and another person cannot make one", async () => {
+    const deck = await make(A);
+    expect(deck).toMatchObject({ paused: false, pausedUntil: null });
+    const patch = async (who: string, body: unknown, id = deck.id) => {
+      as(who);
+      return PATCH(req("PATCH", body), ctx(id));
+    };
+    expect((await json(await patch(A, { paused: true, pausedUntil: "2026-12-20" }))).deck).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect((await json(await patch(A, { pausedUntil: "2026-12-25" }))).deck).toMatchObject({ paused: true, pausedUntil: "2026-12-25" });
+    expect((await json(await patch(A, { pausedUntil: null }))).deck).toMatchObject({ paused: true, pausedUntil: null });
+    expect((await listAll(A)).find((d) => d.id === deck.id)).toMatchObject({ paused: true, pausedUntil: null });
+    expect((await patch(A, { paused: true, pausedUntil: "2026-02-30" })).status).toBe(422);
+    expect((await patch(B, { paused: false })).status).toBe(404);
+    expect((await json(await patch(A, { paused: true, pausedUntil: "2026-12-20" }))).deck.pausedUntil).toBe("2026-12-20");
+    expect((await json(await patch(A, { paused: false }))).deck).toMatchObject({ paused: false, pausedUntil: null });
+  });
+  it("makes a deck that is already paused (a deck made on another device)", async () => {
+    const made = await make(A, { paused: true, pausedUntil: "2026-12-20" });
+    expect(made).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+  });
   it("deletes a deck and its items for good", async () => {
     const deck = await make(A);
     as(A);

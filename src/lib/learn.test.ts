@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ALL_SUBJECTS } from "@/config/learn";
 import {
   addReview,
   buildChoices,
@@ -15,6 +16,7 @@ import {
   lastStudiedText,
   baseName,
   buildQueue,
+  pausedOn,
   gradeItem,
   intervalText,
   learnDay,
@@ -323,5 +325,35 @@ describe("the pass of a deck (resultOf, resultCounts, restartPass)", () => {
     expect(after.map(({ ivl, ease, dueDay }) => [ivl, ease, dueDay])).toEqual([[9, 2.7, TODAY + 9], [0, 2.3, TODAY]]);
     expect(resultCounts(deckOf(after))).toEqual({ right: 0, wrong: 0, fresh: 2 });
     expect(items[0].res).toBe(1);
+  });
+});
+
+describe("Tạm dừng ôn (a paused deck)", () => {
+  const deckOf = (over: Partial<Deck> = {}): Deck => ({ id: "d", subjectId: null, title: "T", kind: "cards", lastAt: 0, items: [item({ id: "1", ivl: 2, dueDay: TODAY - 3 }), item({ id: "2", ivl: 0, ease: 2.5, dueDay: TODAY })], ...over });
+  it("is paused until it is resumed, or through the last day it names (that day included)", () => {
+    expect(pausedOn(deckOf(), TODAY)).toBe(false);
+    expect(pausedOn(deckOf({ paused: true }), TODAY + 400)).toBe(true);
+    expect(pausedOn(deckOf({ paused: true, pausedUntil: null }), TODAY)).toBe(true);
+    const until = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
+    expect(pausedOn(deckOf({ paused: true, pausedUntil: until(TODAY + 2) }), TODAY + 2)).toBe(true);
+    expect(pausedOn(deckOf({ paused: true, pausedUntil: until(TODAY + 2) }), TODAY + 3)).toBe(false);
+  });
+  it("a paused deck has nothing due, and is left out of the round of the day", () => {
+    const plain = deckOf();
+    const paused = deckOf({ id: "p", paused: true });
+    expect(dueIn(plain, TODAY)).toBe(2);
+    expect(dueIn(paused, TODAY)).toBe(0);
+    expect(reviewDueIn(paused, TODAY)).toBe(0);
+    expect(buildQueue([plain, paused], TODAY, { subject: ALL_SUBJECTS }).map((e) => e.deckId)).toEqual(["d", "d"]);
+  });
+  it("can still be studied by name, and its schedule is not touched", () => {
+    const paused = deckOf({ id: "p", paused: true });
+    expect(buildQueue([paused], TODAY, { subject: ALL_SUBJECTS, deckId: "p", all: true })).toHaveLength(2);
+    expect(buildQueue([paused], TODAY, { subject: ALL_SUBJECTS, deckId: "p" })).toHaveLength(2);
+    expect(paused.items[0]).toMatchObject({ ivl: 2, dueDay: TODAY - 3 });
+  });
+  it("counts again once the pause is over", () => {
+    const until = new Date((TODAY - 1) * 86_400_000).toISOString().slice(0, 10);
+    expect(dueIn(deckOf({ paused: true, pausedUntil: until }), TODAY)).toBe(2);
   });
 });

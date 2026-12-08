@@ -50,6 +50,7 @@ export const deckFromServer = (s: ServerDeck): Deck => ({
   lastAt: s.lastAt ? Date.parse(s.lastAt) : 0,
   archivedAt: s.archivedAt,
   deletedAt: s.deletedAt,
+  ...(s.paused ? { paused: true, pausedUntil: s.pausedUntil ?? null } : {}),
 });
 
 export const docFromServer = (s: ServerDoc): LearnDoc => ({ id: s.id, name: s.name, subjectId: s.subjectId, ext: s.ext, addedAt: Date.parse(s.createdAt), hasFile: s.hasFile, size: s.sizeBytes });
@@ -62,11 +63,12 @@ export const deckToServer = (d: Deck) => ({
   kind: d.kind,
   lastAt: d.lastAt > 0 ? new Date(d.lastAt).toISOString() : null,
   items: d.items.map(itemToServer),
+  ...(d.paused ? { paused: true, pausedUntil: d.pausedUntil ?? null } : {}),
 });
 
 /** The parts of a deck that are changed with a patch (the items go one at a time). */
-export const deckFieldsOf = (d: Deck) => ({ subjectId: d.subjectId, title: d.title });
-const DECK_FIELD_KEYS = ["subjectId", "title"] as const;
+export const deckFieldsOf = (d: Deck) => ({ subjectId: d.subjectId, title: d.title, paused: d.paused === true, pausedUntil: d.paused ? (d.pausedUntil ?? null) : null });
+const DECK_FIELD_KEYS = ["subjectId", "title", "paused", "pausedUntil"] as const;
 
 /** "Last studied" changes with every answer: it is only sent when it moved by more than this (the order of "Tiếp tục học" does not need seconds). */
 const LAST_AT_SLACK_MS = 5 * 60_000;

@@ -18,6 +18,15 @@ export function weekdayLabel(day: number): string {
 }
 
 export const isDue = (item: LearnItem, today: number) => item.dueDay <= today;
+
+/** A date 'YYYY-MM-DD' as a day number (see `learnDay`). */
+const dateDay = (date: string): number => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+/** Is the deck paused ("Tạm dừng ôn") on `today`: switched on, and its last day (when it has one) has not gone by. Nothing is lost by it: the schedule of its items stays as it is. */
+export function pausedOn(deck: Deck, today: number): boolean {
+  if (!deck.paused) return false;
+  return !deck.pausedUntil || today <= dateDay(deck.pausedUntil);
+}
 export const isMastered = (item: LearnItem) => item.ivl >= MASTERED_DAYS;
 
 /** The interval (days) an item would get for a grade. 0 = again today. */
@@ -52,11 +61,12 @@ export function intervalText(days: number): string {
   return `${Math.round(days / 30)} tháng`;
 }
 
-export const dueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today)).length;
+/** How many items of a deck are due today; a paused deck has none. */
+export const dueIn = (deck: Deck, today: number) => (pausedOn(deck, today) ? 0 : deck.items.filter((i) => isDue(i, today)).length);
 /** Never answered yet: still where a new item starts (any answer moves the ease or the interval). */
 export const isNew = (item: LearnItem) => item.ivl === 0 && item.ease === START_EASE;
 /** Items due that were seen before: what "Ôn" is about. A deck that only has new items is learnt ("Học"), not reviewed. */
-export const reviewDueIn = (deck: Deck, today: number) => deck.items.filter((i) => isDue(i, today) && !isNew(i)).length;
+export const reviewDueIn = (deck: Deck, today: number) => (pausedOn(deck, today) ? 0 : deck.items.filter((i) => isDue(i, today) && !isNew(i)).length);
 export const masteredIn = (deck: Deck) => deck.items.filter(isMastered).length;
 /**
  * Where an item stands in the pass the bar shows: what was recorded (`res`), and for an item that has none (made before it was kept) what its schedule says: never answered is 0,
@@ -87,11 +97,11 @@ export const inSubject = (subjectId: string | null, wanted: string) => wanted ==
 
 export type QueueEntry = { deckId: string; itemId: string };
 
-/** The items to go through: the due ones, or every item of one deck when it is studied ahead of time. */
+/** The items to go through: the due ones of the decks that are not paused, or every item of one deck when it is studied ahead of time (a paused deck can still be studied by name). */
 export function buildQueue(decks: Deck[], today: number, opts: { subject: string; deckId?: string; all?: boolean }): QueueEntry[] {
   const out: QueueEntry[] = [];
   for (const deck of decks) {
-    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subjectId, opts.subject)) continue;
+    if (opts.deckId ? deck.id !== opts.deckId : !inSubject(deck.subjectId, opts.subject) || pausedOn(deck, today)) continue;
     for (const item of deck.items) {
       if (opts.all || isDue(item, today)) out.push({ deckId: deck.id, itemId: item.id });
     }

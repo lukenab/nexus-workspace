@@ -27,6 +27,10 @@ type LearnActions = {
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   /** "Bắt đầu lại": a new pass through the deck, so the bar of its row starts from nothing again. The schedule of its items is kept. */
   restartResults: (deckId: string) => void;
+  /** "Tạm dừng ôn": the deck's items stop counting as due, until the day given ('YYYY-MM-DD') or, with null, until it is resumed. The progress is kept. */
+  pauseDeck: (deckId: string, until: string | null) => void;
+  /** "Tiếp tục ôn": the deck counts as due again. */
+  resumeDeck: (deckId: string) => void;
   addDeck: (deck: Deck) => void;
   /** The editor saved a deck: its name, its subject and its items (each keeps its place in the schedule; the sync sends what changed). */
   saveDeck: (id: string, patch: { title: string; subjectId: string | null; items: LearnItem[] }) => void;
@@ -81,6 +85,17 @@ export const useLearn = create<LearnState & LearnActions>()(
         }),
 
       restartResults: (deckId) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: restartPass(d.items) } : d)) })),
+      pauseDeck: (deckId, until) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, paused: true, pausedUntil: until } : d)) })),
+      resumeDeck: (deckId) =>
+        set((s) => ({
+          decks: s.decks.map((d) => {
+            if (d.id !== deckId) return d;
+            const { paused: _p, pausedUntil: _u, ...rest } = d;
+            void _p;
+            void _u;
+            return rest;
+          }),
+        })),
       addDeck: (deck) => set((s) => ({ decks: [deck, ...s.decks] })),
       saveDeck: (id, patch) => set((s) => ({ decks: s.decks.map((d) => (d.id === id ? { ...d, ...patch } : d)) })),
       addDoc: (doc) => set((s) => ({ docs: [doc, ...s.docs] })),

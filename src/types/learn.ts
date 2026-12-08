@@ -44,6 +44,10 @@ export type Deck = {
   archivedAt?: string | null;
   /** "Xóa vĩnh viễn": hidden at once, wiped for good after 24 hours so that "Hoàn tác" has time. ISO time. */
   deletedAt?: string | null;
+  /** "Tạm dừng ôn": its items do not count as due while it is on (see `pausedOn`); the progress is kept. */
+  paused?: boolean;
+  /** The last day of the pause ('YYYY-MM-DD'); null or absent = until it is resumed. */
+  pausedUntil?: string | null;
 };
 
 export type LearnDoc = {

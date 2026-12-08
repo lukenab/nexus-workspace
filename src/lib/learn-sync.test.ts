@@ -121,6 +121,27 @@ describe("what to send to the server", () => {
   });
 });
 
+describe("Tạm dừng ôn travels with the deck", () => {
+  const paused = (over: Partial<Deck> = {}) => deck("a", { paused: true, pausedUntil: "2026-12-20", ...over });
+  it("is read from the server and goes back, and the keys are left out for a deck that is not paused", () => {
+    const server: ServerDeck = { id: "a", subjectId: null, title: "a", kind: "cards", lastAt: null, archivedAt: null, deletedAt: null, items: [], paused: true, pausedUntil: "2026-12-20" };
+    expect(deckFromServer(server)).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect("paused" in deckFromServer({ ...server, paused: false, pausedUntil: null })).toBe(false);
+    expect(deckToServer(paused())).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect("paused" in deckToServer(deck("a"))).toBe(false);
+  });
+  it("sends a pause, a change of its day, and a resume, each as a change of the deck", () => {
+    expect(diffDecks(known(deck("a")), [paused()]).patch).toEqual([{ id: "a", fields: { paused: true, pausedUntil: "2026-12-20" } }]);
+    expect(diffDecks(known(paused()), [paused({ pausedUntil: "2026-12-25" })]).patch).toEqual([{ id: "a", fields: { pausedUntil: "2026-12-25" } }]);
+    expect(diffDecks(known(paused()), [deck("a")]).patch).toEqual([{ id: "a", fields: { paused: false, pausedUntil: null } }]);
+    expect(isEmptyDeckOps(diffDecks(known(paused()), [paused()]))).toBe(true);
+  });
+  it("is kept by the merge when the person paused here, and taken from the server where the person did nothing", () => {
+    expect(mergeDecks(known(deck("a")), [paused()], [deck("a")])[0]).toMatchObject({ paused: true, pausedUntil: "2026-12-20" });
+    expect(mergeDecks(known(deck("a")), [deck("a")], [paused()])[0]).toMatchObject({ paused: true });
+  });
+});
+
 describe("a new pass through a deck (Bắt đầu lại)", () => {
   const withRes = (d: Deck, res: (0 | 1 | 2 | undefined)[]): Deck => ({ ...d, items: d.items.map((i, k) => (res[k] === undefined ? i : { ...i, res: res[k] })) });
   const three = (res: (0 | 1 | 2 | undefined)[]) => withRes(deck("a", { items: [item("a-1", { ivl: 2 }), item("a-2", { ivl: 5 }), item("a-3")] }), res);

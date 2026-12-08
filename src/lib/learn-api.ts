@@ -13,6 +13,9 @@ export type ServerDeck = {
   lastAt: string | null;
   archivedAt: string | null;
   deletedAt: string | null;
+  /** "Tạm dừng ôn" and its last day; absent when the deck is not paused. */
+  paused?: boolean;
+  pausedUntil?: string | null;
 };
 export type ServerDoc = {
   id: string;
@@ -26,7 +29,7 @@ export type ServerDoc = {
 };
 export type ServerTally = { day: string; subjectId: string | null; n: number; right: number };
 export type ItemState = { ease: number; ivl: number; dueDate: string; res?: 0 | 1 | 2 };
-export type DeckFields = { subjectId: string | null; title: string };
+export type DeckFields = { subjectId: string | null; title: string; paused: boolean; pausedUntil: string | null };
 
 export const fetchAllDecks = async () => (await apiFetch<{ decks: ServerDeck[] }>("/api/decks?scope=all")).decks;
 export const fetchDocuments = async () => (await apiFetch<{ documents: ServerDoc[] }>("/api/documents")).documents;
