@@ -90,7 +90,15 @@ export const LEARN_COPY = {
   dueUnit: "mục hôm nay",
   /** Under the number of Ôn tập: how it is made up, and what was left for the next days. */
   split: (review: number, fresh: number) => [review > 0 && `${review} cần ôn`, fresh > 0 && `${fresh} mới`].filter(Boolean).join(" · "),
-  waiting: (n: number) => `${n} mục còn lại chờ các ngày sau.`,
+  /** The "ⓘ" next to the number, shown when some of what is due waits for the next days: why, and where to change it. */
+  limitInfo: {
+    label: "Vì sao hôm nay chỉ có chừng này mục?",
+    text: (limits: { newPerDay: number; reviewPerDay: number }, waiting: number) => {
+      const caps = [limits.newPerDay > 0 && `${limits.newPerDay} mục mới`, limits.reviewPerDay > 0 && `${limits.reviewPerDay} mục ôn`].filter(Boolean).join(" và ");
+      return `Hôm nay hiện tối đa ${caps}. ${waiting} mục còn lại chờ các ngày sau.`;
+    },
+    change: "Đổi giới hạn",
+  },
   /** The offer for a deck that was left alone for a long time: a spread over the next days, a pause, or leave it. */
   neglect: {
     label: "Bộ thẻ trễ lâu",
@@ -102,7 +110,6 @@ export const LEARN_COPY = {
     spreadDone: (n: number) => `Đã rải ${n} mục ra 7 ngày tới.`,
   },
   limitDone: "Hôm nay bạn đã ôn đủ số mục. Muốn ôn thêm, bấm Ôn hoặc Học ở từng bộ thẻ.",
-  limitLink: "Đổi giới hạn mỗi ngày",
   start: "Bắt đầu ôn",
   allDone: "Đã ôn xong",
   nothingDue: "Hôm nay không còn mục nào đến hạn.",

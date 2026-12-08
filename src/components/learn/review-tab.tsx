@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { DeckRow } from "@/components/learn/deck-row";
 import { NeglectBanner } from "@/components/learn/neglect-banner";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ICONS } from "@/config/icons";
 import { LEARN_COPY, RECENT_DECKS } from "@/config/learn";
 import { estimateMinutes, inSubject, planDay, type DayLimits, type DoneToday } from "@/lib/learn";
 import { useUi } from "@/stores/ui-store";
@@ -46,6 +49,26 @@ export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, 
             {due}
           </span>
           <span className="text-base text-muted">{LEARN_COPY.dueUnit}</span>
+          {plan.waiting > 0 && (
+            <Popover>
+              <PopoverTrigger aria-label={LEARN_COPY.limitInfo.label} className="-ml-1 grid size-11 cursor-pointer place-items-center self-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-hover hover:text-ink">
+                <Icon d={ICONS.info} size={18} strokeWidth={2} />
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[min(300px,calc(100vw-32px))] gap-1 p-3">
+                <p className="m-0 text-sm leading-normal">{LEARN_COPY.limitInfo.text(limits, plan.waiting)}</p>
+                <button
+                  type="button"
+                  className="lr-ghost self-start"
+                  onClick={() => {
+                    useUi.getState().setSettingsTab("learn");
+                    router.push("/settings");
+                  }}
+                >
+                  {LEARN_COPY.limitInfo.change}
+                </button>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
         {due > 0 && <div className="text-sm font-semibold text-ink">{LEARN_COPY.split(plan.review, plan.fresh)}</div>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -54,18 +77,6 @@ export function ReviewTab({ decks, today, byId, subject, limits, done, onStart, 
           </Button>
           <span className="text-sm text-muted">{due === 0 ? (plan.waiting > 0 ? LEARN_COPY.limitDone : LEARN_COPY.nothingDue) : LEARN_COPY.minutes(estimateMinutes(due))}</span>
         </div>
-        {plan.waiting > 0 && (
-          <p className="m-0 text-sm text-muted">
-            {LEARN_COPY.waiting(plan.waiting)}{" "}
-            <button type="button" className="lr-link" onClick={() => {
-                useUi.getState().setSettingsTab("learn");
-                router.push("/settings");
-              }}
-            >
-              {LEARN_COPY.limitLink}
-            </button>
-          </p>
-        )}
       </div>
 
       <NeglectBanner decks={decks} today={today} />

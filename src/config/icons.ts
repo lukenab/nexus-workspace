@@ -12,6 +12,7 @@ export const ICONS = {
   check: "M5 12l5 5 9-10",
   chevron: "M6 9l6 6 6-6",
   chevronUp: "M6 15l6-6 6 6",
+  info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 16v-5M12 8h.01",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
