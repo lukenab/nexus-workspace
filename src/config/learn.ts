@@ -63,7 +63,6 @@ export const LEARN_COPY = {
     right: (n: number) => `${n} đúng`,
     wrong: (n: number) => `${n} sai`,
     fresh: (n: number) => `${n} mục chưa làm`,
-    done: (done: number, total: number) => `${done}/${total}`,
     empty: "Chưa có mục",
     label: (title: string) => `Tiến độ ${title}`,
     text: (r: number, w: number, f: number, total: number) => `${r} đúng, ${w} sai, ${f} chưa làm, trên ${total} mục`,

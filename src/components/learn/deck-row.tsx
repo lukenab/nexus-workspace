@@ -74,7 +74,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           </button>
         </div>
       ) : (
-      <div className="flex items-center">
+      <div className="flex items-center justify-end">
         <button type="button" className="lr-ghost" aria-label={`${verb} ${deck.title}`} onClick={() => onStart(deck, review)}>
           {verb}
         </button>

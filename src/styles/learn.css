@@ -215,7 +215,7 @@
 .lr-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 140px auto;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 140px 112px;
   align-items: center;
   gap: 4px 14px;
   min-height: 60px;
@@ -296,6 +296,8 @@
 }
 .lr-bar--stack {
   display: flex;
+  height: 8px;
+  border-radius: 4px;
 }
 .lr-bar--stack > i {
   flex: none;
@@ -311,6 +313,9 @@
   gap: 5px;
 }
 .lr-prog-text {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
   overflow: hidden;
   font-size: 12px;
   line-height: 1.2;
@@ -318,6 +323,25 @@
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* each count has a dot of the colour of its part of the bar, so the numbers read as the key of the bar */
+.lr-prog-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.lr-prog-key::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lr-prog-key[data-result="wrong"]::before {
+  background: var(--danger);
 }
 .lr-tag {
   display: inline-grid;
@@ -377,7 +401,7 @@
 }
 @container (max-width: 620px) {
   .lr-row:not(.lr-row--doc):not(.lr-row--subj) {
-    grid-template-columns: minmax(0, 1fr) 140px auto;
+    grid-template-columns: minmax(0, 1fr) 140px 112px;
   }
   .lr-meta {
     display: none;
