@@ -27,12 +27,14 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   const isRelax = useCurrentPage() === "relax";
   const hydrated = usePersistedHydrated();
   const [hidden, setHidden] = useState(false);
-  const [swap, setSwap] = useState<{ name: SceneName; markup: string } | null>(null);
+  // The chosen scene fetched (markup) or not reachable (markup null).
+  const [swap, setSwap] = useState<{ name: SceneName; markup: string | null } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   // The settings are restored from localStorage after the page is hydrated: until then the page's own scene is the answer.
   const wanted: SceneName = locked || !hydrated ? scene : chosen;
-  const swapped = swap !== null && swap.name === wanted && wanted !== scene;
+  const swapped = swap !== null && swap.name === wanted && swap.markup !== null && wanted !== scene;
+  const unreachable = swap !== null && swap.name === wanted && swap.markup === null && wanted !== scene;
   const shown: SceneName = swapped ? wanted : scene;
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
     let alive = true;
     loadSceneMarkup(wanted).then(
       (markup) => alive && setSwap({ name: wanted, markup }),
-      () => undefined, // not reachable: the scene in the page stays
+      () => alive && setSwap({ name: wanted, markup: null }), // not reachable: the scene in the page is shown after all
     );
     return () => {
       alive = false;
@@ -58,8 +60,9 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   useEffect(() => {
     if (locked || !hydrated) return;
     writeSceneCookie(chosen);
-    if (shown === chosen) document.documentElement.setAttribute("data-scene", chosen);
-  }, [locked, hydrated, chosen, shown]);
+    // (a scene that could not be fetched leaves the one in the page on screen: the stylesheet must not keep it hidden)
+    if (shown === chosen || unreachable) document.documentElement.setAttribute("data-scene", shown);
+  }, [locked, hydrated, chosen, shown, unreachable]);
 
   // The scene is 1600x900 and anchored to the bottom. On screens wider than 16:9, "slice" would crop the sky and cut off the top of the skyline,
   // so the viewBox is moved down instead and the river crops (lib/scene-fit.ts has the numbers, one set for each scene).
@@ -88,7 +91,7 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
       data-scene-locked={locked ? "" : undefined}
       className={cn("nx-scene", `nx-lv${fixedLevel ?? effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
     >
-      {swapped ? <div key={shown} className="contents" dangerouslySetInnerHTML={{ __html: swap.markup }} /> : children}
+      {swapped ? <div key={shown} className="contents" dangerouslySetInnerHTML={{ __html: swap.markup! }} /> : children}
     </div>
   );
 }
