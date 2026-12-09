@@ -16,3 +16,6 @@ export const isSceneName = (value: unknown): value is SceneName => SCENE_NAMES.i
 
 /** A saved or sent value as a scene name: anything that is not one is the default. */
 export const sceneOf = (value: unknown): SceneName => (isSceneName(value) ? value : DEFAULT_SCENE);
+
+/** The picture of a scene that Cài đặt shows (public/scenes, 640×360, made by scripts/scene-thumbs.mjs from the real scene): its day or its night version. */
+export const sceneThumb = (scene: SceneName, night: boolean): string => `/scenes/${scene}-${night ? "night" : "day"}.webp`;
