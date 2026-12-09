@@ -8,16 +8,21 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { LEVEL_DESCRIPTIONS, LEVEL_LABELS } from "@/config/motion";
 import { THEME_OPTIONS } from "@/config/options";
+import { SCENE_LABELS, SCENE_NAMES } from "@/config/scenes";
 import { useSettings } from "@/stores/settings-store";
 
 export function AppearanceTab() {
-  const { themeMode, veil, blur, level, calmAtWork, mobileMotion, set } = useSettings();
+  const { themeMode, scene, veil, blur, level, calmAtWork, mobileMotion, set } = useSettings();
   const veilPct = Math.round(veil * 100);
 
   return (
     <>
-      <ScenePreview />
+      <ScenePreview scene={scene} />
       <div className={settingRowsClass}>
+        <SettingRow id="nx-r-scene" title="Cảnh nền" description="Mỗi cảnh có bản sáng và tối.">
+          <Segmented labelledBy="nx-r-scene" value={scene} options={SCENE_NAMES.map((id) => ({ id, label: SCENE_LABELS[id] }))} onChange={(v) => set("scene", v)} />
+        </SettingRow>
+
         <SettingRow id="nx-r-theme" title="Chủ đề" description="Tự động: giao diện tối từ 18:00 đến 6:00.">
           <Segmented labelledBy="nx-r-theme" value={themeMode} options={THEME_OPTIONS} onChange={(v) => set("themeMode", v)} />
         </SettingRow>
@@ -50,7 +55,7 @@ export function AppearanceTab() {
           <SettingValue>{blur} px</SettingValue>
         </SettingRow>
 
-        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={LEVEL_DESCRIPTIONS[level]}>
+        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={LEVEL_DESCRIPTIONS[scene][level]}>
           <MotionLevelSlider labelledBy="nx-r-lv" className="w-auto min-w-[120px] flex-auto" />
           <SettingValue>{LEVEL_LABELS[level]}</SettingValue>
         </SettingRow>

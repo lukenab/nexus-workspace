@@ -8,6 +8,7 @@ import { useSettings } from "@/stores/settings-store";
 
 export function MotionPanel() {
   const level = useSettings((s) => s.level);
+  const scene = useSettings((s) => s.scene);
   const calmAtWork = useSettings((s) => s.calmAtWork);
   const mobileMotion = useSettings((s) => s.mobileMotion);
   const setSetting = useSettings((s) => s.set);
@@ -26,7 +27,7 @@ export function MotionPanel() {
           <span key={l}>{l}</span>
         ))}
       </div>
-      <p className="m-0 text-sm leading-normal text-muted">{LEVEL_DESCRIPTIONS[level]}</p>
+      <p className="m-0 text-sm leading-normal text-muted">{LEVEL_DESCRIPTIONS[scene][level]}</p>
       <Switch
         checked={calmAtWork}
         onCheckedChange={(v) => setSetting("calmAtWork", v)}

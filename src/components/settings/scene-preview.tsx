@@ -1,7 +1,9 @@
-/** Miniature scene that follows the theme, veil and blur (blur shown at 1/3 scale). */
-export function ScenePreview() {
+import type { SceneName } from "@/types/nexus";
+
+/** Miniature scene that follows the scene chosen, the theme, veil and blur (blur shown at 1/3 scale). The colours are in tokens.css (Sài Gòn) and styles/scene-switch.css (Hồ Gươm). */
+export function ScenePreview({ scene }: { scene: SceneName }) {
   return (
-    <div aria-hidden="true" className="relative mb-1.5 h-[120px] overflow-hidden rounded-card bg-(image:--preview-sky)">
+    <div aria-hidden="true" data-scene={scene} className="nx-preview relative mb-1.5 h-[120px] overflow-hidden rounded-card bg-(image:--preview-sky)">
       <div className="absolute inset-0 blur-[calc(var(--scene-blur)/3)]">
         <span className="absolute top-5 right-[12%] size-[26px] rounded-full bg-(--preview-orb)" />
         <span className="absolute bottom-3.5 left-[14%] h-[72px] w-4 bg-(--preview-city)" />
