@@ -10,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { LEVEL_LABELS } from "@/config/motion";
 import { THEME_OPTIONS } from "@/config/options";
+import { cn } from "@/lib/utils";
 import { loadSceneMarkup, preloadScenes } from "@/lib/scene-client";
 import { withTransition } from "@/lib/scene-transition";
 import { useSettings } from "@/stores/settings-store";
@@ -74,17 +75,23 @@ export function AppearanceTab() {
           <SettingValue>{blur} px</SettingValue>
         </SettingRow>
 
-        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={<MotionLevelDescription scene={scene} level={level} />} controlClassName="flex-[0_1_380px]">
-          {/* the five steps are named under the slider, as on Relax */}
-          <div className="flex min-w-[120px] flex-auto flex-col gap-1.5">
+        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={<MotionLevelDescription scene={scene} level={level} />}>
+          {/* The same two columns as the sliders above (the slider, then 74px for what it says), with the five steps named under the slider as on Relax; the one in use is in bold
+              (each name keeps the room of its bold form, so none of them moves). */}
+          <div className="grid w-full grid-cols-[minmax(120px,1fr)_74px] items-center gap-x-2 gap-y-1.5">
             <MotionLevelSlider labelledBy="nx-r-lv" className="w-auto" />
-            <div aria-hidden="true" className="flex justify-between text-xs text-muted">
-              {LEVEL_LABELS.map((l) => (
-                <span key={l}>{l}</span>
+            <SettingValue>
+              {level + 1}/{LEVEL_LABELS.length}
+            </SettingValue>
+            <div aria-hidden="true" className="col-start-1 flex justify-between text-[11px] text-muted">
+              {LEVEL_LABELS.map((l, i) => (
+                <span key={l} className="inline-grid">
+                  <span className="invisible col-start-1 row-start-1 font-bold">{l}</span>
+                  <span className={cn("col-start-1 row-start-1", i === level && "font-bold text-ink")}>{l}</span>
+                </span>
               ))}
             </div>
           </div>
-          <SettingValue>{LEVEL_LABELS[level]}</SettingValue>
         </SettingRow>
 
         <SettingRow
