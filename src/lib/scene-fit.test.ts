@@ -44,18 +44,19 @@ describe("Hồ Gươm", () => {
     const fit = fitScene("hoguom", 1600, 880);
     expect(fit.viewBox).toBe("0 0.0 1600 880.0");
     expect(fit.vehicleTransform).toBe("translate(0 788.0) scale(.6)");
-    // 1904 × 932 (a laptop with its browser bars): 770 units fit, the top 0 is kept and the boat is raised to stay in
+    // a layer of 1904 × 932 (a window of 1872 × 900, a laptop with its browser bars): 783 units fit, the top 0 is kept, and the boat is raised to stay in the part of the layer that is on screen
+    // (the layer is 16 px larger than the window on each side: about 13 units at the bottom are out of sight, and the hull reaches about 9 below the point the boat sits on)
     const wide = fitScene("hoguom", 1904, 932);
     expect(wide.viewBox).toBe("0 0.0 1600 783.2");
-    expect(wide.vehicleTransform).toBe("translate(0 769.2) scale(.6)");
+    expect(wide.vehicleTransform).toBe("translate(0 755.7) scale(.6)");
   });
-  it("on a very wide window moves the view down only as far as the boat needs (21:9: by 28 units), so almost nothing of the top is cropped, and the boat is raised to y = 700 to stay in", () => {
+  it("on a very wide window moves the view down only as far as the boat needs (21:9: by 38 units), so little of the top is cropped, and the boat is raised to y = 700 to stay in", () => {
     const fit = fitScene("hoguom", 2520, 1080);
-    expect(fit.viewBox).toBe("0 28.3 1600 685.7");
+    expect(fit.viewBox).toBe("0 38.4 1600 685.7");
     expect(fit.vehicleTransform).toBe("translate(0 700.0) scale(.6)");
     const [, y, , h] = fit.viewBox.split(" ").map(Number);
     expect(222).toBeGreaterThan(y); // the glass tower top is in the view
-    expect(y + h).toBeGreaterThanOrEqual(714); // the boat (hull at 700, plus its clearance) is in the view
+    expect(y + h - (16 * 1600) / 2520).toBeGreaterThanOrEqual(709); // the hull of the boat (700 + about 9) is above the bottom that is on screen
   });
   it("never moves the view down past the tops of the towers (y = 210), even where the boat then no longer fits (32:9)", () => {
     const fit = fitScene("hoguom", 3840, 1080);
@@ -67,17 +68,17 @@ describe("Hồ Gươm", () => {
     expect(fitScene("hoguom", 768, 1024).viewBox).toBe("0 0 1600 900");
     expect(fitScene("hoguom", 1440, 900).viewBox).toBe("0 0 1600 900");
   });
-  it("crops the top by less than 30 units for any window up to 21:9, and the hull of the boat is in the view", () => {
+  it("crops the top by less than 40 units for any window up to 21:9, and the hull of the boat (about 9 units below the point it sits on) is in the part of the view that is on screen", () => {
     for (const [, w, h] of WINDOWS) {
       const visibleH = (1600 * h) / w;
       if (visibleH < 685) continue; // wider than 21:9
       const fit = fitScene("hoguom", w, h);
       const [, top, , vh] = fit.viewBox.split(" ").map(Number);
       const y = Number(/translate\(0 ([\d.]+)\)/.exec(fit.vehicleTransform)![1]);
-      expect(top, `${w}x${h}`).toBeLessThan(30);
+      expect(top, `${w}x${h}`).toBeLessThan(40);
       expect(y, `${w}x${h}`).toBeLessThanOrEqual(788);
       expect(y, `${w}x${h}`).toBeGreaterThanOrEqual(700);
-      expect(y, `${w}x${h}`).toBeLessThanOrEqual(top + vh - 14 + 0.05);
+      expect(y + 9, `${w}x${h}`).toBeLessThanOrEqual(top + vh - (16 * 1600) / w + 0.05);
     }
   });
 });
