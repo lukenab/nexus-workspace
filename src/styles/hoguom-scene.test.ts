@@ -45,6 +45,11 @@ describe("the colours", () => {
   it("day and night define the same colours", () => {
     expect([...names(day)].sort()).toEqual([...names(night)].sort());
   });
+  it("the air over the far bank (--hgDepth) is weaker at night (0.14) than by day (0.2), so the lamps and windows stay clear", () => {
+    expect(day).toContain("--hgDepth:0.2;");
+    expect(night).toContain("--hgDepth:0.14;");
+    expect(svg).toContain("var(--hgDepth)");
+  });
   it("every colour the svg uses is defined for day and for night", () => {
     const used = new Set([...svg.matchAll(/var\((--hg\w+)\)/g)].map((m) => m[1]));
     expect(used.size).toBeGreaterThan(100);
