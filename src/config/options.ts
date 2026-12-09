@@ -47,36 +47,31 @@ export const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
   { id: "auto", label: "Tự động" },
 ];
 
-export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; desc: string }[] = [
+export const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string }[] = [
   {
     id: "ui",
     label: "Giao diện",
     icon: "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-7.8-9-7.8zM7.5 11.5h.01M10.5 7.5h.01M15.5 8.5h.01",
-    desc: "Chủ đề, cảnh nền và chuyển động. Áp dụng cho mọi trang.",
   },
   {
     id: "remind",
     label: "Nhắc việc",
     icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
-    desc: "Giờ nhắc mặc định và cách Nexus báo cho bạn.",
   },
   {
     id: "learn",
     label: "Học tập",
     icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13",
-    desc: "Số mục mỗi ngày trong lượt ôn của Học tập.",
   },
   {
     id: "notify",
     label: "Thông báo",
     icon: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0M4 2C2.8 3.7 2 5.7 2 8M22 8c0-2.3-.8-4.3-2-6",
-    desc: "Chọn những gì chuông trên thanh trên cùng được báo cho bạn.",
   },
   {
     id: "account",
     label: "Tài khoản",
     icon: "M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
-    desc: "Thông tin đăng nhập và dữ liệu của bạn.",
   },
 ];
 

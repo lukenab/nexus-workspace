@@ -1,9 +1,10 @@
 "use client";
 
+import { MotionLevelDescription } from "@/components/motion-level-description";
 import { MotionLevelSlider } from "@/components/motion-level-slider";
 import { RelaxPanel } from "@/components/relax/relax-panel";
 import { Switch } from "@/components/ui/switch";
-import { LEVEL_DESCRIPTIONS, LEVEL_LABELS } from "@/config/motion";
+import { LEVEL_LABELS } from "@/config/motion";
 import { useSettings } from "@/stores/settings-store";
 
 export function MotionPanel() {
@@ -27,7 +28,9 @@ export function MotionPanel() {
           <span key={l}>{l}</span>
         ))}
       </div>
-      <p className="m-0 text-sm leading-normal text-muted">{LEVEL_DESCRIPTIONS[scene][level]}</p>
+      <p className="m-0 text-sm leading-normal text-muted">
+        <MotionLevelDescription scene={scene} level={level} />
+      </p>
       <Switch
         checked={calmAtWork}
         onCheckedChange={(v) => setSetting("calmAtWork", v)}

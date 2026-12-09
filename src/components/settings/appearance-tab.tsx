@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { MotionLevelDescription } from "@/components/motion-level-description";
 import { MotionLevelSlider } from "@/components/motion-level-slider";
 import { SceneCards } from "@/components/settings/scene-cards";
 import { Segmented } from "@/components/settings/segmented";
 import { SettingRow, SettingValue, settingRowsClass } from "@/components/settings/setting-row";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { LEVEL_DESCRIPTIONS, LEVEL_LABELS } from "@/config/motion";
+import { LEVEL_LABELS } from "@/config/motion";
 import { THEME_OPTIONS } from "@/config/options";
 import { loadSceneMarkup, preloadScenes } from "@/lib/scene-client";
 import { withTransition } from "@/lib/scene-transition";
@@ -73,7 +74,7 @@ export function AppearanceTab() {
           <SettingValue>{blur} px</SettingValue>
         </SettingRow>
 
-        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={LEVEL_DESCRIPTIONS[scene][level]} controlClassName="flex-[0_1_380px]">
+        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={<MotionLevelDescription scene={scene} level={level} />} controlClassName="flex-[0_1_380px]">
           {/* the five steps are named under the slider, as on Relax */}
           <div className="flex min-w-[120px] flex-auto flex-col gap-1.5">
             <MotionLevelSlider labelledBy="nx-r-lv" className="w-auto" />
