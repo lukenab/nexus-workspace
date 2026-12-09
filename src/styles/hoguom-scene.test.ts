@@ -57,7 +57,13 @@ describe("the motion rules", () => {
   it("the stand-still rule for phones is only for phones (the same query as city-scene.css), not for every screen", () => {
     const before = css.split("@media (max-width:767px)")[0];
     expect(before).not.toMatch(/\.nx-mobile-still/);
-    expect(css).toMatch(/@media \(max-width:767px\),\(hover:none\) and \(pointer:coarse\) and \(max-width:1023px\)\{\.nx-scene\.nx-mobile-still \.hg-a\{animation-play-state:paused!important\}\}/);
+    expect(css).toMatch(/@media \(max-width:767px\),\(hover:none\) and \(pointer:coarse\) and \(max-width:1023px\)\{\.nx-scene\.nx-mobile-still \.hg-a\{animation-play-state:paused!important\}/);
+  });
+  it("the dragon boat, storks, walkers and riders (.hg-l3) are shown only while they move: hidden below level 3, and on a phone that stands still", () => {
+    expect(css).toContain(".nx-lv0 .hg-l3,.nx-lv1 .hg-l3,.nx-lv2 .hg-l3{display:none}");
+    expect(css).toContain(".nx-scene.nx-mobile-still .hg-l3{display:none}");
+    // the rule for a hidden tab must not hide them: a tab that comes back shows the same scene
+    expect(css).not.toMatch(/\.nx-paused[^{]*\.hg-l3/);
   });
   it("a hidden tab, the levels 0 to 3 for the leaves, and the system's reduce motion are handled", () => {
     expect(css).toContain(".nx-paused .hg-a{animation-play-state:paused!important}");
