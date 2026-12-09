@@ -1,9 +1,10 @@
+import { DEFAULT_SCENE, SCENE_NAMES } from "@/config/scenes";
 import { WEAK_DEVICE } from "@/lib/motion";
 import { ARRIVE_KEY, STORAGE_KEYS } from "@/lib/storage";
 import { NIGHT_FROM_HOUR, NIGHT_UNTIL_HOUR } from "@/lib/theme";
 
 /**
- * Runs synchronously in <head> before first paint: applies the persisted theme,
+ * Runs synchronously in <head> before first paint: applies the persisted theme and scene (data-scene, so the stylesheet hides a scene that is not the chosen one),
  * sidebar state and scene veil/blur to <html> so nothing flashes on load. It also marks <html data-arrive>
  * when /login has just sent the visitor to Google, so the app starts under the arrival veil (ArriveEffect plays
  * it; the timeout is a safety net that lifts the veil if scripts never run). On a weak device (lib/motion.ts) it also marks
@@ -18,6 +19,7 @@ var h=new Date().getHours(),m=s.themeMode||"light";
 var dark=m==="dark"||(m==="auto"&&(h>=${NIGHT_FROM_HOUR}||h<${NIGHT_UNTIL_HOUR}));
 d.setAttribute("data-theme",dark?"dark":"light");
 d.style.colorScheme=dark?"dark":"light";
+d.setAttribute("data-scene",${JSON.stringify(SCENE_NAMES)}.indexOf(s.scene)>=0?s.scene:${JSON.stringify(DEFAULT_SCENE)});
 d.setAttribute("data-sidebar",u.collapsed?"collapsed":"expanded");
 if(typeof s.veil==="number")d.style.setProperty("--veil",String(s.veil));
 if(typeof s.blur==="number")d.style.setProperty("--scene-blur",s.blur+"px");
