@@ -1,0 +1,42 @@
+/* Choosing a scene (Cài đặt → Giao diện → Cảnh nền): what shows while the scene of the person is on its way, and what the miniature of the settings looks like.
+   <html data-scene="saigon|hoguom"> is set before first paint by the boot script (lib/boot-script.ts) from the saved settings, like data-theme. */
+
+/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. */
+.nx-scene-fallback {
+  --fb-top: #b3d4d6;
+  --fb-bottom: #f6e4c0;
+  background: linear-gradient(var(--fb-top), var(--fb-bottom));
+}
+[data-theme="dark"] .nx-scene-fallback {
+  --fb-top: #0e1a30;
+  --fb-bottom: #3a3f5c;
+}
+html[data-scene="hoguom"] .nx-scene-fallback {
+  --fb-top: #b5d5d6;
+  --fb-bottom: #f4ead2;
+}
+html[data-scene="hoguom"][data-theme="dark"] .nx-scene-fallback {
+  --fb-top: #0f1a30;
+  --fb-bottom: #31405e;
+}
+
+/* The scene in the page is not the one the person chose (the cookie that tells the server was missing): hide it until the right one is in.
+   The sign-in screen (data-scene-locked) always shows Sài Gòn. */
+html[data-scene="hoguom"] .nx-scene[data-scene="saigon"]:not([data-scene-locked]),
+html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]) {
+  visibility: hidden;
+}
+
+/* The miniature of Cài đặt: Hồ Gươm has its own sky, street and water (the others are in tokens.css). */
+.nx-preview[data-scene="hoguom"] {
+  --preview-sky: linear-gradient(#dceae2, #f4ead2);
+  --preview-orb: #fff1c8;
+  --preview-city: #a9c1be;
+  --preview-water: #8fb9b4;
+}
+[data-theme="dark"] .nx-preview[data-scene="hoguom"] {
+  --preview-sky: linear-gradient(#1c2b48, #31405e);
+  --preview-orb: #f3f0dc;
+  --preview-city: #2a3a52;
+  --preview-water: #1d2f4a;
+}
