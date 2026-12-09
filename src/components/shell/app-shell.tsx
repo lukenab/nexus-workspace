@@ -13,6 +13,7 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { StreakBreakDialog } from "@/components/shell/streak-break-dialog";
 import { Toaster } from "@/components/shell/toaster";
 import { Topbar } from "@/components/shell/topbar";
+import { canScenic } from "@/config/scenic";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { usePomodoro } from "@/stores/pomodoro-store";
@@ -27,8 +28,9 @@ import { useUi } from "@/stores/ui-store";
 export function AppShell({ scene, children }: { scene: ReactNode; children: ReactNode }) {
   const page = useCurrentPage();
   const isRelax = page === "relax";
+  const scenicPage = canScenic(page);
   const hydrated = usePersistedHydrated();
-  const scenic = useUi((s) => s.scenic) && isRelax;
+  const scenic = useUi((s) => s.scenic) && scenicPage;
   const focusOn = useUi((s) => s.focusView) && isRelax;
   const hidden = scenic || focusOn;
   const edge = useUi((s) => s.edge);
@@ -56,14 +58,14 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
     return () => window.removeEventListener("keydown", onKey);
   }, [scenic, exitScenic]);
 
-  // Clicking empty background on Relax (mouse shortcut): leaves scenic mode / the big clock; otherwise
-  // opens the big clock if the Pomodoro was started (running or paused mid-way), else scenic mode.
+  // Clicking empty background on Relax or Cài đặt (mouse shortcut): leaves scenic mode / the big clock; otherwise
+  // on Relax opens the big clock if the Pomodoro was started (running or paused mid-way), else scenic mode (on Cài đặt always scenic mode).
   const onBackgroundClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).dataset.bg !== "1") return;
     if (scenic) exitScenic();
     else if (focusOn) exitFocus();
     else if (isRelax && usePomodoro.getState().started) enterFocus(true);
-    else if (isRelax) enterScenic();
+    else if (scenicPage) enterScenic();
   };
 
   return (
@@ -103,7 +105,7 @@ export function AppShell({ scene, children }: { scene: ReactNode; children: Reac
         </main>
       </div>
 
-      {isRelax && <ScenicOverlay active={scenic} />}
+      {scenicPage && <ScenicOverlay active={scenic} />}
       {isRelax && <FocusView />}
       <MobileNav />
       <Toaster />

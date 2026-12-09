@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 /** ?error= is read at request time, so it sits inside Suspense; the rest of the page is static. */
 async function LoginWithError({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const { error } = await searchParams;
-  return <LoginScreen scene={<CityScene className="lg-se" fixedLevel={2} />} error={typeof error === "string" ? error : undefined} />;
+  return <LoginScreen scene={<CityScene className="lg-se" fixedLevel={2} scene="saigon" locked />} error={typeof error === "string" ? error : undefined} />;
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

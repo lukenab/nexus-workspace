@@ -1,0 +1,42 @@
+/* Choosing a scene (Cài đặt → Giao diện → Cảnh nền): what shows while the scene of the person is on its way, and what the miniature of the settings looks like.
+   <html data-scene="saigon|hoguom"> is set before first paint by the boot script (lib/boot-script.ts) from the saved settings, like data-theme. */
+
+/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. */
+.nx-scene-fallback {
+  --fb-top: #b3d4d6;
+  --fb-bottom: #f6e4c0;
+  background: linear-gradient(var(--fb-top), var(--fb-bottom));
+}
+[data-theme="dark"] .nx-scene-fallback {
+  --fb-top: #0e1a30;
+  --fb-bottom: #3a3f5c;
+}
+html[data-scene="hoguom"] .nx-scene-fallback {
+  --fb-top: #b5d5d6;
+  --fb-bottom: #f4ead2;
+}
+html[data-scene="hoguom"][data-theme="dark"] .nx-scene-fallback {
+  --fb-top: #0f1a30;
+  --fb-bottom: #31405e;
+}
+
+/* The scene in the page is not the one the person chose (the cookie that tells the server was missing): hide it until the right one is in.
+   The sign-in screen (data-scene-locked) always shows Sài Gòn. */
+html[data-scene="hoguom"] .nx-scene[data-scene="saigon"]:not([data-scene-locked]),
+html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]) {
+  visibility: hidden;
+}
+
+/* Another scene, or light and dark: the page dissolves from the old picture to the new one (lib/scene-transition.ts, View Transitions). The whole page is one picture on purpose. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

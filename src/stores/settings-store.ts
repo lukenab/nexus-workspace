@@ -1,10 +1,13 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/lib/storage";
-import type { MotionLevel, ThemeMode } from "@/types/nexus";
+import { DEFAULT_SCENE, sceneOf } from "@/config/scenes";
+import type { MotionLevel, SceneName, ThemeMode } from "@/types/nexus";
 
 export type SettingsState = {
   themeMode: ThemeMode;
+  /** The scene behind the app: Sài Gòn or Hồ Gươm (config/scenes.ts). Also kept in a cookie so the server puts the right one in the page. */
+  scene: SceneName;
   /** Shared scene motion level 0–4. */
   level: MotionLevel;
   /** Work pages cap motion at "Nhẹ" (2). */
@@ -41,6 +44,7 @@ type SettingsActions = {
 
 export const DEFAULT_SETTINGS: SettingsState = {
   themeMode: "light",
+  scene: DEFAULT_SCENE,
   level: 3,
   calmAtWork: true,
   mobileMotion: false,
@@ -59,6 +63,38 @@ export const DEFAULT_SETTINGS: SettingsState = {
   learnReview: 100,
 };
 
+/** What of the settings is saved in the browser: all of it (`SettingsState`, no actions). */
+export const pickSettings = (s: SettingsState): SettingsState => ({
+  themeMode: s.themeMode,
+  scene: s.scene,
+  level: s.level,
+  calmAtWork: s.calmAtWork,
+  mobileMotion: s.mobileMotion,
+  veil: s.veil,
+  blur: s.blur,
+  remindAt: s.remindAt,
+  remindBefore: s.remindBefore,
+  chime: s.chime,
+  remindOn: s.remindOn,
+  desktopNotify: s.desktopNotify,
+  quietOn: s.quietOn,
+  quietFrom: s.quietFrom,
+  quietTo: s.quietTo,
+  digestOn: s.digestOn,
+  learnNew: s.learnNew,
+  learnReview: s.learnReview,
+});
+
+/**
+ * What a saved copy of the settings contributes when the app starts (the rest keeps its default): `sounds` (the four ambient sliders of the preview, dropped) is ignored,
+ * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is Sài Gòn.
+ */
+export function mergeSettings(persisted: unknown): Partial<SettingsState> {
+  const { sounds: _sounds, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown };
+  void _sounds;
+  return { ...p, scene: sceneOf(p.scene) };
+}
+
 export const useSettings = create<SettingsState & SettingsActions>()(
   persist(
     (set) => ({
@@ -71,31 +107,8 @@ export const useSettings = create<SettingsState & SettingsActions>()(
       storage: createJSONStorage(() => localStorage),
       // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
       skipHydration: true,
-      partialize: (s): SettingsState => ({
-        themeMode: s.themeMode,
-        level: s.level,
-        calmAtWork: s.calmAtWork,
-        mobileMotion: s.mobileMotion,
-        veil: s.veil,
-        blur: s.blur,
-        remindAt: s.remindAt,
-        remindBefore: s.remindBefore,
-        chime: s.chime,
-        remindOn: s.remindOn,
-        desktopNotify: s.desktopNotify,
-        quietOn: s.quietOn,
-        quietFrom: s.quietFrom,
-        quietTo: s.quietTo,
-        digestOn: s.digestOn,
-        learnNew: s.learnNew,
-        learnReview: s.learnReview,
-      }),
-      merge: (persisted, current) => {
-        // `sounds` (the four ambient sliders of the preview) was dropped: an old saved copy is ignored
-        const { sounds: _sounds, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown };
-        void _sounds;
-        return { ...current, ...p };
-      },
+      partialize: (s): SettingsState => pickSettings(s),
+      merge: (persisted, current) => ({ ...current, ...mergeSettings(persisted) }),
     },
   ),
 );

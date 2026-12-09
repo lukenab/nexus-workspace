@@ -1,0 +1,21 @@
+import type { SceneName } from "@/types/nexus";
+
+/** The scenes the person can choose between, in the order of the choice in Cài đặt. To add a third one, see "Adding a scene" in docs/structure.md. */
+export const SCENE_NAMES: readonly SceneName[] = ["saigon", "hoguom"];
+export const DEFAULT_SCENE: SceneName = "saigon";
+
+export const SCENE_LABELS: Record<SceneName, string> = { saigon: "Sài Gòn", hoguom: "Hồ Gươm" };
+
+/** The file of each scene in src/assets/scene/ (read on the server and sent to the browser as it is: inline, so the CSS reaches what is inside). */
+export const SCENE_FILES: Record<SceneName, string> = { saigon: "city-scene.svg", hoguom: "hoguom-scene.svg" };
+
+/** The cookie that tells the server which scene to put in the page, so the right one is there at first paint (the setting itself is kept in localStorage with the others). */
+export const SCENE_COOKIE = "nx-scene";
+
+export const isSceneName = (value: unknown): value is SceneName => SCENE_NAMES.includes(value as SceneName);
+
+/** A saved or sent value as a scene name: anything that is not one is the default. */
+export const sceneOf = (value: unknown): SceneName => (isSceneName(value) ? value : DEFAULT_SCENE);
+
+/** The picture of a scene that Cài đặt shows (public/scenes, 640×360, made by scripts/scene-thumbs.mjs from the real scene): its day or its night version. */
+export const sceneThumb = (scene: SceneName, night: boolean): string => `/scenes/${scene}-${night ? "night" : "day"}.webp`;

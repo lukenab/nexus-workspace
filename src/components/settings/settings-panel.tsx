@@ -26,7 +26,7 @@ export function SettingsPanel() {
   const setTab = useUi((s) => s.setSettingsTab);
 
   return (
-    <section aria-label="Cài đặt" className="glass w-full max-w-[940px] overflow-hidden">
+    <section aria-label="Cài đặt" className="glass w-full max-w-[940px] shrink-0 overflow-hidden">
       <Tabs
         value={tab}
         onValueChange={(v) => setTab(v as SettingsTab)}
@@ -49,8 +49,6 @@ export function SettingsPanel() {
           const Content = TAB_CONTENT[t.id];
           return (
             <TabsContent key={t.id} value={t.id} className="min-w-0 flex-[999_1_440px] px-[26px] pt-5 pb-[22px]">
-              <h2 className="m-0 mb-1 text-xl font-extrabold">{t.label}</h2>
-              <p className="m-0 mb-3.5 text-sm text-muted">{t.desc}</p>
               <Content />
             </TabsContent>
           );
