@@ -62,8 +62,6 @@ export function SceneCards({ labelledBy, value, onChange }: Props) {
                 draggable={false}
                 className="absolute inset-0 size-full object-cover [clip-path:polygon(56%_0,100%_0,100%_100%,44%_100%)]"
               />
-              <Icon d={ICONS.sun} size={14} strokeWidth={2.2} className="absolute top-1.5 left-1.5 rounded-full bg-black/35 p-[3px] text-white" />
-              <Icon d={ICONS.moon} size={14} strokeWidth={2.2} className="absolute right-1.5 bottom-1.5 rounded-full bg-black/35 p-[3px] text-white" />
             </span>
             <span className="flex min-h-6 items-center justify-between gap-2 px-1 text-sm font-bold">
               {SCENE_LABELS[scene]}

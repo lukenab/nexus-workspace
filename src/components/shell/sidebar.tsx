@@ -6,6 +6,7 @@ import { Icon } from "@/components/icon";
 import { FeedbackBox } from "@/components/shell/feedback-box";
 import { ICONS, LOGO_PATH } from "@/config/icons";
 import { NAV } from "@/config/navigation";
+import { canScenic } from "@/config/scenic";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { useIsOwner } from "@/hooks/use-is-owner";
 import { excludeThisBrowser } from "@/lib/analytics";
@@ -23,7 +24,7 @@ export function Sidebar() {
   useEffect(() => {
     if (isOwner) excludeThisBrowser();
   }, [isOwner]);
-  const scenic = useUi((s) => s.scenic || s.focusView) && page === "relax";
+  const scenic = useUi((s) => s.scenic || s.focusView) && canScenic(page);
   const collapsed = useUi((s) => s.collapsed) && !scenic;
   const toggleCollapsed = useUi((s) => s.toggleCollapsed);
   const setEdge = useUi((s) => s.setEdge);

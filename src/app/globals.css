@@ -253,11 +253,11 @@
 [data-phase="focus"] { --phase: var(--phase-focus); --phase-ink: var(--phase-focus-ink); }
 [data-phase="short"] { --phase: var(--phase-short); --phase-ink: var(--phase-short-ink); }
 
-/* Relax: clicking empty background enters scenic mode. */
-[data-page="relax"]:not([data-scenic]) [data-bg] {
+/* Relax and Cài đặt (config/scenic.ts): clicking empty background enters scenic mode. */
+:is([data-page="relax"], [data-page="settings"]):not([data-scenic]) [data-bg] {
   cursor: zoom-in;
 }
-[data-page="relax"] [data-bg] .glass {
+:is([data-page="relax"], [data-page="settings"]) [data-bg] .glass {
   cursor: auto;
 }
 

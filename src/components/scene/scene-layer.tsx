@@ -9,6 +9,7 @@ import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
 import { loadSceneMarkup, peekSceneMarkup, writeSceneCookie } from "@/lib/scene-client";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/stores/settings-store";
+import { useUi } from "@/stores/ui-store";
 import type { MotionLevel, SceneName } from "@/types/nexus";
 
 /**
@@ -24,7 +25,9 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   const calmAtWork = useSettings((s) => s.calmAtWork);
   const mobileMotion = useSettings((s) => s.mobileMotion);
   const chosen = useSettings((s) => s.scene);
-  const isRelax = useCurrentPage() === "relax";
+  // Relax, and scenic mode wherever it is (Cài đặt too: the scene is looked at as it will be, at the level of motion that was chosen), are not held to the calm level of the work pages.
+  const scenic = useUi((s) => s.scenic);
+  const isRelax = useCurrentPage() === "relax" || scenic;
   const hydrated = usePersistedHydrated();
   const [hidden, setHidden] = useState(false);
   // Counts the scenes that arrived (a render is needed then), and remembers the one that could not be fetched.

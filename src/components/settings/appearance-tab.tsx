@@ -73,8 +73,16 @@ export function AppearanceTab() {
           <SettingValue>{blur} px</SettingValue>
         </SettingRow>
 
-        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={LEVEL_DESCRIPTIONS[scene][level]}>
-          <MotionLevelSlider labelledBy="nx-r-lv" className="w-auto min-w-[120px] flex-auto" />
+        <SettingRow id="nx-r-lv" title="Chuyển động nền" description={LEVEL_DESCRIPTIONS[scene][level]} controlClassName="flex-[0_1_380px]">
+          {/* the five steps are named under the slider, as on Relax */}
+          <div className="flex min-w-[120px] flex-auto flex-col gap-1.5">
+            <MotionLevelSlider labelledBy="nx-r-lv" className="w-auto" />
+            <div aria-hidden="true" className="flex justify-between text-xs text-muted">
+              {LEVEL_LABELS.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </div>
+          </div>
           <SettingValue>{LEVEL_LABELS[level]}</SettingValue>
         </SettingRow>
 
