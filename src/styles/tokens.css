@@ -36,11 +36,6 @@
   --star-line: #a9700a;
 
 
-  /* settings preview (miniature scene) */
-  --preview-sky: linear-gradient(#b3d4d6, #f6e4c0);
-  --preview-orb: #fff0c6;
-  --preview-city: #86a3a1;
-  --preview-water: #7fb0ad;
 
   /* Kế hoạch, Ghi chú */
   --panel-dense: rgba(255, 255, 255, 0.93);
@@ -118,8 +113,4 @@
   --streak-week-bg: rgba(255, 255, 255, 0.06);
   --live: #5fd38d;
 
-  --preview-sky: linear-gradient(#0e1a30, #3a3f5c);
-  --preview-orb: #f3f0dc;
-  --preview-city: #3c4b63;
-  --preview-water: #2a4a5a;
 }
