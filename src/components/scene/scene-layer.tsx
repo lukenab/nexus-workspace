@@ -6,7 +6,7 @@ import { DEFAULT_SCENE } from "@/config/scenes";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
-import { loadSceneMarkup, writeSceneCookie } from "@/lib/scene-client";
+import { loadSceneMarkup, peekSceneMarkup, writeSceneCookie } from "@/lib/scene-client";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/stores/settings-store";
 import type { MotionLevel, SceneName } from "@/types/nexus";
@@ -27,14 +27,17 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   const isRelax = useCurrentPage() === "relax";
   const hydrated = usePersistedHydrated();
   const [hidden, setHidden] = useState(false);
-  // The chosen scene fetched (markup) or not reachable (markup null).
-  const [swap, setSwap] = useState<{ name: SceneName; markup: string | null } | null>(null);
+  // Counts the scenes that arrived (a render is needed then), and remembers the one that could not be fetched.
+  const [, arrived] = useState(0);
+  const [failed, setFailed] = useState<SceneName | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   // The settings are restored from localStorage after the page is hydrated: until then the page's own scene is the answer.
   const wanted: SceneName = locked || !hydrated ? scene : chosen;
-  const swapped = swap !== null && swap.name === wanted && swap.markup !== null && wanted !== scene;
-  const unreachable = swap !== null && swap.name === wanted && swap.markup === null && wanted !== scene;
+  // A scene that was fetched before (loaded ahead, or chosen earlier) is put in at once, in the same render as the choice: that is what lets the change be one dissolve (lib/scene-transition.ts).
+  const markup = wanted !== scene ? peekSceneMarkup(wanted) : undefined;
+  const swapped = markup !== undefined;
+  const unreachable = wanted !== scene && !swapped && failed === wanted;
   const shown: SceneName = swapped ? wanted : scene;
 
   useEffect(() => {
@@ -43,18 +46,18 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
 
-  // Fetch the markup of the chosen scene when it is not the one in the page.
+  // Fetch the markup of the chosen scene when it is not the one in the page and was not fetched yet.
   useEffect(() => {
-    if (wanted === scene) return;
+    if (wanted === scene || swapped) return;
     let alive = true;
     loadSceneMarkup(wanted).then(
-      (markup) => alive && setSwap({ name: wanted, markup }),
-      () => alive && setSwap({ name: wanted, markup: null }), // not reachable: the scene in the page is shown after all
+      () => alive && arrived((n) => n + 1),
+      () => alive && setFailed(wanted), // not reachable: the scene in the page is shown after all
     );
     return () => {
       alive = false;
     };
-  }, [wanted, scene]);
+  }, [wanted, scene, swapped]);
 
   // Tell the server (cookie) and the stylesheet (<html data-scene>) which scene the person has, once it is the one on screen.
   useEffect(() => {
@@ -91,7 +94,7 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
       data-scene-locked={locked ? "" : undefined}
       className={cn("nx-scene", `nx-lv${fixedLevel ?? effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
     >
-      {swapped ? <div key={shown} className="contents" dangerouslySetInnerHTML={{ __html: swap.markup! }} /> : children}
+      {swapped ? <div key={shown} className="contents" dangerouslySetInnerHTML={{ __html: markup }} /> : children}
     </div>
   );
 }

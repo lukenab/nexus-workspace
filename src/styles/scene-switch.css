@@ -40,3 +40,17 @@ html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]
   --preview-city: #2a3a52;
   --preview-water: #1d2f4a;
 }
+
+/* Another scene, or light and dark: the page dissolves from the old picture to the new one (lib/scene-transition.ts, View Transitions). The whole page is one picture on purpose. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
