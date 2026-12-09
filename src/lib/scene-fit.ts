@@ -12,7 +12,13 @@ export type SceneFit = {
 };
 
 type Params = {
-  /** The highest point of the skyline, in scene units: kept in view when the window is wider than 16:9. */
+  /**
+   * How the view is placed when the window is wider than 16:9 and only a band of the scene fits. "bottom": the band rests on the bottom of the scene and the top is cropped, but never more than `top`
+   * (the skyline stays; Sài Gòn). "top": the band starts at the top of the scene (nothing above is cropped: Hồ Gươm has branches that hang from the top edge) and the water is cropped instead,
+   * as far as the boat allows: the view moves down only as much as is needed for the boat to stay in it, and never more than `top`.
+   */
+  anchor: "bottom" | "top";
+  /** Most the view moves down, in scene units: the highest point of the skyline (Sài Gòn, y 20), the tops of the towers (Hồ Gươm, y 210 for the glass tower at y ≈ 222). */
   top: number;
   /** CSS selector of the group that holds the boat. */
   vehicle: string;
@@ -26,9 +32,9 @@ type Params = {
 
 export const SCENE_FIT: Record<SceneName, Params> = {
   // Landmark 81 spire at y = 20; the rowing boat in the river at y = 846, never above the water line (786).
-  saigon: { top: 20, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 786, clearance: 26, transform: (y) => `translate(0 ${y})` },
-  // The tops of the glass tower (y ≈ 222) and of the antenna tower are kept (210); the sky and the hanging branches above them may be cut. The dragon boat keeps its scale (.6).
-  hoguom: { top: 210, vehicle: "g.nx-veh-hg", boatY: 788, boatMinY: 700, clearance: 14, transform: (y) => `translate(0 ${y}) scale(.6)` },
+  saigon: { anchor: "bottom", top: 20, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 786, clearance: 26, transform: (y) => `translate(0 ${y})` },
+  // The branches that hang from the top edge stay in view while the boat allows it; only when the window is so wide that the boat would be cut does the view move down, never past the tops of the towers (210). The dragon boat keeps its scale (.6).
+  hoguom: { anchor: "top", top: 210, vehicle: "g.nx-veh-hg", boatY: 788, boatMinY: 700, clearance: 14, transform: (y) => `translate(0 ${y}) scale(.6)` },
 };
 
 const SCENE_W = 1600;
@@ -41,7 +47,8 @@ export function fitScene(scene: SceneName, width: number, height: number): Scene
   let bottom = SCENE_H;
   let viewBox = `0 0 ${SCENE_W} ${SCENE_H}`;
   if (visibleH < SCENE_H) {
-    const top = Math.min(p.top, SCENE_H - visibleH);
+    // "bottom": rest on the bottom, as high as `top` allows. "top": start at 0 and move down only until the lowest the boat may be raised to (plus its clearance) is in the view.
+    const top = p.anchor === "bottom" ? Math.min(p.top, SCENE_H - visibleH) : Math.max(0, Math.min(p.top, p.boatMinY + p.clearance - visibleH));
     viewBox = `0 ${top.toFixed(1)} ${SCENE_W} ${visibleH.toFixed(1)}`;
     bottom = top + visibleH;
   }

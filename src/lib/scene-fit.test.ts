@@ -39,40 +39,45 @@ describe("Hồ Gươm", () => {
   it("shows the whole scene at 16:9, with the dragon boat where it was drawn", () => {
     expect(fitScene("hoguom", 1920, 1080)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 788.0) scale(.6)" });
   });
-  it("at 21:9 moves the view down to y = 210 (the glass tower stays) and still has the dragon boat in it", () => {
-    const fit = fitScene("hoguom", 2520, 1080);
-    expect(fit.viewBox).toBe("0 210.0 1600 685.7");
+  it("keeps the top of the scene, where the branches hang from, in view on a window a little wider than 16:9: the water is cropped, not the sky", () => {
+    // 1600 × 880: 20 units are missing, and they come off the bottom
+    const fit = fitScene("hoguom", 1600, 880);
+    expect(fit.viewBox).toBe("0 0.0 1600 880.0");
     expect(fit.vehicleTransform).toBe("translate(0 788.0) scale(.6)");
-    // the glass tower top (y ≈ 222) is inside the view and so is the boat
-    const [, y, , h] = fit.viewBox.split(" ").map(Number);
-    expect(222).toBeGreaterThan(y);
-    expect(788).toBeLessThan(y + h);
+    // 1904 × 932 (a laptop with its browser bars): 770 units fit, the top 0 is kept and the boat is raised to stay in
+    const wide = fitScene("hoguom", 1904, 932);
+    expect(wide.viewBox).toBe("0 0.0 1600 783.2");
+    expect(wide.vehicleTransform).toBe("translate(0 769.2) scale(.6)");
   });
-  it("on a very wide window raises the boat, never above y = 700, and keeps its scale", () => {
+  it("on a very wide window moves the view down only as far as the boat needs (21:9: by 28 units), so almost nothing of the top is cropped, and the boat is raised to y = 700 to stay in", () => {
+    const fit = fitScene("hoguom", 2520, 1080);
+    expect(fit.viewBox).toBe("0 28.3 1600 685.7");
+    expect(fit.vehicleTransform).toBe("translate(0 700.0) scale(.6)");
+    const [, y, , h] = fit.viewBox.split(" ").map(Number);
+    expect(222).toBeGreaterThan(y); // the glass tower top is in the view
+    expect(y + h).toBeGreaterThanOrEqual(714); // the boat (hull at 700, plus its clearance) is in the view
+  });
+  it("never moves the view down past the tops of the towers (y = 210), even where the boat then no longer fits (32:9)", () => {
     const fit = fitScene("hoguom", 3840, 1080);
     expect(fit.viewBox).toBe("0 210.0 1600 450.0");
     expect(fit.vehicleTransform).toBe("translate(0 700.0) scale(.6)");
   });
-  it("a little wider than 16:9 (1600 × 880) takes the view down by 20 and the boat stays where it was drawn, because the bottom still has room", () => {
-    const fit = fitScene("hoguom", 1600, 880);
-    expect(fit.viewBox).toBe("0 20.0 1600 880.0");
-    expect(fit.vehicleTransform).toBe("translate(0 788.0) scale(.6)");
-  });
-  it("at 16:10 (taller than 16:9) the whole scene is kept", () => {
-    expect(fitScene("hoguom", 1440, 900).viewBox).toBe("0 0 1600 900");
-  });
   it("at 4:3 and 3:4 (taller than 16:9) keeps the whole 1600 × 900 view: the slice crops the sides and leaves no empty strip above or below", () => {
     expect(fitScene("hoguom", 1024, 768).viewBox).toBe("0 0 1600 900");
     expect(fitScene("hoguom", 768, 1024).viewBox).toBe("0 0 1600 900");
+    expect(fitScene("hoguom", 1440, 900).viewBox).toBe("0 0 1600 900");
   });
-  it("never puts the boat's hull outside the visible bottom, for any window", () => {
+  it("crops the top by less than 30 units for any window up to 21:9, and the hull of the boat is in the view", () => {
     for (const [, w, h] of WINDOWS) {
+      const visibleH = (1600 * h) / w;
+      if (visibleH < 685) continue; // wider than 21:9
       const fit = fitScene("hoguom", w, h);
       const [, top, , vh] = fit.viewBox.split(" ").map(Number);
       const y = Number(/translate\(0 ([\d.]+)\)/.exec(fit.vehicleTransform)![1]);
-      expect(y).toBeLessThanOrEqual(788);
-      expect(y).toBeGreaterThanOrEqual(700);
-      if (y > 700) expect(y).toBeLessThanOrEqual(top + vh - 14 + 0.05);
+      expect(top, `${w}x${h}`).toBeLessThan(30);
+      expect(y, `${w}x${h}`).toBeLessThanOrEqual(788);
+      expect(y, `${w}x${h}`).toBeGreaterThanOrEqual(700);
+      expect(y, `${w}x${h}`).toBeLessThanOrEqual(top + vh - 14 + 0.05);
     }
   });
 });
