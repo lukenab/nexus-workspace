@@ -1,30 +1,54 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { MotionLevelSlider } from "@/components/motion-level-slider";
 import { ScenePreview } from "@/components/settings/scene-preview";
+import { SceneCards } from "@/components/settings/scene-cards";
 import { Segmented } from "@/components/settings/segmented";
 import { SettingRow, SettingValue, settingRowsClass } from "@/components/settings/setting-row";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { LEVEL_DESCRIPTIONS, LEVEL_LABELS } from "@/config/motion";
 import { THEME_OPTIONS } from "@/config/options";
-import { SCENE_LABELS, SCENE_NAMES } from "@/config/scenes";
+import { useResolvedTheme } from "@/hooks/use-resolved-theme";
+import { loadSceneMarkup, preloadScenes } from "@/lib/scene-client";
+import { withTransition } from "@/lib/scene-transition";
 import { useSettings } from "@/stores/settings-store";
+import type { SceneName } from "@/types/nexus";
 
 export function AppearanceTab() {
   const { themeMode, scene, veil, blur, level, calmAtWork, mobileMotion, set } = useSettings();
   const veilPct = Math.round(veil * 100);
+  const theme = useResolvedTheme();
+  // the scene a card is pointed at: the picture above shows it before it is chosen
+  const [preview, setPreview] = useState<SceneName | null>(null);
+
+  // the scenes are fetched while the person is here, so choosing one finds it ready and the change is one dissolve
+  useEffect(() => preloadScenes(), []);
+
+  /** The scene is changed in one dissolve once its drawing is here (if it cannot be fetched it is changed anyway: the page keeps the one it has). */
+  const chooseScene = (next: SceneName) => {
+    if (next === scene) return;
+    const apply = () => withTransition(() => set("scene", next));
+    loadSceneMarkup(next).then(apply, apply);
+  };
 
   return (
     <>
-      <ScenePreview scene={scene} />
+      <ScenePreview scene={preview ?? scene} chosen={scene} theme={theme} />
       <div className={settingRowsClass}>
-        <SettingRow id="nx-r-scene" title="Cảnh nền" description="Mỗi cảnh có bản sáng và tối.">
-          <Segmented labelledBy="nx-r-scene" value={scene} options={SCENE_NAMES.map((id) => ({ id, label: SCENE_LABELS[id] }))} onChange={(v) => set("scene", v)} />
-        </SettingRow>
+        <section className="py-3.5">
+          <div id="nx-r-scene" className="text-sm font-bold">
+            Cảnh nền
+          </div>
+          <div id="nx-r-scene-desc" className="mt-0.5 mb-3 text-[13px] leading-[1.45] text-muted">
+            Mỗi cảnh có bản sáng và tối. Rê chuột vào một cảnh để xem thử ở trên.
+          </div>
+          <SceneCards labelledBy="nx-r-scene" value={scene} onChange={chooseScene} onPreview={setPreview} />
+        </section>
 
         <SettingRow id="nx-r-theme" title="Chủ đề" description="Tự động: giao diện tối từ 18:00 đến 6:00.">
-          <Segmented labelledBy="nx-r-theme" value={themeMode} options={THEME_OPTIONS} onChange={(v) => set("themeMode", v)} />
+          <Segmented labelledBy="nx-r-theme" value={themeMode} options={THEME_OPTIONS} onChange={(v) => withTransition(() => set("themeMode", v))} />
         </SettingRow>
 
         <SettingRow id="nx-r-veil" title="Độ đục lớp phủ" description="Lớp màu phủ lên nền giúp chữ dễ đọc hơn.">
