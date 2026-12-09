@@ -50,6 +50,12 @@ describe("the colours", () => {
     expect(night).toContain("--hgDepth:0.14;");
     expect(svg).toContain("var(--hgDepth)");
   });
+  it("the stone of the city hall (--hgUbS, --hgUbSD) is pale grey by day and blue-grey at night", () => {
+    expect(day).toContain("--hgUbS:#d6d3cc;");
+    expect(day).toContain("--hgUbSD:#a9a59c;");
+    expect(night).toContain("--hgUbS:#4a5266;");
+    expect(night).toContain("--hgUbSD:#323a4c;");
+  });
   it("every colour the svg uses is defined for day and for night", () => {
     const used = new Set([...svg.matchAll(/var\((--hg\w+)\)/g)].map((m) => m[1]));
     expect(used.size).toBeGreaterThan(100);
