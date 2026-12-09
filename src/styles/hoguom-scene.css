@@ -102,3 +102,4 @@ to{transform:translateX(1680px)}
    Cùng điều kiện với city-scene.css. Bản gốc áp luật này ở mọi màn hình, làm cảnh đứng yên cả trên máy tính. */
 @media (max-width:767px),(hover:none) and (pointer:coarse) and (max-width:1023px){.nx-scene.nx-mobile-still .hg-a{animation-play-state:paused!important}.nx-scene.nx-mobile-still .hg-l3{display:none}}
 @media (prefers-reduced-motion:reduce){.nx-scene .hg-a{animation:none!important}}
+/* Biến màu đá của trụ sở UBND (--hgUbS, --hgUbSD) nằm ở hai khối màu ở đầu file; xem hoguom-scene.test.ts. */
