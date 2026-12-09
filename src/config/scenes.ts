@@ -2,7 +2,8 @@ import type { SceneName } from "@/types/nexus";
 
 /** The scenes the person can choose between, in the order of the choice in Cài đặt. To add a third one, see "Adding a scene" in docs/structure.md. */
 export const SCENE_NAMES: readonly SceneName[] = ["saigon", "hoguom"];
-export const DEFAULT_SCENE: SceneName = "saigon";
+/** The scene of a person who has not chosen one (and of a saved value that is not a scene): Hồ Gươm. The sign-in screen is the exception, it always shows Sài Gòn (a smaller picture for the first page). */
+export const DEFAULT_SCENE: SceneName = "hoguom";
 
 export const SCENE_LABELS: Record<SceneName, string> = { saigon: "Sài Gòn", hoguom: "Hồ Gươm" };
 
