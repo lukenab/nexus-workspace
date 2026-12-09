@@ -11,15 +11,13 @@ type Props = {
   labelledBy: string;
   value: SceneName;
   onChange: (scene: SceneName) => void;
-  /** The scene the pointer or the keyboard is on (null: none): the preview above shows it before it is chosen. */
-  onPreview: (scene: SceneName | null) => void;
 };
 
 /**
  * "Cảnh nền": one card for each scene, with the real picture of it — the day on one side of a diagonal and the night on the other, so "each scene has a light and a dark version" is seen,
- * not read. One choice of two (radio group: arrows move and choose, Tab goes in and out). Pointing at a card, or putting the focus on it, previews it in the big picture above.
+ * not read. One choice of two (radio group: arrows move and choose, Tab goes in and out).
  */
-export function SceneCards({ labelledBy, value, onChange, onPreview }: Props) {
+export function SceneCards({ labelledBy, value, onChange }: Props) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const move = (e: KeyboardEvent, from: SceneName) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -30,7 +28,7 @@ export function SceneCards({ labelledBy, value, onChange, onPreview }: Props) {
     refs.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-2 gap-3" onPointerLeave={() => onPreview(null)}>
+    <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-2 gap-3">
       {SCENE_NAMES.map((scene) => {
         const on = scene === value;
         return (
@@ -45,9 +43,6 @@ export function SceneCards({ labelledBy, value, onChange, onPreview }: Props) {
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(scene)}
             onKeyDown={(e) => move(e, scene)}
-            onPointerEnter={() => onPreview(scene)}
-            onFocus={() => onPreview(scene)}
-            onBlur={() => onPreview(null)}
             className={cn(
               "group flex min-w-0 cursor-pointer flex-col gap-2 rounded-2xl border-2 bg-card p-2 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
               on ? "border-selected" : "border-card-line hover:border-muted",
