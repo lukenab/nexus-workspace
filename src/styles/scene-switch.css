@@ -41,3 +41,33 @@ html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]
     animation: none !important;
   }
 }
+
+/* Hồ Gươm: the lamps (--hgGlow) and the windows (--hgWinOp) come on and go off gently, as the day and night groups of Sài Gòn fade (1.2 s, city-scene.css). They are variables, so they have to be registered
+   as numbers to be animated. Light and dark of the app, and the lights that come on after the sign-in screen appears (login.css), both use it. A scene that has just been put in the page starts at its
+   own values (nothing is animated then). */
+@property --hgGlow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --hgWinOp {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.nx-scene[data-scene="hoguom"] {
+  transition:
+    --hgGlow 1.2s ease,
+    --hgWinOp 1.2s ease;
+}
+/* Less motion: the lights come on and go off at once, in Hồ Gươm and in Sài Gòn. */
+@media (prefers-reduced-motion: reduce) {
+  .nx-scene[data-scene="hoguom"] {
+    transition: none;
+  }
+  .nx-day,
+  .nx-night,
+  .nx-ov {
+    transition: none;
+  }
+}

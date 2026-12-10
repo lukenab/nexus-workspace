@@ -35,6 +35,15 @@
   --lg-err-ink: #ffb4ab;
 }
 
+/* The colour behind the scene while it loads follows the scene: the sky of Hồ Gươm. The static page (before the scene is in) goes by <html data-scene>, which the boot script sets, and the scene in the page
+   has the last word. */
+html[data-scene="hoguom"] .lg-root,
+.lg-root:has(.nx-scene[data-scene="hoguom"]) { --lg-bg: #dceae2; }
+html[data-scene="hoguom"][data-theme="dark"] .lg-root,
+[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="hoguom"]) { --lg-bg: #1c2b48; }
+.lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #b3d4d6; }
+[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #0e1a30; }
+
 /* ---- keyframes ---- */
 @keyframes lg-scene-in {
   from { opacity: 0; transform: scale(1.04); }
@@ -80,6 +89,9 @@
 /* Night: the city lights come on a moment after the scene appears (the transition itself is in city-scene.css). */
 .lg-unlit .nx-night { opacity: 0 !important; }
 .lg-unlit .nx-day { opacity: 1 !important; }
+/* Hồ Gươm has no day and night groups: the lamps of the lake side (--hgGlow) and the windows (--hgWinOp) are variables. At night they start off and come on after the scene appears,
+   at the speed of the Sài Gòn lights (the transition of the two variables is in scene-switch.css). By day nothing is set, so nothing changes. */
+[data-theme="dark"] .lg-unlit .nx-scene[data-scene="hoguom"] { --hgGlow: 0; --hgWinOp: 0.12; }
 
 /* ---- layout ---- */
 .lg-tg {
