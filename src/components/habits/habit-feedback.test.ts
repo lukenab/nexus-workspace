@@ -99,7 +99,7 @@ describe("after the count dialog", () => {
     useHabits.getState().setLog(id, TUE, 3);
     useHabits.getState().setLog(id, TUE, 8); // changed in the dialog
     announceCountChange(id, TUE, 3);
-    expect(toast()?.message).toBe("Đã cập nhật T3 24/11 · Nước: 8/8");
+    expect(toast()?.message).toBe("Đã cập nhật T3 24/11 · Nước: 8/8 ly");
     toast()?.action?.run();
     expect(valueOn(habit(id), TUE)).toBe(3);
   });

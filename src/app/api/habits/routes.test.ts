@@ -45,7 +45,7 @@ const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = async (res: Response) => (await res.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const uuid = () => crypto.randomUUID();
 
-type Habit = { id: string; name: string; color: string; days: number[]; target: number; unit: string; log: Record<string, number>; archivedAt?: string; deletedAt?: string };
+type Habit = { id: string; name: string; color: string; days: number[]; target: number; unit: string; step: number; log: Record<string, number>; archivedAt?: string; deletedAt?: string };
 const make = async (who: string, body: Record<string, unknown> = {}): Promise<Habit> => {
   as(who);
   const res = await POST(req("POST", { name: "Đọc sách", ...body }));
@@ -97,6 +97,11 @@ describe("create", () => {
   it("forgets the unit of a habit that is ticked, not counted", async () => {
     expect((await make(A, { target: 0, unit: "ly" })).unit).toBe("");
   });
+  it("keeps the step of a habit counted in steps (2000 ml in steps of 500 ml is 4 steps), and is 1 without one", async () => {
+    expect(await make(A, { target: 4, unit: "ml", step: 500 })).toMatchObject({ target: 4, unit: "ml", step: 500 });
+    expect((await make(A, { target: 8, unit: "ly" })).step).toBe(1);
+    expect((await make(A, { target: 0, step: 500 })).step).toBe(1);
+  });
   it("refuses what does not fit, naming the field", async () => {
     as(A);
     const field = async (body: unknown) => Object.keys((await json(await POST(req("POST", body)))).error.fields ?? {}).map((k) => k.split(".")[0]);
@@ -107,6 +112,8 @@ describe("create", () => {
     expect(await field({ target: 100 })).toContain("target");
     expect(await field({ target: 1.5 })).toContain("target");
     expect(await field({ unit: "x".repeat(13) })).toContain("unit");
+    expect(await field({ step: 0 })).toContain("step");
+    expect(await field({ step: 10_001 })).toContain("step");
     expect(await field({ name: "x".repeat(101) })).toContain("name");
     expect(await field({ id: "h1" })).toContain("id");
     expect(await field({ log: { "26/11/2026": 1 } })).toContain("log");
@@ -153,6 +160,13 @@ describe("change", () => {
     expect((await json(res)).habit).toMatchObject({ name: "Mới", target: 8, unit: "ly", days: [0, 1] });
     as(A);
     expect((await json(await PATCH(req("PATCH", { target: 0 }), ctx(habit.id)))).habit).toMatchObject({ target: 0, unit: "" });
+  });
+  it("changes the step, and puts it back to 1 when the habit is no longer counted", async () => {
+    const habit = await make(A, { target: 4, unit: "ml", step: 500 });
+    as(A);
+    expect((await json(await PATCH(req("PATCH", { step: 250, target: 8 }), ctx(habit.id)))).habit).toMatchObject({ target: 8, step: 250, unit: "ml" });
+    as(A);
+    expect((await json(await PATCH(req("PATCH", { target: 0 }), ctx(habit.id)))).habit).toMatchObject({ target: 0, step: 1 });
   });
   it("refuses an empty change, answers 404 for another person's habit, and 404 for a bad id", async () => {
     const habit = await make(A);

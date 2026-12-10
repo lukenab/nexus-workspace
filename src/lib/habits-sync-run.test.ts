@@ -23,7 +23,7 @@ import { useUi } from "@/stores/ui-store";
 import type { Habit } from "@/types/habits";
 
 const habit = (id: string, over: Partial<Habit> = {}): Habit => ({ id, name: id, color: "#1f6f78", days: [0, 1, 2, 3, 4, 5, 6], target: 0, unit: "", log: {}, ...over });
-const server = (id: string, over: Partial<ServerHabit> = {}): ServerHabit => ({ id, name: id, color: "#1f6f78", days: [0, 1, 2, 3, 4, 5, 6], target: 0, unit: "", log: {}, ...over });
+const server = (id: string, over: Partial<ServerHabit> = {}): ServerHabit => ({ id, name: id, color: "#1f6f78", days: [0, 1, 2, 3, 4, 5, 6], target: 0, unit: "", step: 1, log: {}, ...over });
 const store = () => useHabits.getState();
 const ids = () => store().habits.map((h) => h.id);
 const settle = async () => {

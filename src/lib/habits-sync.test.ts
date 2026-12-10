@@ -8,12 +8,21 @@ const known = (...habits: Habit[]) => new Map(habits.map((h) => [h.id, h]));
 
 describe("a habit as the server and the browser see it", () => {
   it("has no archive or delete time in the browser when the server sends none", () => {
-    const s: ServerHabit = { id: "a", name: "A", color: "#1f6f78", days: [2, 0], target: 0, unit: "", log: { "2026-11-25": 1 } };
-    expect(habitFromServer(s)).toEqual({ id: "a", name: "A", color: "#1f6f78", days: [0, 2], target: 0, unit: "", log: { "2026-11-25": 1 }, archivedAt: null, deletedAt: null });
+    const s: ServerHabit = { id: "a", name: "A", color: "#1f6f78", days: [2, 0], target: 0, unit: "", step: 1, log: { "2026-11-25": 1 } };
+    expect(habitFromServer(s)).toEqual({ id: "a", name: "A", color: "#1f6f78", days: [0, 2], target: 0, unit: "", step: 1, log: { "2026-11-25": 1 }, archivedAt: null, deletedAt: null });
     expect(habitFromServer({ ...s, archivedAt: "2026-11-25T01:00:00.000Z" }).archivedAt).toBe("2026-11-25T01:00:00.000Z");
   });
   it("sends the days in order and never the history in the fields", () => {
-    expect(habitFieldsOf(habit("a", { days: [4, 0, 2], log: { "2026-11-25": 1 } }))).toEqual({ name: "a", color: "#1f6f78", days: [0, 2, 4], target: 0, unit: "" });
+    expect(habitFieldsOf(habit("a", { days: [4, 0, 2], log: { "2026-11-25": 1 } }))).toEqual({ name: "a", color: "#1f6f78", days: [0, 2, 4], target: 0, unit: "", step: 1 });
+  });
+  it("sends the step of a counted habit (2000 ml in steps of 500 ml is 4 steps), and 1 when a habit saved before steps has none", () => {
+    expect(habitFieldsOf(habit("a", { target: 4, unit: "ml", step: 500 }))).toMatchObject({ target: 4, unit: "ml", step: 500 });
+    expect(habitFieldsOf(habit("a", { target: 8, unit: "ly" })).step).toBe(1);
+  });
+  it("patches the step when only the step changed", () => {
+    const before = habit("a", { target: 4, unit: "ml", step: 500 });
+    const ops = diffHabits(known(before), [{ ...before, step: 250, target: 8 }]);
+    expect(ops.patch).toEqual([{ id: "a", fields: { target: 8, step: 250 } }]);
   });
 });
 

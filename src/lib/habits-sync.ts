@@ -1,12 +1,13 @@
 import type { HabitFields, ServerHabit } from "@/lib/habits-api";
+import { stepOf } from "@/lib/habits";
 import { lifecycleSteps } from "@/lib/tasks-sync";
 import type { LifecycleAction } from "@/lib/tasks-api";
 import type { Habit } from "@/types/habits";
 
 /** The parts of a habit that are saved with a patch. The history (`log`) goes one day at a time. */
-export const HABIT_FIELD_KEYS = ["name", "color", "days", "target", "unit"] as const;
+export const HABIT_FIELD_KEYS = ["name", "color", "days", "target", "unit", "step"] as const;
 
-export const habitFieldsOf = (h: Habit): HabitFields => ({ name: h.name, color: h.color, days: [...h.days].sort((a, b) => a - b), target: h.target, unit: h.unit });
+export const habitFieldsOf = (h: Habit): HabitFields => ({ name: h.name, color: h.color, days: [...h.days].sort((a, b) => a - b), target: h.target, unit: h.unit, step: stepOf(h) });
 
 /** A habit as the browser keeps it. */
 export const habitFromServer = (s: ServerHabit): Habit => ({
@@ -16,6 +17,7 @@ export const habitFromServer = (s: ServerHabit): Habit => ({
   days: [...s.days].sort((a, b) => a - b),
   target: s.target,
   unit: s.unit,
+  step: s.step,
   log: { ...s.log },
   archivedAt: s.archivedAt ?? null,
   deletedAt: s.deletedAt ?? null,

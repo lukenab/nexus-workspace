@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME } from "@/config/habits";
+import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
+import { stepForUnit, stepOf } from "@/lib/habits";
 import { WEEKDAY_LETTERS } from "@/config/streak";
 import { deleteWithUndo } from "@/stores/archive-actions";
 import { useHabits } from "@/stores/habits-store";
@@ -20,7 +21,10 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-type Draft = Pick<Habit, "name" | "days" | "target" | "unit" | "color">;
+type Draft = Pick<Habit, "name" | "days" | "target" | "unit" | "color"> & { step: number };
+
+/** The daily target typed as an amount and the step typed as an amount become the number of steps: 2000 and 500 are 4 steps (never fewer than 1, never more than the most a habit may have). */
+const stepsFor = (total: number, step: number) => Math.min(Math.max(Math.round(total / step), 1), MAX_COUNT_TARGET);
 
 /**
  * Edit panel of a habit: name, days, target and color are changed in a draft and kept with "Lưu". A new habit ("+ Thói quen mới")
@@ -35,12 +39,21 @@ export function HabitEditor({ habit }: { habit: Habit }) {
   const isNew = useHabits((s) => s.unsavedId === habit.id);
   const notify = useUi((s) => s.notify);
   const nameRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<Draft>({ name: habit.name, days: habit.days, target: habit.target, unit: habit.unit, color: habit.color });
+  const [draft, setDraft] = useState<Draft>({ name: habit.name, days: habit.days, target: habit.target, unit: habit.unit, color: habit.color, step: stepOf(habit) });
   const [error, setError] = useState("");
   const counted = draft.target > 0;
-  // The number is typed as text so it can be empty for a moment; it goes into the draft as soon as it is a valid count.
-  const [targetDraft, setTargetDraft] = useState(String(habit.target || DEFAULT_COUNT_TARGET));
+  // The daily amount is typed as text so it can be empty for a moment; the draft takes it as soon as it is valid. `target` of the draft is the number of steps (2000 ml is 4 steps of 500 ml).
+  const [totalDraft, setTotalDraft] = useState(String((habit.target || DEFAULT_COUNT_TARGET) * stepOf(habit)));
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  /** A new unit may change the step (ml goes by 500): the amount stays what was typed. */
+  const changeUnit = (unit: string, total: number) => {
+    const step = stepForUnit(unit);
+    change({ unit, step, target: stepsFor(total, step) });
+  };
+  const typedTotal = () => {
+    const n = parseInt(totalDraft, 10);
+    return n > 0 ? n : draft.target * draft.step;
+  };
 
   useEffect(() => {
     const input = nameRef.current;
@@ -132,9 +145,11 @@ export function HabitEditor({ habit }: { habit: Habit }) {
             variant="segment"
             aria-pressed={counted}
             onClick={() => {
+              const unit = draft.unit || DEFAULT_COUNT_UNIT;
+              const step = stepForUnit(unit);
               const target = draft.target || DEFAULT_COUNT_TARGET;
-              change({ target, unit: draft.unit || DEFAULT_COUNT_UNIT });
-              setTargetDraft(String(target));
+              change({ target, unit, step });
+              setTotalDraft(String(target * step));
             }}
             className="text-[13px] font-bold"
           >
@@ -145,28 +160,41 @@ export function HabitEditor({ habit }: { habit: Habit }) {
               <input
                 type="number"
                 min={1}
-                max={MAX_COUNT_TARGET}
+                inputMode="numeric"
                 aria-label="Số lượng mỗi ngày"
-                value={targetDraft}
+                value={totalDraft}
                 onChange={(e) => {
-                  setTargetDraft(e.target.value);
+                  setTotalDraft(e.target.value);
                   const n = parseInt(e.target.value, 10);
-                  if (n > 0) change({ target: Math.min(n, MAX_COUNT_TARGET) });
+                  if (n > 0) change({ target: stepsFor(n, draft.step) });
                 }}
-                onBlur={() => setTargetDraft(String(draft.target))}
-                className={`${FIELD} w-16 px-2.5`}
+                onBlur={() => setTotalDraft(String(draft.target * draft.step))}
+                className={`${FIELD} w-24 px-2.5`}
               />
               <input
                 aria-label="Đơn vị"
                 placeholder="đơn vị"
                 maxLength={MAX_UNIT_LENGTH}
                 value={draft.unit}
-                onChange={(e) => change({ unit: e.target.value })}
+                onChange={(e) => changeUnit(e.target.value, typedTotal())}
                 className={`${FIELD} w-24 px-2.5`}
               />
+              <Button
+                type="button"
+                variant="segment"
+                aria-pressed={draft.unit.trim().toLowerCase() === WATER_UNIT}
+                onClick={() => {
+                  changeUnit(WATER_UNIT, WATER_DEFAULT_TOTAL);
+                  setTotalDraft(String(stepsFor(WATER_DEFAULT_TOTAL, stepForUnit(WATER_UNIT)) * stepForUnit(WATER_UNIT)));
+                }}
+                className="text-[13px] font-bold"
+              >
+                {HABIT_MESSAGES.water}
+              </Button>
             </>
           )}
         </div>
+        {counted && draft.step > 1 && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.waterHint(draft.step)}</p>}
       </Group>
 
       <Group label="Màu">

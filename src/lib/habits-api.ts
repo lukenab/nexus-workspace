@@ -10,12 +10,14 @@ export type ServerHabit = {
   days: number[];
   target: number;
   unit: string;
+  /** How much one tap adds, in `unit`; `target` counts the steps. */
+  step: number;
   log: Record<string, number>;
   archivedAt?: string;
   deletedAt?: string;
 };
 /** The parts of a habit that are saved with `PATCH`. The history goes one day at a time. */
-export type HabitFields = { name: string; color: string; days: number[]; target: number; unit: string };
+export type HabitFields = { name: string; color: string; days: number[]; target: number; unit: string; step: number };
 
 /** Every habit of the person, archived and deleted ones too. */
 export const fetchAllHabits = async () => (await apiFetch<{ habits: ServerHabit[] }>("/api/habits?scope=all")).habits;

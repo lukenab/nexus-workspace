@@ -10,6 +10,17 @@ export const DEFAULT_COUNT_TARGET = 8;
 export const DEFAULT_COUNT_UNIT = "lần";
 export const MAX_COUNT_TARGET = 99;
 export const MAX_UNIT_LENGTH = 12;
+/** The most one tap may add (the same limit as the server's `habits_step_check`). */
+export const MAX_STEP = 10_000;
+/** Level buttons ("500 ml", "1000 ml"…) are shown in the count dialog when a habit has a step and at most this many of them. */
+export const MAX_LEVEL_BUTTONS = 8;
+
+/**
+ * A habit counted in ml (water) is taken in steps: the number saved is of steps and each tap adds one, so 2000 ml is 4 steps of 500 ml. Any other unit counts one by one.
+ */
+export const WATER_UNIT = "ml";
+export const WATER_STEP = 500;
+export const WATER_DEFAULT_TOTAL = 2000;
 
 /** Days walked back by each statistic. */
 export const CURRENT_STREAK_LOOKBACK = 400;
@@ -29,6 +40,11 @@ export const HABIT_MESSAGES = {
   remove: "Xóa",
   saved: "Đã lưu thói quen.",
   needName: "Hãy đặt tên cho thói quen.",
+  water: "Nước (ml)",
+  waterHint: (step: number) => `Mỗi lần bấm + là ${step} ml.`,
+  levels: "Đánh dấu theo nấc",
+  stepUp: (name: string, amount: string) => `Thêm ${amount} · ${name}`,
+  stepDown: (name: string, amount: string) => `Bớt ${amount} · ${name}`,
   everyDay: "Mỗi ngày",
   done: "Hoàn thành",
   undo: "Hoàn tác",

@@ -9,6 +9,8 @@ export type Habit = {
   target: number;
   /** Only used when target > 0, e.g. "ly". */
   unit: string;
+  /** Only used when target > 0: how much one tap adds, in `unit` (500 for 2000 ml taken by 500 ml). `target` is then the number of steps and `log` counts taps. Absent = 1 (habits saved before this). */
+  step?: number;
   /** 'YYYY-MM-DD' → recorded value (a tick is 1). */
   log: Record<string, number>;
   /** Put away (see lib/archive.ts): hidden from every page and from search until restored. ISO time. */
