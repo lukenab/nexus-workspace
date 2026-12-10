@@ -15,9 +15,9 @@ describe("the scene setting", () => {
     expect(useSettings.getState().scene).toBe("hoguom");
   });
   it("a copy saved before there were two scenes (no scene) comes back as the default, Hồ Gươm, the rest as it was saved", () => {
-    expect(mergeSettings({ themeMode: "dark", level: 4, veil: 0.3 })).toEqual({ themeMode: "dark", level: 4, veil: 0.3, scene: "hoguom" });
-    expect(mergeSettings(undefined)).toEqual({ scene: "hoguom" });
-    expect(mergeSettings(null)).toEqual({ scene: "hoguom" });
+    expect(mergeSettings({ themeMode: "dark", level: 4, veil: 0.3 })).toEqual({ themeMode: "dark", level: 4, veil: 0.3, scene: "hoguom", syncedFor: null });
+    expect(mergeSettings(undefined)).toEqual({ scene: "hoguom", syncedFor: null });
+    expect(mergeSettings(null)).toEqual({ scene: "hoguom", syncedFor: null });
   });
   it("a saved Sài Gòn stays (the person chose it), and a value that is not a scene is the default", () => {
     expect(mergeSettings({ scene: "saigon" }).scene).toBe("saigon");
@@ -31,7 +31,25 @@ describe("the scene setting", () => {
   });
   it("is part of what is saved", () => {
     expect(pickSettings(useSettings.getState()).scene).toBe("hoguom");
-    expect(Object.keys(pickSettings(useSettings.getState())).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+    expect(Object.keys(pickSettings(useSettings.getState())).sort()).toEqual([...Object.keys(DEFAULT_SETTINGS), "syncedFor"].sort());
+  });
+});
+
+describe("the settings of the account in the store", () => {
+  it("remembers who they were last synced with, and the browser saves that too", () => {
+    expect(useSettings.getState().syncedFor).toBeNull();
+    expect(pickSettings({ ...useSettings.getState(), syncedFor: "u1" }).syncedFor).toBe("u1");
+    expect(mergeSettings({ syncedFor: "u1" }).syncedFor).toBe("u1");
+    expect(mergeSettings({ syncedFor: 5 }).syncedFor).toBeNull();
+    expect(mergeSettings({}).syncedFor).toBeNull();
+  });
+  it("takes the server's settings, the defaults for what it has not, and leaves the settings of the device", () => {
+    useSettings.setState({ mobileMotion: true, desktopNotify: true, themeMode: "dark", level: 0, scene: "hoguom", syncedFor: null, remote: false });
+    useSettings.getState().replaceFromServer({ scene: "saigon", veil: 0.4 }, "u1");
+    expect(useSettings.getState()).toMatchObject({ scene: "saigon", veil: 0.4, themeMode: DEFAULT_SETTINGS.themeMode, level: DEFAULT_SETTINGS.level, mobileMotion: true, desktopNotify: true, syncedFor: "u1", remote: true });
+    useSettings.getState().replaceFromServer({ scene: "paris" as never }, "u1");
+    expect(useSettings.getState().scene).toBe("hoguom");
+    useSettings.setState({ ...DEFAULT_SETTINGS, syncedFor: null, remote: false });
   });
 });
 

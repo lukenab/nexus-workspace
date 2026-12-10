@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { accountOf, type AccountSettings } from "@/lib/settings-sync";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { DEFAULT_SCENE, sceneOf } from "@/config/scenes";
 import type { MotionLevel, SceneName, ThemeMode } from "@/types/nexus";
@@ -38,8 +39,18 @@ export type SettingsState = {
   learnReview: number;
 };
 
+/** Where the settings stand with the server (lib/settings-sync-run.ts). */
+type SettingsSync = {
+  /** Persisted: who the settings of the account (lib/settings-sync.ts) were last synced with (users.id), so another person on this browser never inherits them. */
+  syncedFor: string | null;
+  /** Session only: the server has been reached and agrees with these settings; changes are sent to it. */
+  remote: boolean;
+};
+
 type SettingsActions = {
   set: <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => void;
+  /** The server's settings become this browser's (the ones it does not have are the defaults, never what another person left here), and from now on changes are sent to it too. The settings of the device are not touched. */
+  replaceFromServer: (account: Partial<AccountSettings>, userId: string) => void;
 };
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -63,8 +74,15 @@ export const DEFAULT_SETTINGS: SettingsState = {
   learnReview: 100,
 };
 
-/** What of the settings is saved in the browser: all of it (`SettingsState`, no actions). */
-export const pickSettings = (s: SettingsState): SettingsState => ({
+/** The settings of the account as they are for a person who never changed one. */
+export const DEFAULT_ACCOUNT: AccountSettings = accountOf(DEFAULT_SETTINGS);
+
+/** The settings of the account a person has once the server's are taken: the server's, and the defaults for what it does not have. */
+export const accountFromServer = (server: Partial<AccountSettings>): AccountSettings => accountOf({ ...DEFAULT_ACCOUNT, ...server, scene: sceneOf(server.scene) });
+
+/** What of the settings is saved in the browser: all of it (`SettingsState`), and who the account part was last synced with. */
+export const pickSettings = (s: SettingsState & Pick<SettingsSync, "syncedFor">): SettingsState & Pick<SettingsSync, "syncedFor"> => ({
+  syncedFor: s.syncedFor,
   themeMode: s.themeMode,
   scene: s.scene,
   level: s.level,
@@ -87,19 +105,22 @@ export const pickSettings = (s: SettingsState): SettingsState => ({
 
 /**
  * What a saved copy of the settings contributes when the app starts (the rest keeps its default): `sounds` (the four ambient sliders of the preview, dropped) is ignored,
- * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is Sài Gòn.
+ * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Hồ Gươm). `syncedFor` is a user id or nothing.
  */
-export function mergeSettings(persisted: unknown): Partial<SettingsState> {
-  const { sounds: _sounds, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown };
+export function mergeSettings(persisted: unknown): Partial<SettingsState> & { syncedFor: string | null } {
+  const { sounds: _sounds, syncedFor, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown; syncedFor?: unknown };
   void _sounds;
-  return { ...p, scene: sceneOf(p.scene) };
+  return { ...p, scene: sceneOf(p.scene), syncedFor: typeof syncedFor === "string" ? syncedFor : null };
 }
 
-export const useSettings = create<SettingsState & SettingsActions>()(
+export const useSettings = create<SettingsState & SettingsSync & SettingsActions>()(
   persist(
     (set) => ({
       ...DEFAULT_SETTINGS,
+      syncedFor: null,
+      remote: false,
       set: (key, value) => set({ [key]: value } as Pick<SettingsState, typeof key>),
+      replaceFromServer: (account, userId) => set({ ...accountFromServer(account), syncedFor: userId, remote: true }),
     }),
     {
       name: STORAGE_KEYS.settings,
@@ -107,7 +128,7 @@ export const useSettings = create<SettingsState & SettingsActions>()(
       storage: createJSONStorage(() => localStorage),
       // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
       skipHydration: true,
-      partialize: (s): SettingsState => pickSettings(s),
+      partialize: (s) => pickSettings(s),
       merge: (persisted, current) => ({ ...current, ...mergeSettings(persisted) }),
     },
   ),

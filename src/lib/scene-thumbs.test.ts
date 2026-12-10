@@ -8,7 +8,7 @@ import { SCENE_SOURCES } from "@/lib/scene-thumbs";
 const root = process.cwd();
 const fingerprint = (scene: keyof typeof SCENE_SOURCES) =>
   createHash("sha1")
-    .update(SCENE_SOURCES[scene].map((f) => readFileSync(path.join(root, f), "utf8")).join("\n--\n"))
+    .update(SCENE_SOURCES[scene].map((f) => readFileSync(path.join(root, f), "utf8").replaceAll("\r\n", "\n")).join("\n--\n"))
     .digest("hex");
 const manifest = JSON.parse(readFileSync(path.join(root, "public/scenes/thumbs.json"), "utf8")) as Record<string, string>;
 
