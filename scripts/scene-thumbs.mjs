@@ -22,7 +22,8 @@ const SOURCES = {
   saigon: ["src/assets/scene/city-scene.svg", "src/styles/city-scene.css"],
   hoguom: ["src/assets/scene/hoguom-scene.svg", "src/styles/hoguom-scene.css"],
 };
-const read = (f) => readFileSync(path.join(root, f), "utf8");
+// line endings do not count: a checkout on Windows (CRLF) and CI (LF) must give the same fingerprint
+const read = (f) => readFileSync(path.join(root, f), "utf8").replaceAll("\r\n", "\n");
 const fingerprint = (scene) => createHash("sha1").update(SOURCES[scene].map(read).join("\n--\n")).digest("hex");
 
 const out = path.join(root, "public/scenes");
