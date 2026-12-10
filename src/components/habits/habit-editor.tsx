@@ -16,7 +16,7 @@ import type { Habit } from "@/types/habits";
 
 /** A choice of the goal: a button of its own, in the colours of the day buttons when it is the one chosen. */
 const SEGMENT =
-  "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-pill border border-card-line bg-card px-2 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-selected-ink";
+  "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-pill border border-card-line bg-card px-2.5 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-selected-ink";
 
 const FIELD = "min-h-11 rounded-xl border border-card-line bg-panel px-3 text-sm text-ink";
 
@@ -149,9 +149,9 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       </Group>
 
       <Group label="Mục tiêu">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* two buttons: "Tick một lần" and the count, whose menu chooses what is counted (times, ml, a unit the habit already had); the amount sits at their right once it is counted */}
-          <div className="flex min-w-0 flex-auto gap-1.5">
+          <div className="flex gap-1.5">
             <button type="button" aria-pressed={!counted} onClick={() => change({ target: 0 })} className={SEGMENT}>
               Tick một lần
             </button>
@@ -171,7 +171,7 @@ export function HabitEditor({ habit }: { habit: Habit }) {
             </DropdownMenu>
           </div>
           {counted && (
-            <label className="flex min-h-11 w-20 shrink-0 items-center gap-1 rounded-xl border border-card-line bg-panel px-2 focus-within:outline-2 focus-within:outline-(--focus)">
+            <label className="flex min-h-11 w-[4.5rem] shrink-0 items-center rounded-xl border border-card-line bg-panel px-1.5 focus-within:outline-2 focus-within:outline-(--focus)">
               <input
                 type="number"
                 min={1}
@@ -186,9 +186,6 @@ export function HabitEditor({ habit }: { habit: Habit }) {
                 onBlur={() => setTotalDraft(String(draft.target * draft.step))}
                 className={cn("w-full min-w-0 [appearance:textfield] border-0 bg-transparent p-0 text-right font-extrabold text-ink tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", totalDraft.length >= 5 ? "text-sm" : "text-base")}
               />
-              <span aria-hidden="true" className="shrink-0 text-xs text-muted">
-                {unitKey === WATER_UNIT ? WATER_UNIT : ""}
-              </span>
             </label>
           )}
         </div>

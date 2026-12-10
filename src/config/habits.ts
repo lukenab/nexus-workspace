@@ -45,7 +45,7 @@ export const HABIT_MESSAGES = {
   /** In the bar of the goal, where the unit is in the amount beside it. */
   waterShort: "Nước",
   /** Under the amount: what it is for, and with a step what one tap adds. */
-  amountHint: (step: number, unit: string) => (step > 1 ? `Mỗi ngày · mỗi lần bấm + là ${step} ${unit}.` : "Mỗi ngày."),
+  amountHint: (step: number, unit: string) => (step > 1 ? `Số ${unit} mỗi ngày · mỗi lần bấm + là ${step} ${unit}.` : "Mỗi ngày."),
   levels: "Đánh dấu theo nấc",
   stepUp: (name: string, amount: string) => `Thêm ${amount} · ${name}`,
   stepDown: (name: string, amount: string) => `Bớt ${amount} · ${name}`,
