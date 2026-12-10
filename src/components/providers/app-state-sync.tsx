@@ -9,6 +9,7 @@ import { usePlanOptionsSync } from "@/hooks/use-plan-options-sync";
 import { useNotesSync } from "@/hooks/use-notes-sync";
 import { useFocusSync } from "@/hooks/use-focus-sync";
 import { useHabitsSync } from "@/hooks/use-habits-sync";
+import { useSettingsSync } from "@/hooks/use-settings-sync";
 import { useStreakSync } from "@/hooks/use-streak-sync";
 import { useSubjectMigration } from "@/hooks/use-subject-migration";
 import { useSubjectsSync } from "@/hooks/use-subjects-sync";
@@ -28,6 +29,7 @@ export function AppStateSync() {
   useTasksSync();
   useHabitsSync();
   usePlanOptionsSync();
+  useSettingsSync();
   useFocusSync();
   useLearnSync();
   useStreakSync();
