@@ -14,9 +14,9 @@ import { useHabits } from "@/stores/habits-store";
 import { useUi } from "@/stores/ui-store";
 import type { Habit } from "@/types/habits";
 
-/** A choice in the bar of the goal: it uses the colours of the day buttons when it is the one chosen. */
+/** A choice of the goal: a button of its own, in the colours of the day buttons when it is the one chosen. */
 const SEGMENT =
-  "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent px-2 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:bg-selected aria-pressed:text-selected-ink";
+  "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-pill border border-card-line bg-card px-2 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:border-selected aria-pressed:bg-selected aria-pressed:text-selected-ink";
 
 const FIELD = "min-h-11 rounded-xl border border-card-line bg-panel px-3 text-sm text-ink";
 
@@ -150,8 +150,8 @@ export function HabitEditor({ habit }: { habit: Habit }) {
 
       <Group label="Mục tiêu">
         <div className="flex items-center gap-2">
-          {/* one bar: "Tick một lần" and the count, whose menu chooses what is counted (times, ml, a unit the habit already had); the amount sits at its right once it is counted */}
-          <div className="flex min-w-0 flex-auto gap-0.5 rounded-pill border border-card-line bg-card p-0.5">
+          {/* two buttons: "Tick một lần" and the count, whose menu chooses what is counted (times, ml, a unit the habit already had); the amount sits at their right once it is counted */}
+          <div className="flex min-w-0 flex-auto gap-1.5">
             <button type="button" aria-pressed={!counted} onClick={() => change({ target: 0 })} className={SEGMENT}>
               Tick một lần
             </button>
