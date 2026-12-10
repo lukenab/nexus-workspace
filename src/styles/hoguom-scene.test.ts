@@ -56,6 +56,11 @@ describe("the colours", () => {
     expect(night).toContain("--hgUbS:#4a5266;");
     expect(night).toContain("--hgUbSD:#323a4c;");
   });
+  it("the Cathedral is grey stone by day and blue-grey at night, and only its lit windows are yellow: --hgChurchL is #6f7a7a by day (the same as the dark windows) and #ffcf7e at night", () => {
+    for (const v of ["--hgChurch:#a9b0ae;", "--hgChurchS:#8e9795;", "--hgChurchD:#6f7a7a;", "--hgChurchL:#6f7a7a;"]) expect(day, v).toContain(v);
+    for (const v of ["--hgChurch:#2e3a52;", "--hgChurchS:#232d42;", "--hgChurchD:#1c2236;", "--hgChurchL:#ffcf7e;"]) expect(night, v).toContain(v);
+    expect(svg).toContain("var(--hgChurchL)");
+  });
   it("every colour the svg uses is defined for day and for night", () => {
     const used = new Set([...svg.matchAll(/var\((--hg\w+)\)/g)].map((m) => m[1]));
     expect(used.size).toBeGreaterThan(100);
