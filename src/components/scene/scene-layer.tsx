@@ -90,7 +90,10 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   }, [shown, swapped]);
 
   return (
+    // keyed by the scene: a change of scene is a new layer that starts at its own values, so the lights of Hồ Gươm (a transition of two variables, styles/scene-switch.css) are not faded in
+    // from the values the other scene left, which would be a change of scene that looks like the lights coming on
     <div
+      key={shown}
       ref={ref}
       aria-hidden="true"
       data-scene={shown}
