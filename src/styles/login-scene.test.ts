@@ -49,6 +49,11 @@ describe("the lights of Hồ Gươm come on after the sign-in screen appears", (
     expect(reduce).toContain('.nx-scene[data-scene="hoguom"] {\n    transition: none;');
     expect(reduce).toMatch(/\.nx-day,\s*\.nx-night,\s*\.nx-ov \{\s*transition: none;/);
   });
+  it("while light and dark dissolve (<html data-vt>, set by lib/scene-transition.ts) the lights of Hồ Gươm change at once, and the rule comes after the one that animates them", () => {
+    const rule = 'html[data-vt] .nx-scene[data-scene="hoguom"] {\n  transition: none;\n}';
+    expect(switchCss).toContain(rule);
+    expect(switchCss.indexOf(rule)).toBeGreaterThan(switchCss.indexOf("--hgGlow 1.2s ease"));
+  });
 });
 
 describe("the colour behind the scene while it loads", () => {

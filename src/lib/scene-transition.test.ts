@@ -2,14 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-dom", () => ({ flushSync: (fn: () => void) => fn() }));
 
-import { withTransition } from "@/lib/scene-transition";
+import { TRANSITION_ATTR, withTransition } from "@/lib/scene-transition";
 
-type FakeDoc = { visibilityState: string; startViewTransition?: (cb: () => void) => unknown };
+type FakeDoc = { visibilityState: string; startViewTransition?: (cb: () => void) => unknown; documentElement: { attrs: Set<string>; setAttribute: (n: string, v: string) => void; removeAttribute: (n: string) => void } };
 let doc: FakeDoc;
 let calm = false;
 
 beforeEach(() => {
-  doc = { visibilityState: "visible" };
+  const attrs = new Set<string>();
+  doc = { visibilityState: "visible", documentElement: { attrs, setAttribute: (n) => void attrs.add(n), removeAttribute: (n) => void attrs.delete(n) } };
   calm = false;
   vi.stubGlobal("document", doc);
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") ? calm : false }));
@@ -50,5 +51,47 @@ describe("withTransition", () => {
     withTransition(update);
     expect(update).toHaveBeenCalledTimes(1);
     expect(doc.startViewTransition).not.toHaveBeenCalled();
+  });
+
+  describe("the mark on <html> while a transition runs (the lights of Hồ Gươm change at once then)", () => {
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+    it("is there from the start of the transition until it is over", async () => {
+      let finish!: () => void;
+      doc.startViewTransition = vi.fn(() => ({ finished: new Promise<void>((r) => (finish = r)) }));
+      withTransition(vi.fn());
+      expect(doc.documentElement.attrs.has(TRANSITION_ATTR)).toBe(true);
+      finish();
+      await flush();
+      expect(doc.documentElement.attrs.has(TRANSITION_ATTR)).toBe(false);
+    });
+    it("goes too when the browser skips the transition (its `finished` is rejected)", async () => {
+      doc.startViewTransition = vi.fn(() => ({ finished: Promise.reject(new Error("skipped")) }));
+      withTransition(vi.fn());
+      await flush();
+      expect(doc.documentElement.attrs.has(TRANSITION_ATTR)).toBe(false);
+    });
+    it("stays until the last of two overlapping transitions is over", async () => {
+      const finishers: (() => void)[] = [];
+      doc.startViewTransition = vi.fn(() => ({ finished: new Promise<void>((r) => finishers.push(r)) }));
+      withTransition(vi.fn());
+      withTransition(vi.fn());
+      finishers[0]();
+      await flush();
+      expect(doc.documentElement.attrs.has(TRANSITION_ATTR)).toBe(true);
+      finishers[1]();
+      await flush();
+      expect(doc.documentElement.attrs.has(TRANSITION_ATTR)).toBe(false);
+    });
+    it("is never set when there is no transition, and the change is still made if the browser throws", () => {
+      withTransition(vi.fn());
+      expect(doc.documentElement.attrs.size).toBe(0);
+      doc.startViewTransition = vi.fn(() => {
+        throw new Error("no");
+      });
+      const update = vi.fn();
+      withTransition(update);
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(doc.documentElement.attrs.size).toBe(0);
+    });
   });
 });
