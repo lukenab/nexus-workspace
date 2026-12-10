@@ -161,6 +161,8 @@ export const TOOLBAR_COPY = {
   moreActions: "Thao tác khác",
   noteMenu: "Thao tác với ghi chú",
   deleteNote: "Xóa ghi chú",
+  pinNote: "Ghim ghi chú",
+  unpinNote: "Bỏ ghim",
   categoryMenu: (name: string) => `Thao tác với mục ${name}`,
   inCategory: (name: string) => `Trong mục ${name}`,
   moveTo: "Chuyển đến mục",
