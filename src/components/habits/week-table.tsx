@@ -9,7 +9,7 @@ import { NavButton } from "@/components/habits/nav-button";
 import { HABIT_MESSAGES } from "@/config/habits";
 import { ICONS } from "@/config/icons";
 import { WEEKDAY_LETTERS } from "@/config/streak";
-import { applies, isDone, mondayOf, parts, scheduleLabel, valueOn, weekKeys, weekRangeLabel, weekStats } from "@/lib/habits";
+import { amountOf, applies, isDone, mondayOf, parts, scheduleLabel, totalTarget, valueOn, weekKeys, weekRangeLabel, weekStats } from "@/lib/habits";
 import { cn } from "@/lib/utils";
 import { useHabits } from "@/stores/habits-store";
 import type { Habit } from "@/types/habits";
@@ -34,7 +34,7 @@ function cellLabel(h: Habit, key: string, index: number, state: CellState): stri
   const { day, month } = parts(key);
   const status = {
     done: "đã xong",
-    partial: `đang làm ${valueOn(h, key)}/${h.target}`,
+    partial: `đang làm ${amountOf(h, valueOn(h, key))}/${totalTarget(h)}`,
     empty: "chưa làm",
     future: "chưa tới",
     off: "không áp dụng",

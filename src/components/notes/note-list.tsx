@@ -6,13 +6,14 @@ import { live } from "@/lib/archive";
 import { Icon } from "@/components/icon";
 import { catStyle } from "@/components/notes/category-nav";
 import { GmailSection } from "@/components/notes/gmail-section";
+import { NoteMenuItems } from "@/components/notes/note-menu-items";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GMAIL_COPY } from "@/config/gmail";
-import { ALL_NOTES, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES } from "@/config/notes";
+import { ALL_NOTES, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { MAX_NOTES_AT_ONCE, NOTE_SEND_COPY, SHARE_COPY } from "@/config/shares";
+import { MAX_NOTES_AT_ONCE, NOTE_SEND_COPY } from "@/config/shares";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { useIsOwner } from "@/hooks/use-shares";
 import { categoryOf, filterNotes, notePreview } from "@/lib/notes";
@@ -32,15 +33,20 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-/** The "⋯" of a note in the list (the owner only): sending it to other people. */
-function RowMenu({ note, onSend, className }: { note: Note; onSend: () => void; className?: string }) {
+/** The "⋯" of a note in the list: pin it, move it to another category, send it (the owner only: `onSend`), put it away or delete it. */
+function RowMenu({ note, onSend, className }: { note: Note; onSend?: () => void; className?: string }) {
+  const updateNote = useNotes((s) => s.updateNote);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={NOTE_SEND_COPY.rowActions(note.title)} className={cn(MENU_BUTTON, className)}>
         <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label={NOTE_SEND_COPY.rowActions(note.title)} align="end">
-        <DropdownMenuItem onClick={onSend}>{SHARE_COPY.action}</DropdownMenuItem>
+        <NoteMenuItems
+          note={note}
+          onSend={onSend}
+          before={<DropdownMenuItem onClick={() => updateNote(note.id, { pinned: !note.pinned })}>{note.pinned ? TOOLBAR_COPY.unpinNote : TOOLBAR_COPY.pinNote}</DropdownMenuItem>}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -133,7 +139,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                   type="button"
                   {...(picking ? pick(n) : { onClick: () => onOpen(n.id) })}
                   style={catStyle(cat(n).color)}
-                  className={cn("flex min-h-[120px] w-full flex-col gap-2 rounded-card border border-card-line bg-card px-4 py-3.5 text-left text-ink hover:bg-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-card", owner && "pr-12", picking && picked.includes(n.id) && "border-accent/40 bg-accent/10")}
+                  className={cn("flex min-h-[120px] w-full flex-col gap-2 rounded-card border border-card-line bg-card px-4 py-3.5 text-left text-ink hover:bg-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-card", "pr-12", picking && picked.includes(n.id) && "border-accent/40 bg-accent/10")}
                 >
                   <span className="flex items-center gap-2 text-[15px] font-extrabold">
                     <Icon d={NOTE_ICONS.pin} size={14} className="shrink-0" />
@@ -150,7 +156,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                     <Tick on={picked.includes(n.id)} />
                   </span>
                 ) : (
-                  owner && <RowMenu note={n} onSend={() => setSending([n])} className="absolute top-2 right-2" />
+                  <RowMenu note={n} onSend={owner ? () => setSending([n]) : undefined} className="absolute top-2 right-2" />
                 )}
               </div>
             ))}
@@ -168,7 +174,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                   type="button"
                   {...(picking ? pick(n) : { onClick: () => onOpen(n.id) })}
                   style={catStyle(cat(n).color)}
-                  className={cn("flex min-h-14 w-full items-center gap-3.5 rounded-[10px] border-0 border-b border-card-line bg-transparent px-2.5 py-2 text-left text-ink hover:bg-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent", owner && "pr-12", picking && picked.includes(n.id) && "bg-accent/10")}
+                  className={cn("flex min-h-14 w-full items-center gap-3.5 rounded-[10px] border-0 border-b border-card-line bg-transparent px-2.5 py-2 text-left text-ink hover:bg-hover disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent", "pr-12", picking && picked.includes(n.id) && "bg-accent/10")}
                 >
                   {picking && <Tick on={picked.includes(n.id)} />}
                   <Icon d={NOTE_ICONS.doc} size={22} className="cat-ink shrink-0" />
@@ -176,16 +182,16 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                     <span className="truncate text-[14.5px] font-bold">{n.title || NOTE_MESSAGES.untitled}</span>
                     <span className="truncate text-[13px] text-muted">{notePreview(n)}</span>
                   </span>
-                  <span className={cn("flex shrink-0 items-center gap-1.5 text-[12.5px] text-muted", owner && "compact:hidden")}>
+                  <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-muted compact:hidden">
                     {n.src === "gmail" && (
                       <span className="rounded-md border border-card-line bg-card px-1.5 py-px text-[11px] font-bold text-ink">{GMAIL_COPY.label}</span>
                     )}
                     <span aria-hidden="true" className="cat-swatch size-2 rounded-[2px]" />
                     {cat(n).name}
                   </span>
-                  <span className={cn("shrink-0 basis-24 text-right text-[12.5px] text-muted tabular-nums", owner && "compact:basis-auto")}>{n.edited}</span>
+                  <span className="shrink-0 basis-24 text-right text-[12.5px] text-muted tabular-nums compact:basis-auto">{n.edited}</span>
                 </button>
-                {owner && !picking && <RowMenu note={n} onSend={() => setSending([n])} className="absolute top-1/2 right-1 -translate-y-1/2" />}
+                {!picking && <RowMenu note={n} onSend={owner ? () => setSending([n]) : undefined} className="absolute top-1/2 right-1 -translate-y-1/2" />}
               </li>
             ))}
           </ul>

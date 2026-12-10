@@ -6,6 +6,7 @@ import {
   HABIT_COLORS,
   HABIT_MESSAGES,
   MAX_COUNT_TARGET,
+  MAX_STEP,
   MAX_UNIT_LENGTH,
   NEW_HABIT_NAME,
   SEED_DEMO,
@@ -143,6 +144,7 @@ export const useHabits = create<HabitsState & HabitsActions>()(
             if (!next.days.length) next.days = h.days; // at least one day
             next.target = next.target > 0 ? Math.min(Math.round(next.target), MAX_COUNT_TARGET) : 0;
             next.unit = next.target > 0 ? next.unit.slice(0, MAX_UNIT_LENGTH) : "";
+            next.step = next.target > 0 ? Math.min(Math.max(Math.round(next.step ?? 1), 1), MAX_STEP) : 1;
             return next;
           }),
 

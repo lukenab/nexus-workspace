@@ -1,5 +1,5 @@
 import { HABIT_MESSAGES, HABIT_UNDO_MS } from "@/config/habits";
-import { dayLabel, habitDayKey, isDone, valueOn } from "@/lib/habits";
+import { amountOf, dayLabel, habitDayKey, isDone, totalTarget, valueOn } from "@/lib/habits";
 import { useHabits } from "@/stores/habits-store";
 import { useUi } from "@/stores/ui-store";
 
@@ -45,5 +45,5 @@ export function announceCountChange(habitId: string, dayKey: string, openedWith:
   const value = valueOn(habit, dayKey);
   if (value === openedWith || isToday(dayKey)) return;
   const name = habit.name || HABIT_MESSAGES.untitled;
-  announce(HABIT_MESSAGES.updated(dayLabel(dayKey), name, `${value}/${habit.target}`), habitId, dayKey, openedWith);
+  announce(HABIT_MESSAGES.updated(dayLabel(dayKey), name, `${amountOf(habit, value)}/${totalTarget(habit)} ${habit.unit}`.trimEnd()), habitId, dayKey, openedWith);
 }

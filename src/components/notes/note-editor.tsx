@@ -4,27 +4,24 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { AttachedFiles } from "@/components/files/attached-files";
 import { Icon } from "@/components/icon";
-import { ICONS } from "@/config/icons";
 import { BlockEditor, useNoteBlocks } from "@/components/notes/block-editor";
 import { useNoteHistory } from "@/hooks/use-note-history";
+import { NoteMenuItems } from "@/components/notes/note-menu-items";
 import { NoteToolbar } from "@/components/notes/note-toolbar";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ARCHIVE_COPY } from "@/config/archive";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EDITOR_COPY, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
-import { NOTE_SEND_COPY, SHARE_COPY } from "@/config/shares";
+import { NOTE_SEND_COPY } from "@/config/shares";
 import { useIsOwner } from "@/hooks/use-shares";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { live } from "@/lib/archive";
 import { categoryOf } from "@/lib/notes";
 import { cn } from "@/lib/utils";
-import { archiveWithUndo, deleteWithUndo } from "@/stores/archive-actions";
 import { useNotes } from "@/stores/notes-store";
 import { usePlan } from "@/stores/plan-store";
-import { useUi } from "@/stores/ui-store";
 import type { Note } from "@/types/nexus";
 
 /**
@@ -36,7 +33,6 @@ import type { Note } from "@/types/nexus";
 export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const categories = useNotes((s) => s.categories);
   const updateNote = useNotes((s) => s.updateNote);
-  const notify = useUi((s) => s.notify);
   const owner = useIsOwner();
   const [sharing, setSharing] = useState(false);
   const allTasks = usePlan((s) => s.tasks);
@@ -105,45 +101,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={TOOLBAR_COPY.noteMenu} align="end">
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                {TOOLBAR_COPY.moveTo}
-                <Icon d={NOTE_ICONS.back} size={14} className="rotate-180 text-muted" />
-              </DropdownMenuSubTrigger>
-              <DropdownMenuContent aria-label={TOOLBAR_COPY.moveTo} side="right" align="start" sideOffset={6} className="min-w-[200px]">
-                {categories.map((c) => (
-                  <DropdownMenuItem
-                    key={c.id}
-                    disabled={c.id === cat.id}
-                    onClick={() => {
-                      updateNote(note.id, { cat: c.id });
-                      notify(TOOLBAR_COPY.moved(c.name));
-                    }}
-                  >
-                    <span aria-hidden="true" className="mr-2.5 size-2.5 shrink-0 rounded-[3px]" style={{ background: c.color }} />
-                    <span className="min-w-0 flex-auto truncate">{c.name}</span>
-                    {c.id === cat.id && <Icon d={ICONS.check} size={14} aria-label={TOOLBAR_COPY.current} />}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenuSub>
-            <DropdownMenuSeparator />
-            {owner && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
-            <DropdownMenuItem
-              onClick={() => {
-                if (archiveWithUndo("note", note.id)) onBack();
-              }}
-            >
-              {ARCHIVE_COPY.action}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="danger"
-              onClick={() => {
-                if (deleteWithUndo("note", note.id)) onBack();
-              }}
-            >
-              {TOOLBAR_COPY.deleteNote}
-            </DropdownMenuItem>
+            <NoteMenuItems note={note} onSend={owner ? () => setSharing(true) : undefined} onGone={onBack} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -239,6 +239,8 @@ export const habits = pgTable(
     /** 0 = tick once a day, > 0 = a count per day. */
     target: integer("target").notNull().default(0),
     unit: text("unit").notNull().default(""),
+    /** How much one tap adds, in `unit` (a counted habit only): 500 for a 2000 ml target taken in steps of 500 ml. `target` is the number of steps, so what is logged is the number of taps. */
+    step: integer("step").notNull().default(1),
     position: integer("position").notNull().default(0),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -251,6 +253,7 @@ export const habits = pgTable(
     index("habits_user_deleted_idx").on(t.userId, t.deletedAt),
     check("habits_days_check", sql`cardinality(${t.days}) between 1 and 7`),
     check("habits_target_check", sql`${t.target} between 0 and 99`),
+    check("habits_step_check", sql`${t.step} between 1 and 10000`),
   ],
 );
 

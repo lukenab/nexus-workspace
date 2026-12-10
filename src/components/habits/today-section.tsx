@@ -5,7 +5,7 @@ import { HabitRing } from "@/components/habits/habit-ring";
 import { Icon } from "@/components/icon";
 import { HABIT_MESSAGES } from "@/config/habits";
 import { ICONS } from "@/config/icons";
-import { applies, isDone, progressLabel, scheduleLabel } from "@/lib/habits";
+import { applies, isDone, progressLabel, scheduleLabel, stepOf } from "@/lib/habits";
 import { useHabits } from "@/stores/habits-store";
 import type { Habit } from "@/types/habits";
 
@@ -13,6 +13,14 @@ import type { Habit } from "@/types/habits";
 function subtitle(h: Habit, dayKey: string): string {
   if (isDone(h, dayKey)) return HABIT_MESSAGES.done;
   return h.target > 0 && (h.log[dayKey] ?? 0) > 0 ? progressLabel(h, dayKey) : scheduleLabel(h);
+}
+
+/** "Giảm X" / "Tăng X"; with a step, what a tap changes: "Thêm 500 ml · Uống 2 lít nước". */
+function stepLabel(up: boolean, h: Habit, name: string): string {
+  const step = stepOf(h);
+  if (step === 1) return up ? `Tăng ${name}` : `Giảm ${name}`;
+  const amount = `${step}${h.unit ? ` ${h.unit}` : ""}`;
+  return up ? HABIT_MESSAGES.stepUp(name, amount) : HABIT_MESSAGES.stepDown(name, amount);
 }
 
 function StepButton({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
@@ -56,8 +64,8 @@ function HabitCard({ habit, dayKey }: { habit: Habit; dayKey: string }) {
       </div>
       {habit.target > 0 && (
         <div className="relative z-[1] flex items-center">
-          <StepButton label={`Giảm ${name}`} d={ICONS.minus} onClick={() => stepValue(habit.id, dayKey, -1)} />
-          <StepButton label={`Tăng ${name}`} d={ICONS.plus} onClick={() => stepValue(habit.id, dayKey, 1)} />
+          <StepButton label={stepLabel(false, habit, name)} d={ICONS.minus} onClick={() => stepValue(habit.id, dayKey, -1)} />
+          <StepButton label={stepLabel(true, habit, name)} d={ICONS.plus} onClick={() => stepValue(habit.id, dayKey, 1)} />
         </div>
       )}
     </div>

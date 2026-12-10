@@ -108,8 +108,8 @@ Tested through every route with PGlite (`app/api/notes/routes.test.ts`, includin
 | Route | What it does |
 | --- | --- |
 | `GET /api/habits?scope=live|all` | The person's habits, each with its whole history in `log` (`{ "YYYY-MM-DD": value }`). `scope=all` also returns archived and deleted ones (`archivedAt`, `deletedAt` only when set). No paging: a person has at most 200 habits |
-| `POST /api/habits` | A habit (201), with the uuid the browser chose (reused id: 409) and the history it already has. 422 for a bad color, no days, repeated days, a target above 99, a unit over 12 characters |
-| `PATCH /api/habits/:id` | Only the fields that changed (`name`, `color`, `days`, `target`, `unit`); a habit that is no longer counted loses its unit. There is **no version check** on habits: the history is per day, so two browsers ticking different days never meet, and two edits of the same field are last-write-wins |
+| `POST /api/habits` | A habit (201), with the uuid the browser chose (reused id: 409) and the history it already has. 422 for a bad color, no days, repeated days, a target above 99, a unit over 12 characters, a `step` (how much one tap adds, in the unit; 1 to 10000, 1 when left out; a habit that is not counted keeps 1) outside its limits |
+| `PATCH /api/habits/:id` | Only the fields that changed (`name`, `color`, `days`, `target`, `unit`, `step`); a habit that is no longer counted loses its unit and its step. There is **no version check** on habits: the history is per day, so two browsers ticking different days never meet, and two edits of the same field are last-write-wins |
 | `PUT /api/habits/:id/logs/:day` | What was done on one day, any day (also an old one, for filling in what was forgotten); `value` 0 clears it. 404 for a day that is not a real date |
 | `DELETE /api/habits/:id` | Removes it and its history for good |
 | `POST /api/habits/import` | **Owner only**, at most 100 a call (the browser makes several, about 150 KB each), with the history, archive and delete times |

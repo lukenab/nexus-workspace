@@ -1,4 +1,4 @@
-import { BEST_STREAK_LOOKBACK, CURRENT_STREAK_LOOKBACK, HABIT_MESSAGES, RATE_DAYS } from "@/config/habits";
+import { BEST_STREAK_LOOKBACK, CURRENT_STREAK_LOOKBACK, HABIT_MESSAGES, RATE_DAYS, WATER_STEP, WATER_UNIT } from "@/config/habits";
 import { WEEKDAY_LETTERS } from "@/config/streak";
 import { addDays, dayKey, weekdayIndex } from "@/lib/streak";
 import type { Habit } from "@/types/habits";
@@ -7,6 +7,18 @@ import type { Habit } from "@/types/habits";
  * Pure habit rules (no clock, no storage). Days are 'YYYY-MM-DD' keys in Asia/Saigon time; a new day
  * starts at 04:00, exactly like the streak (lib/streak.ts), so there is one definition of "today".
  */
+
+/** How much one tap adds, in the habit's unit (1 for a habit without a step). */
+export const stepOf = (h: Habit): number => (h.step !== undefined && h.step >= 1 ? h.step : 1);
+
+/** The step a unit is counted in: water in ml goes by 500 ml, everything else one by one. */
+export const stepForUnit = (unit: string): number => (unit.trim().toLowerCase() === WATER_UNIT ? WATER_STEP : 1);
+
+/** What `n` taps are worth in the habit's unit: 3 taps of a 500 ml step are 1500 ml. A value of the log is a number of taps. */
+export const amountOf = (h: Habit, n: number): number => n * stepOf(h);
+
+/** The daily target in the habit's unit: 2000 for 4 steps of 500 ml. */
+export const totalTarget = (h: Habit): number => amountOf(h, h.target);
 
 /** Joins a number and its unit so a narrow card never leaves the unit alone on a line. */
 const NBSP = " ";
@@ -106,11 +118,11 @@ export function scheduleLabel(h: Habit): string {
           .sort((a, b) => a - b)
           .map((i) => WEEKDAY_LETTERS[i])
           .join(" ");
-  return h.target > 0 ? `${days} · ${h.target}${NBSP}${h.unit}`.trimEnd() : days;
+  return h.target > 0 ? `${days} · ${totalTarget(h)}${NBSP}${h.unit}`.trimEnd() : days;
 }
 
 /** "3/8 ly": progress of a counted habit on a day. */
-export const progressLabel = (h: Habit, key: string): string => `${valueOn(h, key)}/${h.target}${NBSP}${h.unit}`.trimEnd();
+export const progressLabel = (h: Habit, key: string): string => `${amountOf(h, valueOn(h, key))}/${totalTarget(h)}${NBSP}${h.unit}`.trimEnd();
 
 /** Year, month (1-12) and day of a key, e.g. "2026-11-18" → { year: 2026, month: 11, day: 18 }. */
 export function parts(key: string): { year: number; month: number; day: number } {

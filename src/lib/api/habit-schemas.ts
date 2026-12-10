@@ -14,6 +14,8 @@ export const habitFields = {
     .refine((d) => new Set(d).size === d.length, { message: "Ngày bị lặp." }),
   target: z.number().int().min(0).max(99),
   unit: z.string().max(12),
+  /** How much one tap adds, in `unit`; `target` counts the steps. */
+  step: z.number().int().min(1).max(10_000),
 };
 
 /** Day → value of what was recorded (a tick is 1). At most about ten years. */
@@ -26,6 +28,7 @@ export const createHabitBody = z.object({
   days: habitFields.days.default([0, 1, 2, 3, 4, 5, 6]),
   target: habitFields.target.default(0),
   unit: habitFields.unit.default(""),
+  step: habitFields.step.default(1),
   log: logField.default({}),
 });
 
@@ -36,6 +39,7 @@ export const patchHabitBody = z
     days: habitFields.days.optional(),
     target: habitFields.target.optional(),
     unit: habitFields.unit.optional(),
+    step: habitFields.step.optional(),
   })
   .refine((b) => Object.values(b).some((v) => v !== undefined), { message: "Không có gì để đổi." });
 
@@ -44,7 +48,7 @@ export const logBody = z.object({ value: z.number().int().min(0).max(1000) });
 
 export const importHabitsBody = z.object({
   habits: z
-    .array(z.object({ localId: z.string().max(80), ...habitFields, log: logField, archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
+    .array(z.object({ localId: z.string().max(80), ...habitFields, step: habitFields.step.default(1), log: logField, archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
     .max(100),
 });
 

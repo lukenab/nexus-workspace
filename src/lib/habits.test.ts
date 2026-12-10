@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seedHabits } from "@/data/sample-habits";
 import {
+  amountOf,
   applies,
   bestStreak,
   currentStreak,
@@ -12,8 +13,11 @@ import {
   progressLabel,
   rate30,
   scheduleLabel,
+  stepForUnit,
+  stepOf,
   steppedValue,
   toggledValue,
+  totalTarget,
   weekRangeLabel,
   dayLabel,
   weekStats,
@@ -176,6 +180,36 @@ describe("labels", () => {
     expect(scheduleLabel(habit({ days: [6, 0, 2, 4] }))).toBe("T2 T4 T6 CN");
     expect(scheduleLabel(habit({ target: 8, unit: "ly" }))).toBe("Mỗi ngày · 8 ly");
     expect(progressLabel(habit({ target: 8, unit: "ly", log: { [TODAY]: 3 } }), TODAY)).toBe("3/8 ly");
+  });
+});
+
+describe("a habit counted in steps", () => {
+  // 2 litres of water in steps of 500 ml: the target is 4 steps and the log counts taps
+  const water = (log: Record<string, number> = {}) => habit({ target: 4, unit: "ml", step: 500, log });
+  it("has a step of 1 when none was saved", () => {
+    expect(stepOf(habit({ target: 8 }))).toBe(1);
+    expect(stepOf(habit({ target: 8, step: 0 }))).toBe(1);
+    expect(stepOf(water())).toBe(500);
+  });
+  it("goes by 500 for ml (in any case, with spaces around) and one by one for any other unit", () => {
+    expect(stepForUnit("ml")).toBe(500);
+    expect(stepForUnit(" ML ")).toBe(500);
+    for (const unit of ["", "ly", "lần", "l"]) expect(stepForUnit(unit)).toBe(1);
+  });
+  it("turns taps into the unit", () => {
+    expect(amountOf(water(), 3)).toBe(1500);
+    expect(totalTarget(water())).toBe(2000);
+    expect(totalTarget(habit({ target: 8 }))).toBe(8);
+  });
+  it("is done at its last step, and a tap goes one step", () => {
+    expect(isDone(water({ [TODAY]: 3 }), TODAY)).toBe(false);
+    expect(isDone(water({ [TODAY]: 4 }), TODAY)).toBe(true);
+    expect(steppedValue(water({ [TODAY]: 3 }), TODAY, 1)).toBe(4);
+    expect(toggledValue(water(), TODAY)).toBe(4);
+  });
+  it("labels the schedule and the progress in the unit", () => {
+    expect(scheduleLabel(water())).toBe("Mỗi ngày · 2000 ml");
+    expect(progressLabel(water({ [TODAY]: 3 }), TODAY)).toBe("1500/2000 ml");
   });
 });
 
