@@ -60,6 +60,11 @@ html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]
     --hgGlow 1.2s ease,
     --hgWinOp 1.2s ease;
 }
+/* While light and dark (or another scene) dissolve (lib/scene-transition.ts sets <html data-vt>), the lights change at once: the dissolve already blends them, and fading them on their own as well
+   made the browser work out the style of the whole scene and paint it again on every frame for 1.2 s, which is what stuttered. */
+html[data-vt] .nx-scene[data-scene="hoguom"] {
+  transition: none;
+}
 /* Less motion: the lights come on and go off at once, in Hồ Gươm and in Sài Gòn. */
 @media (prefers-reduced-motion: reduce) {
   .nx-scene[data-scene="hoguom"] {
