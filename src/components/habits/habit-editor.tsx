@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, MAX_UNIT_LENGTH, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
+import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
 import { stepForUnit, stepOf } from "@/lib/habits";
 import { WEEKDAY_LETTERS } from "@/config/streak";
 import { deleteWithUndo } from "@/stores/archive-actions";
@@ -45,14 +45,15 @@ export function HabitEditor({ habit }: { habit: Habit }) {
   // The daily amount is typed as text so it can be empty for a moment; the draft takes it as soon as it is valid. `target` of the draft is the number of steps (2000 ml is 4 steps of 500 ml).
   const [totalDraft, setTotalDraft] = useState(String((habit.target || DEFAULT_COUNT_TARGET) * stepOf(habit)));
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  /** A new unit may change the step (ml goes by 500): the amount stays what was typed. */
-  const changeUnit = (unit: string, total: number) => {
+  /** A habit saved with a unit of its own (older ones: "ly", "trang") keeps it as a choice of its own, so it is not lost; the new ones are counted in "lần" or in ml. */
+  const [ownUnit] = useState(() => (habit.target > 0 && habit.unit !== DEFAULT_COUNT_UNIT && habit.unit.trim().toLowerCase() !== WATER_UNIT ? habit.unit : ""));
+  const unitKey = !counted ? "" : draft.unit.trim().toLowerCase() === WATER_UNIT ? WATER_UNIT : draft.unit === DEFAULT_COUNT_UNIT || draft.unit === "" ? DEFAULT_COUNT_UNIT : draft.unit;
+  /** Counts in `unit`: the amount typed starts from what suits it (2000 for ml, 8 for times, what the habit had for its own unit) and the step follows the unit (ml goes by 500). */
+  const countIn = (unit: string) => {
     const step = stepForUnit(unit);
+    const total = unit === WATER_UNIT ? WATER_DEFAULT_TOTAL : unit === ownUnit ? (habit.target || DEFAULT_COUNT_TARGET) * stepOf(habit) : DEFAULT_COUNT_TARGET;
     change({ unit, step, target: stepsFor(total, step) });
-  };
-  const typedTotal = () => {
-    const n = parseInt(totalDraft, 10);
-    return n > 0 ? n : draft.target * draft.step;
+    setTotalDraft(String(stepsFor(total, step) * step));
   };
 
   useEffect(() => {
@@ -140,60 +141,31 @@ export function HabitEditor({ habit }: { habit: Habit }) {
           <Button type="button" variant="segment" aria-pressed={!counted} onClick={() => change({ target: 0 })} className="text-[13px] font-bold">
             Tick một lần
           </Button>
-          <Button
-            type="button"
-            variant="segment"
-            aria-pressed={counted}
-            onClick={() => {
-              const unit = draft.unit || DEFAULT_COUNT_UNIT;
-              const step = stepForUnit(unit);
-              const target = draft.target || DEFAULT_COUNT_TARGET;
-              change({ target, unit, step });
-              setTotalDraft(String(target * step));
-            }}
-            className="text-[13px] font-bold"
-          >
-            Số lượng
-          </Button>
-          {counted && (
-            <>
-              <input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                aria-label="Số lượng mỗi ngày"
-                value={totalDraft}
-                onChange={(e) => {
-                  setTotalDraft(e.target.value);
-                  const n = parseInt(e.target.value, 10);
-                  if (n > 0) change({ target: stepsFor(n, draft.step) });
-                }}
-                onBlur={() => setTotalDraft(String(draft.target * draft.step))}
-                className={`${FIELD} w-24 px-2.5`}
-              />
-              <input
-                aria-label="Đơn vị"
-                placeholder="đơn vị"
-                maxLength={MAX_UNIT_LENGTH}
-                value={draft.unit}
-                onChange={(e) => changeUnit(e.target.value, typedTotal())}
-                className={`${FIELD} w-24 px-2.5`}
-              />
-              <Button
-                type="button"
-                variant="segment"
-                aria-pressed={draft.unit.trim().toLowerCase() === WATER_UNIT}
-                onClick={() => {
-                  changeUnit(WATER_UNIT, WATER_DEFAULT_TOTAL);
-                  setTotalDraft(String(stepsFor(WATER_DEFAULT_TOTAL, stepForUnit(WATER_UNIT)) * stepForUnit(WATER_UNIT)));
-                }}
-                className="text-[13px] font-bold"
-              >
-                {HABIT_MESSAGES.water}
-              </Button>
-            </>
-          )}
+          {[DEFAULT_COUNT_UNIT, ...(ownUnit ? [ownUnit] : []), WATER_UNIT].map((unit) => (
+            <Button key={unit} type="button" variant="segment" aria-pressed={unitKey === unit} onClick={() => unitKey !== unit && countIn(unit)} className="text-[13px] font-bold">
+              {unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit}
+            </Button>
+          ))}
         </div>
+        {counted && (
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              aria-label={`Số ${draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày`}
+              value={totalDraft}
+              onChange={(e) => {
+                setTotalDraft(e.target.value);
+                const n = parseInt(e.target.value, 10);
+                if (n > 0) change({ target: stepsFor(n, draft.step) });
+              }}
+              onBlur={() => setTotalDraft(String(draft.target * draft.step))}
+              className={`${FIELD} w-28 px-2.5`}
+            />
+            <span className="text-sm text-muted">{draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày</span>
+          </div>
+        )}
         {counted && draft.step > 1 && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.waterHint(draft.step)}</p>}
       </Group>
 

@@ -40,6 +40,7 @@ export const HABIT_MESSAGES = {
   remove: "Xóa",
   saved: "Đã lưu thói quen.",
   needName: "Hãy đặt tên cho thói quen.",
+  times: "Số lần",
   water: "Nước (ml)",
   waterHint: (step: number) => `Mỗi lần bấm + là ${step} ml.`,
   levels: "Đánh dấu theo nấc",
