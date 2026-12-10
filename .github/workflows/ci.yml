@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
-      - name: Type check
-        run: npx tsc --noEmit
+      - name: Type check (next typegen makes the PageProps and LayoutProps types a fresh checkout does not have yet)
+        run: npx next typegen && npx tsc --noEmit
       - name: Tests (the database tests run on PGlite, no server needed)
         run: npm test
       - name: Build
