@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
 import { ICONS } from "@/config/icons";
 import { stepForUnit, stepOf } from "@/lib/habits";
@@ -12,6 +13,10 @@ import { deleteWithUndo } from "@/stores/archive-actions";
 import { useHabits } from "@/stores/habits-store";
 import { useUi } from "@/stores/ui-store";
 import type { Habit } from "@/types/habits";
+
+/** A choice in the bar of the goal: it uses the colours of the day buttons when it is the one chosen. */
+const SEGMENT =
+  "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent px-2 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:bg-selected aria-pressed:text-selected-ink";
 
 const FIELD = "min-h-11 rounded-xl border border-card-line bg-panel px-3 text-sm text-ink";
 
@@ -59,13 +64,9 @@ export function HabitEditor({ habit }: { habit: Habit }) {
     setTotalDraft(String(stepsFor(total, step) * step));
   };
 
-  /** What − and + change: one step ("1 lần", "500 ml"). */
-  const stepText = `${draft.step}${draft.unit ? ` ${draft.unit}` : ""}`;
-  const stepTarget = (by: number) => {
-    const target = Math.min(Math.max(draft.target + by, 1), MAX_COUNT_TARGET);
-    change({ target });
-    setTotalDraft(String(target * draft.step));
-  };
+  /** How a unit is named in the menu, and (shorter, the bar is narrow) in the bar, where the amount shows the unit. */
+  const unitLabel = (unit: string) => (unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit);
+  const barLabel = (unit: string) => (unit === WATER_UNIT ? HABIT_MESSAGES.waterShort : unitLabel(unit));
 
   useEffect(() => {
     const input = nameRef.current;
@@ -148,59 +149,50 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       </Group>
 
       <Group label="Mục tiêu">
-        {/* one bar with the choices side by side (a row of two when a habit has a unit of its own, so none is left alone on a line); it uses the colours of the day buttons above */}
-        <div className={cn("flex gap-0.5 border border-card-line bg-card p-0.5", ownUnit ? "flex-wrap rounded-2xl" : "rounded-pill")}>
-          {[
-            { key: "", label: "Tick một lần", on: !counted, pick: () => change({ target: 0 }) },
-            ...[DEFAULT_COUNT_UNIT, ...(ownUnit ? [ownUnit] : []), WATER_UNIT].map((unit) => ({
-              key: unit,
-              label: unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit,
-              on: unitKey === unit,
-              pick: () => unitKey !== unit && countIn(unit),
-            })),
-          ].map((o) => (
-            <button
-              key={o.key || "tick"}
-              type="button"
-              aria-pressed={o.on}
-              onClick={o.pick}
-              className="min-h-11 flex-auto cursor-pointer rounded-pill border-0 bg-transparent px-2.5 text-[13px] font-bold whitespace-nowrap text-ink hover:bg-hover aria-pressed:bg-selected aria-pressed:text-selected-ink"
-            >
-              {o.label}
+        <div className="flex items-center gap-2">
+          {/* one bar: "Tick một lần" and the count, whose menu chooses what is counted (times, ml, a unit the habit already had); the amount sits at its right once it is counted */}
+          <div className="flex min-w-0 flex-auto gap-0.5 rounded-pill border border-card-line bg-card p-0.5">
+            <button type="button" aria-pressed={!counted} onClick={() => change({ target: 0 })} className={SEGMENT}>
+              Tick một lần
             </button>
-          ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-pressed={counted} aria-label={`Đếm: ${unitLabel(unitKey)}`} className={cn(SEGMENT, "gap-1")}>
+                {barLabel(counted ? unitKey : DEFAULT_COUNT_UNIT)}
+                <Icon d={ICONS.chevron} size={12} strokeWidth={2.6} className="shrink-0" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent aria-label="Đếm theo" align="end" className="min-w-[170px]">
+                {[DEFAULT_COUNT_UNIT, ...(ownUnit ? [ownUnit] : []), WATER_UNIT].map((unit) => (
+                  <DropdownMenuItem key={unit} onClick={() => (!counted || unitKey !== unit) && countIn(unit)} className="justify-between gap-3">
+                    <span className="min-w-0 truncate">{unitLabel(unit)}</span>
+                    {counted && unitKey === unit && <Icon d={ICONS.check} size={14} className="shrink-0" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {counted && (
+            <label className="flex min-h-11 w-20 shrink-0 items-center gap-1 rounded-xl border border-card-line bg-panel px-2 focus-within:outline-2 focus-within:outline-(--focus)">
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                aria-label={`Số ${draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày`}
+                value={totalDraft}
+                onChange={(e) => {
+                  setTotalDraft(e.target.value);
+                  const n = parseInt(e.target.value, 10);
+                  if (n > 0) change({ target: stepsFor(n, draft.step) });
+                }}
+                onBlur={() => setTotalDraft(String(draft.target * draft.step))}
+                className={cn("w-full min-w-0 [appearance:textfield] border-0 bg-transparent p-0 text-right font-extrabold text-ink tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", totalDraft.length >= 5 ? "text-sm" : "text-base")}
+              />
+              <span aria-hidden="true" className="shrink-0 text-xs text-muted">
+                {unitKey === WATER_UNIT ? WATER_UNIT : ""}
+              </span>
+            </label>
+          )}
         </div>
-        {counted && (
-          <>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="icon" aria-label={`Giảm ${stepText}`} disabled={draft.target <= 1} onClick={() => stepTarget(-1)}>
-                <Icon d={ICONS.minus} size={18} strokeWidth={2.2} />
-              </Button>
-              {/* the number and its unit read as one: "8 lần" (what it is for goes under) */}
-              <label className="flex min-h-11 min-w-0 flex-auto items-center justify-center gap-2 rounded-xl border border-card-line bg-panel px-3 focus-within:outline-2 focus-within:outline-(--focus)">
-                <input
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  aria-label={`Số ${draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày`}
-                  value={totalDraft}
-                  onChange={(e) => {
-                    setTotalDraft(e.target.value);
-                    const n = parseInt(e.target.value, 10);
-                    if (n > 0) change({ target: stepsFor(n, draft.step) });
-                  }}
-                  onBlur={() => setTotalDraft(String(draft.target * draft.step))}
-                  className="w-[4.5rem] min-w-0 [appearance:textfield] border-0 bg-transparent p-0 text-center text-lg font-extrabold text-ink tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                />
-                <span className="text-sm text-muted">{draft.unit || DEFAULT_COUNT_UNIT}</span>
-              </label>
-              <Button type="button" variant="icon" aria-label={`Tăng ${stepText}`} disabled={draft.target >= MAX_COUNT_TARGET} onClick={() => stepTarget(1)}>
-                <Icon d={ICONS.plus} size={18} strokeWidth={2.2} />
-              </Button>
-            </div>
-            <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.amountHint(draft.step, draft.unit)}</p>
-          </>
-        )}
+        {counted && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.amountHint(draft.step, draft.unit)}</p>}
       </Group>
 
       <Group label="Màu">
