@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Button } from "@/components/ui/button";
 import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
 import { stepForUnit, stepOf } from "@/lib/habits";
+import { cn } from "@/lib/utils";
 import { WEEKDAY_LETTERS } from "@/config/streak";
 import { deleteWithUndo } from "@/stores/archive-actions";
 import { useHabits } from "@/stores/habits-store";
@@ -137,18 +138,19 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       </Group>
 
       <Group label="Mục tiêu">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="segment" aria-pressed={!counted} onClick={() => change({ target: 0 })} className="text-[13px] font-bold">
+        {/* the choices share the width in one row (two rows of two when a habit has a unit of its own), so none of them is left alone on a line */}
+        <div className={cn("grid gap-1.5", ownUnit ? "grid-cols-2" : "grid-cols-3")}>
+          <Button type="button" variant="segment" aria-pressed={!counted} onClick={() => change({ target: 0 })} className="px-2 text-[13px] font-bold">
             Tick một lần
           </Button>
           {[DEFAULT_COUNT_UNIT, ...(ownUnit ? [ownUnit] : []), WATER_UNIT].map((unit) => (
-            <Button key={unit} type="button" variant="segment" aria-pressed={unitKey === unit} onClick={() => unitKey !== unit && countIn(unit)} className="text-[13px] font-bold">
-              {unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit}
+            <Button key={unit} type="button" variant="segment" aria-pressed={unitKey === unit} onClick={() => unitKey !== unit && countIn(unit)} className="min-w-0 px-2 text-[13px] font-bold">
+              <span className="truncate">{unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit}</span>
             </Button>
           ))}
         </div>
         {counted && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <input
               type="number"
               min={1}
@@ -163,10 +165,12 @@ export function HabitEditor({ habit }: { habit: Habit }) {
               onBlur={() => setTotalDraft(String(draft.target * draft.step))}
               className={`${FIELD} w-28 px-2.5`}
             />
-            <span className="text-sm text-muted">{draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày</span>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-sm text-muted">{draft.unit || DEFAULT_COUNT_UNIT} mỗi ngày</span>
+              {draft.step > 1 && <span className="text-xs text-muted">{HABIT_MESSAGES.waterHint(draft.step)}</span>}
+            </div>
           </div>
         )}
-        {counted && draft.step > 1 && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.waterHint(draft.step)}</p>}
       </Group>
 
       <Group label="Màu">
