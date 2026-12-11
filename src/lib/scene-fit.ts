@@ -21,7 +21,7 @@ type Params = {
    * as far as the boat allows: the view moves down only as much as is needed for the boat to stay in it, and never more than `top`.
    */
   anchor: "bottom" | "top";
-  /** Most the view moves down, in scene units: the highest point of the skyline (Sài Gòn, y 20), the tops of the towers (Hồ Gươm, y 210 for the glass tower at y ≈ 222). */
+  /** Most the view moves down, in scene units: the highest point of the skyline (Sài Gòn, y 150: the aerial of Landmark 81 is at about 175), the tops of the towers (Hồ Gươm, y 210 for the glass tower at y ≈ 222). */
   top: number;
   /**
    * Whether the bleed of the layer is taken off the bottom of the view when the boat is kept inside it. Hồ Gươm: yes, its boat sits close to the bottom and 16 px of the layer are out of the window
@@ -39,8 +39,8 @@ type Params = {
 };
 
 export const SCENE_FIT: Record<SceneName, Params> = {
-  // Landmark 81 spire at y = 20; the rowing boat in the river at y = 846, never above the water line (786).
-  saigon: { anchor: "bottom", top: 20, bleed: false, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 786, clearance: 26, transform: (y) => `translate(0 ${y})` },
+  // Landmark 81's aerial is the highest point, at y ≈ 175 (150 leaves a little sky above it); the yacht in the river at y = 830, never above the water line (760).
+  saigon: { anchor: "bottom", top: 150, bleed: false, vehicle: "g.nx-veh3", boatY: 830, boatMinY: 760, clearance: 26, transform: (y) => `translate(0 ${y})` },
   // The branches that hang from the top edge stay in view while the boat allows it; only when the window is so wide that the boat would be cut does the view move down, never past the tops of the towers (210). The dragon boat keeps its scale (.6).
   hoguom: { anchor: "top", top: 210, bleed: true, vehicle: "g.nx-veh-hg", boatY: 788, boatMinY: 700, clearance: 14, transform: (y) => `translate(0 ${y}) scale(.6)` },
 };

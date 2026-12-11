@@ -1,4 +1,4 @@
-/* Nexus city scene: animations, motion levels (0-4) and day/night.
+/* Nexus city scene (Sài Gòn, seen from Thủ Thiêm across the river): animations, motion levels (0-4) and day/night.
    Import once globally (e.g. in src/app/layout.tsx): the SVG uses plain class names.
    Wrapper markup:
    <div class="nx-scene nx-lv{0-4}" data-theme="light|dark"> <svg ...city-scene.svg...> </div> */
@@ -14,44 +14,17 @@
 [data-theme="dark"] .nx-night { opacity: 1; }
 [data-theme="dark"] .nx-ov    { opacity: .5; }
 
-/* ---- keyframes ---- */
+/* ---- keyframes: the river buses and the barge of the scene (sg-wb, sg-barge) use these two; the rest of its motion is below (sg-*) ---- */
 @keyframes nx-dr  { from { transform: translateX(-340px); } to { transform: translateX(1940px); } }
 @keyframes nx-dl  { from { transform: translateX(1940px); } to { transform: translateX(-340px); } }
-@keyframes nx-tw  { from { opacity: .45; } to { opacity: 1; } }
-@keyframes nx-rp  { from { transform: translateX(0); opacity: .45; } to { transform: translateX(-40px); opacity: 1; } }
-@keyframes nx-led { to { transform: translateY(-560px); } }
-@keyframes nx-bob { from { transform: translateY(0) rotate(-.5deg); } to { transform: translateY(-3px) rotate(.7deg); } }
-@keyframes nx-yd  { from { transform: translateX(-90px); } to { transform: translateX(70px); } }
-@keyframes nx-yx  { from { transform: translateX(-1500px); } to { transform: translateX(700px); } }
 
-/* ---- animated parts ---- */
-.nx-d1  { animation: nx-dr 95s linear infinite; }            /* clouds */
-.nx-d2  { animation: nx-dr 130s linear infinite; }
-.nx-d3  { animation: nx-dr 110s linear infinite; }
-.nx-tw  { animation: nx-tw 3.8s ease-in-out infinite alternate; } /* stars */
-.nx-rp  { animation: nx-rp 5s ease-in-out infinite alternate; }   /* river ripples */
-.nx-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: nx-bob 3.6s ease-in-out infinite alternate; } /* yacht rocking */
-.nx-sp  { animation: nx-dl 600s linear -200s infinite; }      /* rowing boat */
-.nx-b1  { animation: nx-dr 95s linear -20s infinite; }        /* e-scooters */
-.nx-b2  { animation: nx-dr 130s linear -80s infinite; }
-.nx-led { animation: nx-led 18s linear infinite; }            /* LED text "SÀI GÒN · VIỆT NAM" */
-.nx-wk  { display: none; }                                    /* yacht wake */
-
-/* ---- motion levels ----
+/* ---- motion levels (the rules that depend on the level are with the motion below) ----
    0 Tĩnh: nothing moves
-   1 Rất nhẹ: clouds + stars
-   2 Nhẹ: + ripples, yacht rocks in place
-   3 Vừa: + rowing boat, yacht drifts with wake
-   4 Sống động: + e-scooters, yacht cruises across, LED text scrolls */
+   1 Rất nhẹ: ripples, clouds, mist, stars
+   2 Nhẹ: + the yacht crosses the river very slowly (it rocks), flags fly
+   3 Vừa: + river buses, barge, restaurant boat, people walking, the LED text of the IFC tower
+   4 Sống động: + birds */
 .nx-lv0 * { animation-play-state: paused !important; }
-.nx-lv1 .nx-bob, .nx-lv1 .nx-rp, .nx-lv1 .nx-sp, .nx-lv1 .nx-led,
-.nx-lv2 .nx-sp, .nx-lv2 .nx-led,
-.nx-lv3 .nx-led { animation-play-state: paused !important; }
-.nx-lv0 .nx-veh, .nx-lv1 .nx-veh, .nx-lv2 .nx-veh, .nx-lv3 .nx-veh,
-.nx-lv0 .nx-veh3, .nx-lv1 .nx-veh3, .nx-lv2 .nx-veh3 { display: none; }
-.nx-lv3 .nx-wk, .nx-lv4 .nx-wk { display: inline; }
-.nx-lv3 .nx-yc { animation: nx-yd 45s ease-in-out infinite alternate; }
-.nx-lv4 .nx-yc { animation: nx-yx 160s linear -110s infinite; }
 
 /* pause when the tab is hidden (toggle this class from document.visibilitychange) */
 .nx-scene.nx-paused * { animation-play-state: paused !important; }
@@ -61,10 +34,93 @@
    The media query is the same as the `phone` variant in app/globals.css; desktops and big screens are not touched by it. */
 @media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 1023px) {
   .nx-scene.nx-mobile-still * { animation-play-state: paused !important; }
-  .nx-scene.nx-mobile-still .nx-yc { animation: none !important; }
-  .nx-scene.nx-mobile-still .nx-veh,
-  .nx-scene.nx-mobile-still .nx-veh3,
-  .nx-scene.nx-mobile-still .nx-wk { display: none; }
+}
+
+/* ---- Sài Gòn: the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css ---- */
+/* sương sát mặt nước: ban ngày đậm, ban đêm còn một nửa */
+.sg-mistop{opacity:1;transition:opacity 1.2s ease}
+[data-theme="dark"] .sg-mistop{opacity:.5}
+@keyframes sg-rpk{from{transform:translateX(0);opacity:.45}
+to{transform:translateX(-40px);opacity:1}
+}
+.sg-rp{animation:sg-rpk 6s ease-in-out infinite alternate}
+@keyframes sg-twk{from{opacity:.5}
+to{opacity:1}
+}
+.sg-tw{animation:sg-twk 4s ease-in-out infinite alternate}
+@keyframes sg-cl{from{transform:translateX(-300px)}
+to{transform:translateX(1900px)}
+}
+.sg-cl{animation:sg-cl 280s linear infinite}
+@keyframes sg-ms{from{transform:translateX(-60px)}
+to{transform:translateX(60px)}
+}
+.sg-mist{animation:sg-ms 30s ease-in-out infinite alternate}
+@keyframes sg-ytk{from{transform:translateX(-300px)}
+to{transform:translateX(1700px)}
+}
+.sg-yt{animation:sg-ytk 300s linear -201s infinite}
+@keyframes sg-bbk{from{transform:translateY(0) rotate(-.4deg)}
+to{transform:translateY(-2px) rotate(.5deg)}
+}
+.sg-bob{transform-box:fill-box;transform-origin:50% 100%;animation:sg-bbk 4s ease-in-out infinite alternate}
+@keyframes sg-fg{from{transform:skewY(0)}
+to{transform:skewY(6deg)}
+}
+.sg-flag{transform-box:fill-box;transform-origin:0 50%;animation:sg-fg 1.6s ease-in-out infinite alternate}
+@keyframes sg-sbk{from{transform:translateX(-200px)}
+to{transform:translateX(1700px)}
+}
+.sg-sb{animation:sg-sbk 260s linear -90s infinite}
+@keyframes sg-ledk{to{transform:translateY(-460px)}
+}
+.sg-led{animation:sg-ledk 22s linear infinite}
+.nx-lv0 .sg-led,.nx-lv1 .sg-led,.nx-lv2 .sg-led{animation-play-state:paused!important}
+.sg-wb{animation:nx-dl 520s linear -305s infinite}
+.sg-barge{animation:nx-dr 460s linear -150s infinite}
+@keyframes sg-fr{from{transform:translateX(-1600px)}
+to{transform:translateX(0)}
+}
+@keyframes sg-fl{from{transform:translateX(0)}
+to{transform:translateX(-1600px)}
+}
+.sg-tr-r{animation:sg-fr 150s linear infinite}
+.sg-tr-l{animation:sg-fl 170s linear infinite}
+@keyframes sg-w{from{transform:translateX(-14px)}
+to{transform:translateX(14px)}
+}
+.sg-wa{animation:sg-w 40s ease-in-out infinite alternate}
+.sg-wb2{animation:sg-w 55s ease-in-out infinite alternate-reverse}
+.sg-wc{animation:sg-w 70s ease-in-out infinite alternate}
+@keyframes sg-st{from{transform:translateY(0)}
+to{transform:translateY(-.7px)}
+}
+.sg-step{animation:sg-st .5s ease-in-out infinite alternate}
+@keyframes sg-fw{0%{transform:translateX(-90px);opacity:0}
+4%{opacity:1}
+96%{opacity:1}
+100%{transform:translateX(1690px);opacity:0}
+}
+.sg-fw{animation:sg-fw 170s linear infinite}
+.sg-p1{animation-delay:-40s}
+.sg-p4{animation-duration:70s;animation-delay:-25s}
+@keyframes sg-bd{0%{transform:translate(-120px,30px);opacity:1}
+45%{transform:translate(1760px,-50px);opacity:1}
+46%,100%{transform:translate(1760px,-50px);opacity:0}
+}
+.sg-bird{animation:sg-bd 120s linear -20s infinite}
+@keyframes sg-fp{from{transform:scaleY(1)}
+to{transform:scaleY(-.5)}
+}
+.sg-flap{transform-box:fill-box;transform-origin:50% 100%;animation:sg-fp .7s ease-in-out infinite alternate}
+.nx-lv1 .sg-yt,.nx-lv1 .sg-bob,.nx-lv1 .sg-flag,.nx-lv1 .sg-l3,.nx-lv1 .sg-l3 *,.nx-lv2 .sg-l3,.nx-lv2 .sg-l3 *{animation-play-state:paused!important}
+.nx-lv0 .sg-wake2,.nx-lv1 .sg-wake2,.nx-lv0 .sg-wake3,.nx-lv1 .sg-wake3,.nx-lv2 .sg-wake3,.nx-lv0 .sg-traf,.nx-lv1 .sg-traf,.nx-lv2 .sg-traf{display:none}
+.nx-lv0 .sg-l4,.nx-lv1 .sg-l4,.nx-lv2 .sg-l4,.nx-lv3 .sg-l4{display:none}
+
+/* Điện thoại đứng yên (nx-mobile-still): ngoài luật tạm dừng chung, ẩn vệt sóng và chữ LED đứng giữa chừng */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 1023px) {
+  .nx-scene.nx-mobile-still .sg-wake2,
+  .nx-scene.nx-mobile-still .sg-wake3 { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
