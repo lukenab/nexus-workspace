@@ -6,6 +6,7 @@ import { DEFAULT_SCENE } from "@/config/scenes";
 import { useCurrentPage } from "@/hooks/use-current-page";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
+import { rewindPaused } from "@/lib/scene-rewind";
 import { loadSceneMarkup, peekSceneMarkup, writeSceneCookie } from "@/lib/scene-client";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/stores/settings-store";
@@ -34,6 +35,8 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
   const [, arrived] = useState(0);
   const [failed, setFailed] = useState<SceneName | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const lastLevel = useRef<MotionLevel | null>(null);
+  const motionLevel: MotionLevel = fixedLevel ?? effectiveLevel(level, isRelax, calmAtWork);
 
   // The settings are restored from localStorage after the page is hydrated: until then the page's own scene is the answer.
   const wanted: SceneName = locked || !hydrated ? scene : chosen;
@@ -61,6 +64,13 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
       alive = false;
     };
   }, [wanted, scene, swapped]);
+
+  // A lower level only pauses what it stops: put that back at its start, so "Tĩnh" and "Nhẹ" show the scene as drawn and not wherever the boats were caught (lib/scene-rewind.ts).
+  useEffect(() => {
+    const before = lastLevel.current;
+    lastLevel.current = motionLevel;
+    if (before !== null && motionLevel < before && ref.current) rewindPaused(ref.current);
+  }, [motionLevel]);
 
   // Tell the server (cookie) and the stylesheet (<html data-scene>) which scene the person has, once it is the one on screen.
   useEffect(() => {
@@ -98,7 +108,7 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
       aria-hidden="true"
       data-scene={shown}
       data-scene-locked={locked ? "" : undefined}
-      className={cn("nx-scene", `nx-lv${fixedLevel ?? effectiveLevel(level, isRelax, calmAtWork)}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
+      className={cn("nx-scene", `nx-lv${motionLevel}`, hidden && "nx-paused", !mobileMotion && "nx-mobile-still", className)}
     >
       {swapped ? <div key={shown} className="contents" dangerouslySetInnerHTML={{ __html: markup }} /> : children}
     </div>
