@@ -36,7 +36,8 @@
   .nx-scene.nx-mobile-still * { animation-play-state: paused !important; }
 }
 
-/* ---- Sài Gòn: the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css ---- */
+/* ---- Sài Gòn: the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css, with the boats, the clouds and the birds about 2 to 2.5 times faster than drawn there
+   (the yacht crosses in 100 s, not 300 s: at level 2 it has to be seen moving) ---- */
 /* sương sát mặt nước: ban ngày đậm, ban đêm còn một nửa */
 .sg-mistop{opacity:1;transition:opacity 1.2s ease}
 [data-theme="dark"] .sg-mistop{opacity:.5}
@@ -51,7 +52,7 @@ to{opacity:1}
 @keyframes sg-cl{from{transform:translateX(-300px)}
 to{transform:translateX(1900px)}
 }
-.sg-cl{animation:sg-cl 280s linear infinite}
+.sg-cl{animation:sg-cl 120s linear infinite}
 @keyframes sg-ms{from{transform:translateX(-60px)}
 to{transform:translateX(60px)}
 }
@@ -59,7 +60,7 @@ to{transform:translateX(60px)}
 @keyframes sg-ytk{from{transform:translateX(-300px)}
 to{transform:translateX(1700px)}
 }
-.sg-yt{animation:sg-ytk 300s linear -201s infinite}
+.sg-yt{animation:sg-ytk 100s linear -67s infinite}
 @keyframes sg-bbk{from{transform:translateY(0) rotate(-.4deg)}
 to{transform:translateY(-2px) rotate(.5deg)}
 }
@@ -71,13 +72,13 @@ to{transform:skewY(6deg)}
 @keyframes sg-sbk{from{transform:translateX(-200px)}
 to{transform:translateX(1700px)}
 }
-.sg-sb{animation:sg-sbk 260s linear -90s infinite}
+.sg-sb{animation:sg-sbk 120s linear -42s infinite}
 @keyframes sg-ledk{to{transform:translateY(-460px)}
 }
 .sg-led{animation:sg-ledk 22s linear infinite}
 .nx-lv0 .sg-led,.nx-lv1 .sg-led,.nx-lv2 .sg-led{animation-play-state:paused!important}
-.sg-wb{animation:nx-dl 520s linear -305s infinite}
-.sg-barge{animation:nx-dr 460s linear -150s infinite}
+.sg-wb{animation:nx-dl 220s linear -129s infinite}
+.sg-barge{animation:nx-dr 230s linear -75s infinite}
 @keyframes sg-fr{from{transform:translateX(-1600px)}
 to{transform:translateX(0)}
 }
@@ -108,7 +109,7 @@ to{transform:translateY(-.7px)}
 45%{transform:translate(1760px,-50px);opacity:1}
 46%,100%{transform:translate(1760px,-50px);opacity:0}
 }
-.sg-bird{animation:sg-bd 120s linear -20s infinite}
+.sg-bird{animation:sg-bd 90s linear -15s infinite}
 @keyframes sg-fp{from{transform:scaleY(1)}
 to{transform:scaleY(-.5)}
 }
