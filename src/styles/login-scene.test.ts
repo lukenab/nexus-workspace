@@ -24,8 +24,8 @@ describe("the scene of the sign-in screen: the cookie of the browser, else the d
   ])("a cookie of %j gives %s", (cookie, scene) => {
     expect(sceneOf(cookie)).toBe(scene);
   });
-  it("a visitor who never chose gets Hồ Gươm", () => {
-    expect(sceneOf(undefined)).toBe("hoguom");
+  it("a visitor who never chose gets Sài Gòn", () => {
+    expect(sceneOf(undefined)).toBe("saigon");
   });
 });
 

@@ -105,7 +105,7 @@ export const pickSettings = (s: SettingsState & Pick<SettingsSync, "syncedFor">)
 
 /**
  * What a saved copy of the settings contributes when the app starts (the rest keeps its default): `sounds` (the four ambient sliders of the preview, dropped) is ignored,
- * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Hồ Gươm). `syncedFor` is a user id or nothing.
+ * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Sài Gòn). `syncedFor` is a user id or nothing.
  */
 export function mergeSettings(persisted: unknown): Partial<SettingsState> & { syncedFor: string | null } {
   const { sounds: _sounds, syncedFor, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown; syncedFor?: unknown };
