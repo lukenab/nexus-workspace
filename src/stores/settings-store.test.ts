@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCENE, isSceneName, sceneOf, SCENE_NAMES } from "@/config/scenes";
-import { DEFAULT_SETTINGS, mergeSettings, pickSettings, useSettings } from "@/stores/settings-store";
+import { SETTINGS_VERSION } from "@/lib/storage";
+import { DEFAULT_SETTINGS, mergeSettings, migrateSettings, pickSettings, useSettings } from "@/stores/settings-store";
 
 describe("the scene setting", () => {
   it("starts as Sài Gòn", () => {
@@ -61,5 +62,20 @@ describe("scene names", () => {
     expect(sceneOf("saigon")).toBe("saigon");
     expect(sceneOf(undefined)).toBe("saigon");
     expect(sceneOf("")).toBe("saigon");
+  });
+});
+
+describe("the saved copy of the settings is versioned", () => {
+  it("a copy saved before version 2 goes back to the default scene once, with the rest of it as saved", () => {
+    expect(migrateSettings({ scene: "hoguom", level: 2, veil: 0.3 }, 1)).toMatchObject({ scene: "saigon", level: 2, veil: 0.3 });
+    expect(migrateSettings({ scene: "hoguom" }, 0)).toMatchObject({ scene: "saigon" });
+  });
+  it("from version 2 on a saved scene is the one the person chose, and it stays", () => {
+    expect(migrateSettings({ scene: "hoguom", level: 2 }, SETTINGS_VERSION)).toEqual({ scene: "hoguom", level: 2 });
+    expect(migrateSettings(undefined, 1)).toBeUndefined();
+  });
+  it("the boot script does not take a scene from a copy older than version 2 either", async () => {
+    const { BOOT_SCRIPT } = await import("@/lib/boot-script");
+    expect(BOOT_SCRIPT).toContain(`sv>=${SETTINGS_VERSION}?s.scene:`);
   });
 });

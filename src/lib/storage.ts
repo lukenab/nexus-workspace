@@ -1,3 +1,9 @@
+/**
+ * The version of the saved settings (stores/settings-store.ts, also read by the boot script). 2: Sài Gòn became the default scene again, so the scene saved by an older copy (Hồ Gươm, which was the default
+ * and was saved with the rest whether the person chose it or not) is put back to the default once: from this version on a saved scene is the one the person chose.
+ */
+export const SETTINGS_VERSION = 2;
+
 /** localStorage keys used by the persisted Zustand stores (also read by the boot script). */
 export const STORAGE_KEYS = {
   settings: "nexus-settings",
