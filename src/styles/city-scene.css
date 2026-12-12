@@ -21,8 +21,8 @@
 /* ---- motion levels (the rules that depend on the level are with the motion below) ----
    0 Tĩnh: nothing moves
    1 Rất nhẹ: ripples, clouds, mist, stars
-   2 Nhẹ: + the yacht crosses the river very slowly (it rocks), flags fly
-   3 Vừa: + river buses, barge, restaurant boat, people walking, the LED text of the IFC tower
+   2 Nhẹ: + the yacht rocks in place and its flag waves (no boat sails: the work pages are held to this level)
+   3 Vừa: + the boats sail very slowly (yacht, river buses, barge, restaurant boat), people walking, the LED text of the IFC tower
    4 Sống động: + birds */
 .nx-lv0 * { animation-play-state: paused !important; }
 
@@ -36,8 +36,7 @@
   .nx-scene.nx-mobile-still * { animation-play-state: paused !important; }
 }
 
-/* ---- Sài Gòn: the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css, with the boats, the clouds and the birds about 2 to 2.5 times faster than drawn there
-   (the yacht crosses in 100 s, not 300 s: at level 2 it has to be seen moving) ---- */
+/* ---- Sài Gòn: the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css, with the clouds faster than drawn there (120 s) and the boats slower and the yacht kept still at level 2 (the yacht crosses in 180 s, the restaurant boat in 220 s, the bus in 400 s, the barge in 420 s) ---- */
 /* sương sát mặt nước: ban ngày đậm, ban đêm còn một nửa */
 .sg-mistop{opacity:1;transition:opacity 1.2s ease}
 [data-theme="dark"] .sg-mistop{opacity:.5}
@@ -60,7 +59,7 @@ to{transform:translateX(60px)}
 @keyframes sg-ytk{from{transform:translateX(-300px)}
 to{transform:translateX(1700px)}
 }
-.sg-yt{animation:sg-ytk 100s linear -67s infinite}
+.sg-yt{animation:sg-ytk 180s linear -120s infinite}
 @keyframes sg-bbk{from{transform:translateY(0) rotate(-.4deg)}
 to{transform:translateY(-2px) rotate(.5deg)}
 }
@@ -72,13 +71,13 @@ to{transform:skewY(6deg)}
 @keyframes sg-sbk{from{transform:translateX(-200px)}
 to{transform:translateX(1700px)}
 }
-.sg-sb{animation:sg-sbk 120s linear -42s infinite}
+.sg-sb{animation:sg-sbk 220s linear -77s infinite}
 @keyframes sg-ledk{to{transform:translateY(-460px)}
 }
 .sg-led{animation:sg-ledk 22s linear infinite}
 .nx-lv0 .sg-led,.nx-lv1 .sg-led,.nx-lv2 .sg-led{animation-play-state:paused!important}
-.sg-wb{animation:nx-dl 220s linear -129s infinite}
-.sg-barge{animation:nx-dr 230s linear -75s infinite}
+.sg-wb{animation:nx-dl 400s linear -234s infinite}
+.sg-barge{animation:nx-dr 420s linear -137s infinite}
 @keyframes sg-fr{from{transform:translateX(-1600px)}
 to{transform:translateX(0)}
 }
@@ -114,7 +113,9 @@ to{transform:scaleY(-.5)}
 }
 .sg-flap{transform-box:fill-box;transform-origin:50% 100%;animation:sg-fp .7s ease-in-out infinite alternate}
 .nx-lv1 .sg-yt,.nx-lv1 .sg-bob,.nx-lv1 .sg-flag,.nx-lv1 .sg-l3,.nx-lv1 .sg-l3 *,.nx-lv2 .sg-l3,.nx-lv2 .sg-l3 *{animation-play-state:paused!important}
-.nx-lv0 .sg-wake2,.nx-lv1 .sg-wake2,.nx-lv0 .sg-wake3,.nx-lv1 .sg-wake3,.nx-lv2 .sg-wake3,.nx-lv0 .sg-traf,.nx-lv1 .sg-traf,.nx-lv2 .sg-traf{display:none}
+/* the yacht stands still at levels 0 to 2 (it rocks and its flag waves at 2, but it goes nowhere): the work pages are held to level 2, and a boat that sails is what the eye follows */
+.nx-lv2 .sg-yt{animation-play-state:paused!important}
+.nx-lv0 .sg-wake2,.nx-lv1 .sg-wake2,.nx-lv2 .sg-wake2,.nx-lv0 .sg-wake3,.nx-lv1 .sg-wake3,.nx-lv2 .sg-wake3,.nx-lv0 .sg-traf,.nx-lv1 .sg-traf,.nx-lv2 .sg-traf{display:none}
 .nx-lv0 .sg-l4,.nx-lv1 .sg-l4,.nx-lv2 .sg-l4,.nx-lv3 .sg-l4{display:none}
 
 /* Điện thoại đứng yên (nx-mobile-still): ngoài luật tạm dừng chung, ẩn vệt sóng và chữ LED đứng giữa chừng */
