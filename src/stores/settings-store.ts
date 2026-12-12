@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { accountOf, type AccountSettings } from "@/lib/settings-sync";
-import { STORAGE_KEYS } from "@/lib/storage";
+import { SETTINGS_VERSION, STORAGE_KEYS } from "@/lib/storage";
 import { DEFAULT_SCENE, sceneOf } from "@/config/scenes";
 import type { MotionLevel, SceneName, ThemeMode } from "@/types/nexus";
 
@@ -105,12 +105,19 @@ export const pickSettings = (s: SettingsState & Pick<SettingsSync, "syncedFor">)
 
 /**
  * What a saved copy of the settings contributes when the app starts (the rest keeps its default): `sounds` (the four ambient sliders of the preview, dropped) is ignored,
- * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Hồ Gươm). `syncedFor` is a user id or nothing.
+ * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Sài Gòn). `syncedFor` is a user id or nothing.
  */
 export function mergeSettings(persisted: unknown): Partial<SettingsState> & { syncedFor: string | null } {
   const { sounds: _sounds, syncedFor, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown; syncedFor?: unknown };
   void _sounds;
   return { ...p, scene: sceneOf(p.scene), syncedFor: typeof syncedFor === "string" ? syncedFor : null };
+}
+
+/**
+ * A copy saved before version 2 carries the scene that was the default then (Hồ Gươm), whether the person chose it or not: it goes back to the default, once. From version 2 a saved scene is a chosen one.
+ */
+export function migrateSettings(persisted: unknown, version: number): unknown {
+  return version < 2 && persisted && typeof persisted === "object" ? { ...persisted, scene: DEFAULT_SCENE } : persisted;
 }
 
 export const useSettings = create<SettingsState & SettingsSync & SettingsActions>()(
@@ -124,7 +131,8 @@ export const useSettings = create<SettingsState & SettingsSync & SettingsActions
     }),
     {
       name: STORAGE_KEYS.settings,
-      version: 1,
+      version: SETTINGS_VERSION,
+      migrate: (persisted, version) => migrateSettings(persisted, version) as SettingsState & SettingsSync & SettingsActions,
       storage: createJSONStorage(() => localStorage),
       // Rehydrated by <AppStateSync /> after React hydration to avoid SSR mismatches.
       skipHydration: true,

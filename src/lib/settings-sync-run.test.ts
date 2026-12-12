@@ -115,11 +115,11 @@ describe("later refreshes", () => {
     expect(store().themeMode).toBe("light");
     resetSettingsSync();
     useSettings.setState({ remote: false });
-    store().set("scene", "saigon");
+    store().set("scene", "hoguom");
     await apply({ themeMode: "light" });
-    expect(store().scene).toBe("saigon");
+    expect(store().scene).toBe("hoguom");
     await advance(100);
-    expect(sent().some((s) => s.scene === "saigon")).toBe(true);
+    expect(sent().some((s) => s.scene === "hoguom")).toBe(true);
   });
 });
 

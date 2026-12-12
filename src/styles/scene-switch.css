@@ -1,24 +1,24 @@
 /* Choosing a scene (Cài đặt → Giao diện → Cảnh nền): what shows while the scene of the person is on its way, and what the miniature of the settings looks like.
    <html data-scene="saigon|hoguom"> is set before first paint by the boot script (lib/boot-script.ts) from the saved settings, like data-theme. */
 
-/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. Hồ Gươm is the default, so it is the field without a rule;
-   Sài Gòn has its own for <html data-scene="saigon">. */
+/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. Sài Gòn is the default, so it is the field without a rule;
+   Hồ Gươm has its own for <html data-scene="hoguom">. */
 .nx-scene-fallback {
-  --fb-top: #b5d5d6;
-  --fb-bottom: #f4ead2;
+  --fb-top: #b3d4d6;
+  --fb-bottom: #f6e4c0;
   background: linear-gradient(var(--fb-top), var(--fb-bottom));
 }
 [data-theme="dark"] .nx-scene-fallback {
-  --fb-top: #0f1a30;
-  --fb-bottom: #31405e;
-}
-html[data-scene="saigon"] .nx-scene-fallback {
-  --fb-top: #b3d4d6;
-  --fb-bottom: #f6e4c0;
-}
-html[data-scene="saigon"][data-theme="dark"] .nx-scene-fallback {
   --fb-top: #0e1a30;
   --fb-bottom: #3a3f5c;
+}
+html[data-scene="hoguom"] .nx-scene-fallback {
+  --fb-top: #b5d5d6;
+  --fb-bottom: #f4ead2;
+}
+html[data-scene="hoguom"][data-theme="dark"] .nx-scene-fallback {
+  --fb-top: #0f1a30;
+  --fb-bottom: #31405e;
 }
 
 /* The scene in the page is not the one the person chose (the cookie that tells the server was missing): hide it until the right one is in.

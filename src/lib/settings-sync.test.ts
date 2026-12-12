@@ -26,7 +26,7 @@ describe("the account part of the settings", () => {
     const a = accountOf({ ...DEFAULT_ACCOUNT });
     expect(Object.keys(a)).toEqual([...ACCOUNT_KEYS]);
     expect(sameAccount(a, { ...DEFAULT_ACCOUNT })).toBe(true);
-    expect(sameAccount(a, { ...DEFAULT_ACCOUNT, scene: "saigon" })).toBe(false);
+    expect(sameAccount(a, { ...DEFAULT_ACCOUNT, scene: "hoguom" })).toBe(false);
     expect(sameAccount(null, a)).toBe(false);
     expect(sameAccount(a, null)).toBe(false);
   });
