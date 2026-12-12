@@ -105,11 +105,10 @@ to{transform:translateY(-.7px)}
 .sg-fw{animation:sg-fw 170s linear infinite}
 .sg-p1{animation-delay:-40s}
 .sg-p4{animation-duration:70s;animation-delay:-25s}
-@keyframes sg-bd{0%{transform:translate(-120px,30px);opacity:1}
-45%{transform:translate(1760px,-50px);opacity:1}
-46%,100%{transform:translate(1760px,-50px);opacity:0}
+@keyframes sg-bd{from{transform:translate(-160px,40px)}
+to{transform:translate(1760px,-60px)}
 }
-.sg-bird{animation:sg-bd 90s linear -15s infinite}
+.sg-bird{animation:sg-bd 70s linear -20s infinite}
 @keyframes sg-fp{from{transform:scaleY(1)}
 to{transform:scaleY(-.5)}
 }
