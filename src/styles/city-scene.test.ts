@@ -26,5 +26,6 @@ describe("the motion of Sài Gòn by level", () => {
     expect(d[2]).toContain("không di chuyển");
     expect(d[3]).toContain("trôi rất chậm");
     expect(d[3]).toContain("vệt nước");
+    expect(d[4]).toContain("Toàn bộ chuyển động");
   });
 });
