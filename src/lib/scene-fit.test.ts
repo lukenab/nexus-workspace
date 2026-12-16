@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
 
-/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 150 (the aerial of Landmark 81 is at about 175), the yacht stays between y 760 and 830 and 26 units above the visible bottom. */
+/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 50 (the aerial of Landmark 81 is at about 60), the yacht stays between y 760 and 830 and 26 units above the visible bottom. */
 function sceneAsItWas(width: number, height: number) {
   const visibleH = (1600 * height) / width;
   let bottom = 900;
   let viewBox = "0 0 1600 900";
   if (visibleH < 900) {
-    const top = Math.min(150, 900 - visibleH);
+    const top = Math.min(50, 900 - visibleH);
     viewBox = `0 ${top.toFixed(1)} 1600 ${visibleH.toFixed(1)}`;
     bottom = top + visibleH;
   }
@@ -30,14 +30,14 @@ describe("Sài Gòn is fitted by its own numbers", () => {
   it.each(WINDOWS)("%s", (_name, w, h) => {
     expect(fitScene("saigon", w, h)).toEqual(sceneAsItWas(w, h));
   });
-  it("keeps the aerial of Landmark 81 in view and raises the yacht on a wide window", () => {
-    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 150.0 1600 685.7", vehicleTransform: "translate(0 809.7)" });
+  it("keeps the aerial of Landmark 81 in view on a wide window, and the yacht never goes above the water line (760)", () => {
+    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 50.0 1600 685.7", vehicleTransform: "translate(0 760.0)" });
   });
-  it("on a very wide window (2560×900) the view stops at y 150, above the aerial (175), and the yacht is still on the water", () => {
+  it("on a very wide window (2560×900) the view stops at y 50, above the aerial (60), and the yacht is still on the water", () => {
     const { viewBox, vehicleTransform } = fitScene("saigon", 2560, 900);
     const top = Number(viewBox.split(" ")[1]);
     const boat = parseFloat(vehicleTransform.split(" ")[1]);
-    expect(top).toBeLessThanOrEqual(175);
+    expect(top).toBeLessThanOrEqual(60);
     expect(boat).toBeGreaterThanOrEqual(760);
   });
 });
