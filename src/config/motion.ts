@@ -8,7 +8,7 @@ export const LEVEL_DESCRIPTIONS: Record<SceneName, readonly [string, string, str
     "Mặt sông gợn sóng, mây trôi, sương, sao lấp lánh khi trời tối.",
     "Thêm du thuyền bập bềnh tại chỗ và cờ bay, thuyền không di chuyển.",
     "Thêm du thuyền chạy có vệt nước, buýt sông trôi rất chậm, người đi dạo và chữ LED chạy trên tòa IFC.",
-    "Giống mức Vừa: cảnh Sài Gòn không có thêm chuyển động riêng ở mức này.",
+    "Toàn bộ chuyển động của cảnh: du thuyền có vệt nước, buýt sông, người đi dạo và chữ LED chạy trên tòa IFC.",
   ],
   hoguom: [
     "Cảnh đứng yên hoàn toàn.",
