@@ -10,6 +10,8 @@ export const SAIGON_UTC_OFFSET_HOURS = 7;
 export const HISTORY_DAYS = 35;
 /** Toasts about the streak stay a little longer than the default. */
 export const STREAK_TOAST_MS = 4000;
+/** What studying in Học tập (an answer to a flashcard or a quiz question) is called in the list of what was done today, next to `habit:<id>` and the id of a task: the first one of the day lifts the streak. */
+export const STREAK_LEARN_KEY = "learn:review";
 /** Streak lengths that get the "Mốc …" toast. */
 export const STREAK_MILESTONES = [7, 30, 100];
 

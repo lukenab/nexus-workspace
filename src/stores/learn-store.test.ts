@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import { dueIn, learnDay, weekTotals } from "@/lib/learn";
+import { STREAK_LEARN_KEY } from "@/config/streak";
+import { INITIAL_STREAK } from "@/lib/streak";
 import { useLearn } from "@/stores/learn-store";
+import { useStreak } from "@/stores/streak-store";
 import type { Deck } from "@/types/learn";
 
 const NOW = new Date(2026, 10, 25, 12);
@@ -70,6 +73,22 @@ describe("grade", () => {
     useLearn.getState().grade("sc", "nope", 2, true, TODAY);
     expect(useLearn.getState().decks).toBe(before.decks);
     expect(useLearn.getState().log).toBe(before.log);
+  });
+});
+
+describe("the streak", () => {
+  beforeEach(() => useStreak.setState({ ...INITIAL_STREAK }));
+  it("is lifted by the first answer of the day, a flashcard or a quiz question, once", () => {
+    const first = deckOf("sc").items[0];
+    useLearn.getState().grade("sc", first.id, 3, true, TODAY);
+    expect(useStreak.getState()).toMatchObject({ count: 1, lastCountedDay: "2026-11-25", todayTaskIds: [STREAK_LEARN_KEY] });
+    useLearn.getState().grade("sc", deckOf("sc").items[1].id, 3, true, TODAY);
+    expect(useStreak.getState()).toMatchObject({ count: 1, todayTaskIds: [STREAK_LEARN_KEY] });
+  });
+  it("is not lifted by an answer that is ignored (an item or a deck that is not there)", () => {
+    useLearn.getState().grade("nope", "x", 2, true, TODAY);
+    useLearn.getState().grade("sc", "nope", 2, true, TODAY);
+    expect(useStreak.getState()).toMatchObject({ count: 0, todayTaskIds: [] });
   });
 });
 
