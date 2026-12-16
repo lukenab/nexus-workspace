@@ -2,9 +2,11 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
+import { STREAK_LEARN_KEY } from "@/config/streak";
 import { databaseOn } from "@/lib/db-flag";
 import { addReview, gradeItem, isNew, learnDay, restartPass, spreadOverdue } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
+import { useStreak } from "@/stores/streak-store";
 import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
 
 type LearnState = {
@@ -74,17 +76,22 @@ export const useLearn = create<LearnState & LearnActions>()(
       },
       replaceFromServer: ({ decks, docs, log }, userId) => set({ decks, docs, log, syncedFor: userId, remote: true, seeded: true }),
 
-      grade: (deckId, itemId, grade, right, today) =>
+      grade: (deckId, itemId, grade, right, today) => {
+        let graded = false;
         set((s) => {
           const deck = s.decks.find((d) => d.id === deckId);
           if (!deck?.items.some((i) => i.id === itemId)) return s;
+          graded = true;
           return {
             decks: s.decks.map((d) =>
               d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d,
             ),
             log: addReview(s.log, today, deck.subjectId, right, isNew(deck.items.find((i) => i.id === itemId)!)),
           };
-        }),
+        });
+        // Studying counts for the streak like finishing a task or a habit: the first answer of the day (a flashcard or a quiz question: both go through here) lifts it.
+        if (graded) useStreak.getState().recordTaskDone(STREAK_LEARN_KEY);
+      },
 
       restartResults: (deckId) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: restartPass(d.items) } : d)) })),
       spreadOverdue: (deckId, today) => {
