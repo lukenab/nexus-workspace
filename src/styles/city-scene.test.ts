@@ -19,11 +19,12 @@ describe("the motion of Sài Gòn by level", () => {
     expect(lv2).not.toMatch(/\.nx-lv2 \.sg-flag/);
   });
   it("from level 3 the boats sail very slowly: a crossing of the river takes minutes", () => {
-    for (const cls of ["sg-yt", "sg-sb", "sg-wb", "sg-barge"]) expect(duration(cls), cls).toBeGreaterThanOrEqual(180);
+    for (const cls of ["sg-yt", "sg-wb"]) expect(duration(cls), cls).toBeGreaterThanOrEqual(180);
   });
   it("the description of level 2 says the boats stay where they are and level 3 says they sail", () => {
     const d = LEVEL_DESCRIPTIONS.saigon;
     expect(d[2]).toContain("không di chuyển");
     expect(d[3]).toContain("trôi rất chậm");
+    expect(d[3]).toContain("vệt nước");
   });
 });
