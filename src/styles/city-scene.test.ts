@@ -43,7 +43,7 @@ describe("each Sài Gòn scene has its own rules, scoped to its layer", () => {
   it("a keyframes name has one content: the new scene's are sgt-*, the old scene's are nx-*, and nothing is defined in both (nx-dl, which the new scene uses, is only in city-scene.css)", () => {
     const a = keyframeNames(city);
     const b = keyframeNames(tidy);
-    expect(a).toEqual(["nx-dr", "nx-dl", "nx-tw", "nx-rp", "nx-led", "nx-bob", "nx-yd", "nx-yx"]);
+    expect(a).toEqual(["nx-dr", "nx-dl", "nx-tw", "nx-rp", "nx-led", "nx-bob", "nx-yd", "nx-yx", "nx-oar", "nx-rwr", "nx-arm", "nx-rpl"]);
     expect(b.length).toBeGreaterThan(10);
     for (const n of b) expect(n.startsWith("sgt-"), n).toBe(true);
     for (const n of a) expect(b, n).not.toContain(n);
@@ -86,6 +86,16 @@ describe("the motion of Sài Gòn (the old scene) by level", () => {
     expect(city).toContain(`${A} .nx-d1 { animation: nx-dr 95s linear infinite; }`);
     expect(city).toContain(`${A} .nx-sp { animation: nx-dl 600s linear -200s infinite; }`);
     expect(city).toContain(`${A} .nx-b1 { animation: nx-dr 95s linear -20s infinite; }`);
+  });
+  it("the rower rows with an oar, leans and swings an arm, and a ripple follows the blade; below level 3 all of it stands still with the boat", () => {
+    expect(city).toContain(`${A} .nx-oar { transform-box: view-box; transform-origin: 62px -8px; animation: nx-oar 1.5s ease-in-out infinite alternate; }`);
+    expect(city).toContain(`${A} .nx-rwr { transform-box: view-box; transform-origin: 84px -1px; animation: nx-rwr 1.5s ease-in-out infinite alternate; }`);
+    expect(city).toContain(`${A} .nx-arm { transform-box: view-box; transform-origin: 83px -24px; animation: nx-arm 1.5s ease-in-out infinite alternate; }`);
+    expect(city).toContain(`${A} .nx-rpl { transform-box: fill-box; transform-origin: 50% 50%; animation: nx-rpl 3s ease-out infinite; }`);
+    const block = city.slice(city.indexOf(`${A}.nx-lv1 .nx-bob`), city.indexOf("animation-play-state: paused !important; }", city.indexOf(`${A}.nx-lv1 .nx-bob`)));
+    for (const lv of [1, 2]) for (const c of ["oar", "rwr", "arm", "rpl"]) expect(block, `${lv} ${c}`).toContain(`${A}.nx-lv${lv} .nx-${c}`);
+    for (const c of ["oar", "rwr", "arm", "rpl"]) expect(block).not.toContain(`.nx-lv3 .nx-${c}`);
+    expect(tidy).not.toMatch(/nx-(oar|rwr|arm|rpl)/);
   });
   it("on a phone that stands still the yacht's cruise, the vehicles and the wake are gone, for this scene only", () => {
     expect(city).toContain(`${A}.nx-mobile-still .nx-yc { animation: none !important; }`);
