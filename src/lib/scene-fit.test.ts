@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
 
-/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 20 (the spire of Landmark 81), the rowing boat stays between y 786 and 846 and 26 units above the visible bottom. */
-function sceneAsItWas(width: number, height: number) {
-  const visibleH = (1600 * height) / width;
-  let bottom = 900;
-  let viewBox = "0 0 1600 900";
-  if (visibleH < 900) {
-    const top = Math.min(20, 900 - visibleH);
-    viewBox = `0 ${top.toFixed(1)} 1600 ${visibleH.toFixed(1)}`;
-    bottom = top + visibleH;
-  }
-  const boatY = Math.min(846, Math.max(786, bottom - 26));
-  return { viewBox, vehicleTransform: `translate(0 ${boatY.toFixed(1)})` };
-}
-
 /** The rule of the fit of Sài Gòn (bản mới) written out on its own: the view rests on the bottom and is raised at most to y 50 (the aerial of Landmark 81 is at about 60), the yacht stays between y 760 and 830 and 26 units above the visible bottom. */
 function tidyAsItWas(width: number, height: number) {
   const visibleH = (1600 * height) / width;
@@ -40,12 +26,53 @@ const WINDOWS: [string, number, number][] = [
   ["3:4", 768, 1024],
 ];
 
+/** Sài Gòn, window sizes (the layer is the window plus 32 px each way in total: 16 px of bleed on every side). */
+const SAIGON_WINDOWS: [number, number][] = [[1366, 657], [1536, 730], [1831, 902], [1920, 937], [1920, 1080], [2560, 1305], [3440, 1329]];
+
 describe("Sài Gòn is fitted by its own numbers", () => {
-  it.each(WINDOWS)("%s", (_name, w, h) => {
-    expect(fitScene("saigon", w, h)).toEqual(sceneAsItWas(w, h));
+  const fit = (w: number, h: number) => {
+    const lw = w + 32;
+    const lh = h + 32;
+    const f = fitScene("saigon", lw, lh);
+    const [, top, , height] = f.viewBox.split(" ").map(Number);
+    return { top, windowBottom: top + height - (16 * 1600) / lw, boatY: parseFloat(f.vehicleTransform.split(" ")[1]), fit: f };
+  };
+  it.each(SAIGON_WINDOWS)("%i×%i: the spire is in view (top 20 when the window is low) and the boat is in its lane", (w, h) => {
+    const { boatY, top } = fit(w, h);
+    if ((1600 * (h + 32)) / (w + 32) < 880) expect(top).toBe(20);
+    else expect(top).toBeLessThanOrEqual(20);
+    expect(boatY).toBeGreaterThanOrEqual(750);
+    expect(boatY).toBeLessThanOrEqual(846);
   });
-  it("keeps the spire in view and raises the rowing boat on a wide window", () => {
-    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 20.0 1600 685.7", vehicleTransform: "translate(0 786.0)" });
+  it("never moves the yacht: it stays where it is drawn, so the quay does not cut its top (the fit has no second transform)", () => {
+    for (const [w, h] of SAIGON_WINDOWS) expect(Object.keys(fit(w, h).fit).sort()).toEqual(["vehicleTransform", "viewBox"]);
+    expect(SCENE_FIT.saigon).not.toHaveProperty("companion");
+  });
+  it.each([[1366, 657], [1536, 730], [1831, 902], [1920, 937], [1920, 1080], [2560, 1305]])("%i×%i: the boat is whole, its hull is inside the window", (w, h) => {
+    const { boatY, windowBottom } = fit(w, h);
+    expect(boatY + 16).toBeLessThanOrEqual(windowBottom - 8 + 0.1); // 0.1: the view box is written with one decimal
+  });
+  it("3440×1329 (a window of 2.6:1, too low for the boat): the spire still stays, the boat stays at its highest (750) and its hull is cut by the window", () => {
+    const { boatY, windowBottom, top } = fit(3440, 1329);
+    expect(top).toBe(20);
+    expect(boatY).toBeCloseTo(750, 0);
+    expect(boatY + 16).toBeGreaterThan(windowBottom);
+  });
+  it("the boat never rises so far that its hat (44 above it) goes behind the quay: the skyline is drawn over everything above y 692", () => {
+    for (const [w, h] of SAIGON_WINDOWS) expect(fit(w, h).boatY - 44).toBeGreaterThan(692);
+  });
+  it("on a 16:9 window the view and the boat are as they were drawn (boat 846)", () => {
+    expect(fitScene("saigon", 1600, 900)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 846.0)" });
+    expect(fitScene("saigon", 1952, 1112)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 846.0)" });
+  });
+  it("on a window a little wider than 16:9 the boat rises and the top is 20", () => {
+    const a = fit(1920, 1000);
+    expect(a.top).toBe(20);
+    expect(a.boatY).toBeLessThan(846);
+    expect(a.boatY).toBeGreaterThan(806 - 56);
+  });
+  it("is the boat group that the scene layer moves", () => {
+    expect(SCENE_FIT.saigon.vehicle).toBe("g.nx-veh3");
   });
 });
 

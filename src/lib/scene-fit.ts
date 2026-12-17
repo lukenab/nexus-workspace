@@ -39,8 +39,11 @@ type Params = {
 };
 
 export const SCENE_FIT: Record<SceneName, Params> = {
-  // Landmark 81 spire at y = 20; the rowing boat in the river at y = 846, never above the water line (786).
-  saigon: { anchor: "bottom", top: 20, bleed: false, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 786, clearance: 26, transform: (y) => `translate(0 ${y})` },
+  // Landmark 81 spire at y = 20, and the view never moves down from there: the spire is never cropped. The rowing boat sits in the river at y = 846; its hull reaches 16 below its point, its hat 44 above.
+  // On a window that is not tall enough it rises, as far as y 750 (its hat is then at 706; the skyline and the quay are drawn over everything above y 692), so the boat stays whole on every window down to about
+  // 1366×657; only a window much wider than that cuts it. The yacht never moves from where it is drawn (y 772): its top is exactly at the quay (692), so a yacht that rose would be cut by it. The boat is drawn before the yacht in the SVG, so a raised boat passes behind it (hidden while it crosses) and
+  // never rides on its deck. `bleed` counts the 16 px of the layer that are out of the window; the clearance (24) is the hull (16) and 8 units of margin.
+  saigon: { anchor: "bottom", top: 20, bleed: true, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 750, clearance: 24, transform: (y) => `translate(0 ${y})` },
   // Sài Gòn (bản mới): Landmark 81's aerial is the highest point, at y ≈ 60 (50 leaves a little sky above it; Bitexco's top is at about 120); the yacht in the river at y = 830, never above the water line (760).
   "saigon-tidy": { anchor: "bottom", top: 50, bleed: false, vehicle: "g.nx-veh3", boatY: 830, boatMinY: 760, clearance: 26, transform: (y) => `translate(0 ${y})` },
   // The branches that hang from the top edge stay in view while the boat allows it; only when the window is so wide that the boat would be cut does the view move down, never past the tops of the towers (210). The dragon boat keeps its scale (.6).

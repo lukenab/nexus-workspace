@@ -36,8 +36,17 @@ describe("GET /api/scene/:name", () => {
   it("the two Sài Gòn scenes are two files: the old one is the first drawing, refined (the yacht, the rowing boat and its rower of the nx-* classes), the new one has the sg-* classes and holds nothing of the old one", async () => {
     const old = await (await call("saigon")).text();
     const tidy = await (await call("saigon-tidy")).text();
-    expect(Buffer.byteLength(old)).toBe(186631);
+    expect(Buffer.byteLength(old)).toBe(192980);
     for (const part of ["nx-rwr", "nx-arm", "nx-oar", "nx-hand", "nx-rpl"]) expect(old, part).toContain(part);
+    expect(old).toContain('<g transform="translate(1060 772)">'); // the yacht stays where it is drawn: the quay is drawn over everything above y 692 (lib/scene-fit.ts)
+    // the rowing boat is drawn before the yacht (day and night), so on a window too low for two lanes it passes behind the yacht and does not ride on its deck
+    const yacht = [...old.matchAll(/<g transform="translate\(1060 772\)">/g)].map((m) => m.index!);
+    const boat = [...old.matchAll(/<g transform="translate\(0 846\)" class="nx-veh3">/g)].map((m) => m.index!);
+    expect(yacht).toHaveLength(2);
+    expect(boat).toHaveLength(2);
+    expect(boat[0]).toBeLessThan(yacht[0]);
+    expect(boat[1]).toBeLessThan(yacht[1]);
+    expect(old).toContain('data-ifc-ring="2"'); // the sky-garden ring on the tower with the red banner (the lower one, 85%)
     expect(old).not.toContain("#c77dff");
     expect(old).not.toContain("#9be07a");
     expect(old).toContain("nx-yc");
