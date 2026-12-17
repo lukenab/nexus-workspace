@@ -41,10 +41,10 @@ describe("loading a scene", () => {
     vi.stubGlobal("window", { requestIdleCallback: (run: () => void) => run() });
     preloadScenes();
     await new Promise((r) => setTimeout(r, 0));
-    expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual(["/api/scene/hoguom", "/api/scene/saigon"]);
+    expect(fetchMock.mock.calls.map((c) => c[0]).sort()).toEqual(["/api/scene/hoguom", "/api/scene/saigon", "/api/scene/saigon-tidy"]);
     preloadScenes();
     await new Promise((r) => setTimeout(r, 0));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it("ignores a failure while preloading (choosing a scene asks again)", async () => {
     vi.stubGlobal("window", { requestIdleCallback: (run: () => void) => run() });
@@ -63,5 +63,12 @@ describe("the cookie that tells the server which scene to put in the page", () =
     expect(writes).toEqual([]);
     writeSceneCookie("saigon");
     expect(writes).toEqual(["nx-scene=saigon; path=/; max-age=31536000; samesite=lax"]);
+  });
+  it("says saigon-tidy as it is, and not saigon (a cookie that only starts the same is another scene)", () => {
+    const doc = document as unknown as { cookie: string };
+    const writes: string[] = [];
+    Object.defineProperty(doc, "cookie", { configurable: true, get: () => "nx-scene=saigon", set: (v: string) => void writes.push(v) });
+    writeSceneCookie("saigon-tidy");
+    expect(writes).toEqual(["nx-scene=saigon-tidy; path=/; max-age=31536000; samesite=lax"]);
   });
 });

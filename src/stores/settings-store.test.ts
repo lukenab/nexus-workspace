@@ -23,6 +23,7 @@ describe("the scene setting", () => {
   it("a saved Hồ Gươm stays (the person chose it), and a value that is not a scene is the default", () => {
     expect(mergeSettings({ scene: "saigon" }).scene).toBe("saigon");
     expect(mergeSettings({ scene: "hoguom" }).scene).toBe("hoguom");
+    expect(mergeSettings({ scene: "saigon-tidy" }).scene).toBe("saigon-tidy");
     expect(mergeSettings({ scene: "paris" }).scene).toBe("saigon");
     expect(mergeSettings({ scene: 3 }).scene).toBe("saigon");
     expect(mergeSettings({ scene: null }).scene).toBe("saigon");
@@ -55,8 +56,12 @@ describe("the settings of the account in the store", () => {
 });
 
 describe("scene names", () => {
-  it("lists the two scenes, and tells a name from anything else", () => {
-    expect([...SCENE_NAMES]).toEqual(["saigon", "hoguom"]);
+  it("lists the three scenes, and tells a name from anything else", () => {
+    expect([...SCENE_NAMES]).toEqual(["saigon", "saigon-tidy", "hoguom"]);
+    expect(isSceneName("saigon-tidy")).toBe(true);
+    expect(sceneOf("saigon-tidy")).toBe("saigon-tidy");
+    expect(sceneOf("saigon-new")).toBe("saigon");
+    expect(sceneOf("saigon-tidy ")).toBe("saigon");
     expect(isSceneName("hoguom")).toBe(true);
     expect(isSceneName("Hồ Gươm")).toBe(false);
     expect(sceneOf("saigon")).toBe("saigon");
@@ -72,6 +77,7 @@ describe("the saved copy of the settings is versioned", () => {
   });
   it("from version 2 on a saved scene is the one the person chose, and it stays", () => {
     expect(migrateSettings({ scene: "hoguom", level: 2 }, SETTINGS_VERSION)).toEqual({ scene: "hoguom", level: 2 });
+    expect(migrateSettings({ scene: "saigon-tidy", level: 2 }, SETTINGS_VERSION)).toEqual({ scene: "saigon-tidy", level: 2 });
     expect(migrateSettings(undefined, 1)).toBeUndefined();
   });
   it("the boot script does not take a scene from a copy older than version 2 either", async () => {
