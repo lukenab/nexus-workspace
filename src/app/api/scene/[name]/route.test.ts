@@ -36,8 +36,9 @@ describe("GET /api/scene/:name", () => {
   it("the two Sài Gòn scenes are two files: the old one is the first drawing, refined (the yacht, the rowing boat and its rower of the nx-* classes), the new one has the sg-* classes and holds nothing of the old one", async () => {
     const old = await (await call("saigon")).text();
     const tidy = await (await call("saigon-tidy")).text();
-    expect(Buffer.byteLength(old)).toBe(186631);
+    expect(Buffer.byteLength(old)).toBe(186665);
     for (const part of ["nx-rwr", "nx-arm", "nx-oar", "nx-hand", "nx-rpl"]) expect(old, part).toContain(part);
+    expect(old.match(/<g transform="translate\(1060 772\)" class="nx-yacht">/g)).toHaveLength(2); // the yacht the fit moves up with the boat (lib/scene-fit.ts)
     expect(old).not.toContain("#c77dff");
     expect(old).not.toContain("#9be07a");
     expect(old).toContain("nx-yc");
