@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
 
-/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 20 (the spire of Landmark 81), the rowing boat stays between y 786 and 846 and 26 units above the visible bottom. */
+/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 20 (the spire of Landmark 81), the rowing boat stays between y 756 and 846 and 30 units above the bottom of the window (the layer's 16 px of bleed are not on screen). */
 function sceneAsItWas(width: number, height: number) {
   const visibleH = (1600 * height) / width;
+  const bleed = (16 * 1600) / width;
   let bottom = 900;
   let viewBox = "0 0 1600 900";
   if (visibleH < 900) {
@@ -11,7 +12,7 @@ function sceneAsItWas(width: number, height: number) {
     viewBox = `0 ${top.toFixed(1)} 1600 ${visibleH.toFixed(1)}`;
     bottom = top + visibleH;
   }
-  const boatY = Math.min(846, Math.max(786, bottom - 26));
+  const boatY = Math.min(846, Math.max(756, bottom - bleed - 30));
   return { viewBox, vehicleTransform: `translate(0 ${boatY.toFixed(1)})` };
 }
 
@@ -45,7 +46,13 @@ describe("Sài Gòn is fitted by its own numbers", () => {
     expect(fitScene("saigon", w, h)).toEqual(sceneAsItWas(w, h));
   });
   it("keeps the spire in view and raises the rowing boat on a wide window", () => {
-    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 20.0 1600 685.7", vehicleTransform: "translate(0 786.0)" });
+    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 20.0 1600 685.7", vehicleTransform: "translate(0 756.0)" });
+  });
+  it.each([[1831, 902], [1920, 937], [1800, 900], [1920, 1000]])("a window of %i×%i (the layer is 32 px larger): the hull of the rowing boat (16 below its point) is inside the window", (w, h) => {
+    const { viewBox, vehicleTransform } = fitScene("saigon", w + 32, h + 32);
+    const [, top, , height] = viewBox.split(" ").map(Number);
+    const windowBottom = top + height - (16 * 1600) / (w + 32);
+    expect(parseFloat(vehicleTransform.split(" ")[1]) + 16).toBeLessThanOrEqual(windowBottom - 10);
   });
 });
 
