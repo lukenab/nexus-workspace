@@ -23,6 +23,10 @@
 @keyframes nx-bob { from { transform: translateY(0) rotate(-.5deg); } to { transform: translateY(-3px) rotate(.7deg); } }
 @keyframes nx-yd  { from { transform: translateX(-90px); } to { transform: translateX(70px); } }
 @keyframes nx-yx  { from { transform: translateX(-1500px); } to { transform: translateX(700px); } }
+@keyframes nx-oar { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+@keyframes nx-rwr { from { transform: rotate(-7deg); } to { transform: rotate(5.5deg); } }
+@keyframes nx-arm { from { transform: rotate(15.6deg); } to { transform: rotate(-15deg); } }
+@keyframes nx-rpl { 0% { opacity: 0; transform: scaleX(.5); } 35% { opacity: .8; } 100% { opacity: 0; transform: scaleX(1.5); } }
 
 /* ---- Sài Gòn (`data-scene="saigon"`): its animated parts. Every rule of the scene is scoped to its layer, so the two Sài Gòn scenes never touch each other (the other one is in saigon-tidy-scene.css);
    the keyframes above are the same for everybody (a name has one content), and nx-dl is also used by the other scene ---- */
@@ -33,6 +37,12 @@
 .nx-scene[data-scene="saigon"] .nx-rp { animation: nx-rp 5s ease-in-out infinite alternate; }   /* river ripples */
 .nx-scene[data-scene="saigon"] .nx-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: nx-bob 3.6s ease-in-out infinite alternate; } /* yacht rocking */
 .nx-scene[data-scene="saigon"] .nx-sp { animation: nx-dl 600s linear -200s infinite; }      /* rowing boat */
+/* rower: the oar swings about the thole post, the body leans, the arm keeps the hand on the oar, a ripple at the blade.
+   The origins are in the boat's own coordinates (the .nx-sp group is translated), hence view-box and px */
+.nx-scene[data-scene="saigon"] .nx-oar { transform-box: view-box; transform-origin: 62px -8px; animation: nx-oar 1.5s ease-in-out infinite alternate; }
+.nx-scene[data-scene="saigon"] .nx-rwr { transform-box: view-box; transform-origin: 84px -1px; animation: nx-rwr 1.5s ease-in-out infinite alternate; }
+.nx-scene[data-scene="saigon"] .nx-arm { transform-box: view-box; transform-origin: 83px -24px; animation: nx-arm 1.5s ease-in-out infinite alternate; }
+.nx-scene[data-scene="saigon"] .nx-rpl { transform-box: fill-box; transform-origin: 50% 50%; animation: nx-rpl 3s ease-out infinite; }
 .nx-scene[data-scene="saigon"] .nx-b1 { animation: nx-dr 95s linear -20s infinite; }        /* e-scooters */
 .nx-scene[data-scene="saigon"] .nx-b2 { animation: nx-dr 130s linear -80s infinite; }
 .nx-scene[data-scene="saigon"] .nx-led { animation: nx-led 18s linear infinite; }            /* LED text "SÀI GÒN · VIỆT NAM" */
@@ -42,14 +52,22 @@
    0 Tĩnh: nothing moves
    1 Rất nhẹ: clouds + stars
    2 Nhẹ: + ripples, yacht rocks in place
-   3 Vừa: + rowing boat, yacht drifts with wake
+   3 Vừa: + rowing boat (the rower rows), yacht drifts with wake
    4 Sống động: + e-scooters, yacht cruises across, LED text scrolls */
 .nx-lv0 * { animation-play-state: paused !important; }
 .nx-scene[data-scene="saigon"].nx-lv1 .nx-bob,
 .nx-scene[data-scene="saigon"].nx-lv1 .nx-rp,
 .nx-scene[data-scene="saigon"].nx-lv1 .nx-sp,
 .nx-scene[data-scene="saigon"].nx-lv1 .nx-led,
+.nx-scene[data-scene="saigon"].nx-lv1 .nx-oar,
+.nx-scene[data-scene="saigon"].nx-lv1 .nx-rwr,
+.nx-scene[data-scene="saigon"].nx-lv1 .nx-arm,
+.nx-scene[data-scene="saigon"].nx-lv1 .nx-rpl,
 .nx-scene[data-scene="saigon"].nx-lv2 .nx-sp,
+.nx-scene[data-scene="saigon"].nx-lv2 .nx-oar,
+.nx-scene[data-scene="saigon"].nx-lv2 .nx-rwr,
+.nx-scene[data-scene="saigon"].nx-lv2 .nx-arm,
+.nx-scene[data-scene="saigon"].nx-lv2 .nx-rpl,
 .nx-scene[data-scene="saigon"].nx-lv2 .nx-led,
 .nx-scene[data-scene="saigon"].nx-lv3 .nx-led { animation-play-state: paused !important; }
 .nx-scene[data-scene="saigon"].nx-lv0 .nx-veh,
