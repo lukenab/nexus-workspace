@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // A self-contained server (.next/standalone) for the Dockerfile; Vercel ignores it. Nothing in the app needs a Vercel-only feature.
   output: "standalone",
   // The scenes (Sài Gòn, Hồ Gươm) are read from disk when they are rendered; make sure the standalone build ships them.
-  outputFileTracingIncludes: { "/*": ["./src/assets/scene/city-scene.svg", "./src/assets/scene/hoguom-scene.svg"] },
+  outputFileTracingIncludes: { "/*": ["./src/assets/scene/city-scene.svg", "./src/assets/scene/saigon-tidy-scene.svg", "./src/assets/scene/hoguom-scene.svg"] },
   experimental: {
     agentFeedback: true,
   },

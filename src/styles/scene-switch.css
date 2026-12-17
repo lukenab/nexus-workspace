@@ -1,7 +1,7 @@
 /* Choosing a scene (Cài đặt → Giao diện → Cảnh nền): what shows while the scene of the person is on its way, and what the miniature of the settings looks like.
-   <html data-scene="saigon|hoguom"> is set before first paint by the boot script (lib/boot-script.ts) from the saved settings, like data-theme. */
+   <html data-scene="saigon|saigon-tidy|hoguom"> is set before first paint by the boot script (lib/boot-script.ts) from the saved settings, like data-theme. */
 
-/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. Sài Gòn is the default, so it is the field without a rule;
+/* While the scene streams in (the static shell holds only this), the sky of the chosen scene, so nothing flashes. Sài Gòn (and Sài Gòn (bản mới)) is the default, so it is the field without a rule;
    Hồ Gươm has its own for <html data-scene="hoguom">. */
 .nx-scene-fallback {
   --fb-top: #b3d4d6;
@@ -22,9 +22,10 @@ html[data-scene="hoguom"][data-theme="dark"] .nx-scene-fallback {
 }
 
 /* The scene in the page is not the one the person chose (the cookie that tells the server was missing): hide it until the right one is in.
-   The sign-in screen (data-scene-locked) always shows Sài Gòn. */
-html[data-scene="hoguom"] .nx-scene[data-scene="saigon"]:not([data-scene-locked]),
-html[data-scene="saigon"] .nx-scene[data-scene="hoguom"]:not([data-scene-locked]) {
+   The sign-in screen (data-scene-locked) always shows the scene of its cookie. */
+html[data-scene="saigon"] .nx-scene[data-scene]:not([data-scene="saigon"]):not([data-scene-locked]),
+html[data-scene="saigon-tidy"] .nx-scene[data-scene]:not([data-scene="saigon-tidy"]):not([data-scene-locked]),
+html[data-scene="hoguom"] .nx-scene[data-scene]:not([data-scene="hoguom"]):not([data-scene-locked]) {
   visibility: hidden;
 }
 
