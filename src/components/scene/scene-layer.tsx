@@ -92,8 +92,6 @@ export function SceneLayer({ children, className, fixedLevel, scene = DEFAULT_SC
       const f = fitScene(shown, width, height);
       svg.setAttribute("viewBox", f.viewBox);
       svg.querySelectorAll(SCENE_FIT[shown].vehicle).forEach((g) => g.setAttribute("transform", f.vehicleTransform));
-      const companion = SCENE_FIT[shown].companion;
-      if (companion && f.companionTransform) svg.querySelectorAll(companion.selector).forEach((g) => g.setAttribute("transform", f.companionTransform!));
     };
     fit();
     const ro = new ResizeObserver(fit);

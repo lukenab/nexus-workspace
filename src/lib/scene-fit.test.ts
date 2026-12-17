@@ -35,48 +35,44 @@ describe("Sài Gòn is fitted by its own numbers", () => {
     const lh = h + 32;
     const f = fitScene("saigon", lw, lh);
     const [, top, , height] = f.viewBox.split(" ").map(Number);
-    return {
-      top,
-      windowBottom: top + height - (16 * 1600) / lw,
-      boatY: parseFloat(f.vehicleTransform.split(" ")[1]),
-      yachtY: parseFloat(f.companionTransform!.split(" ")[1]),
-      companionTransform: f.companionTransform,
-    };
+    return { top, windowBottom: top + height - (16 * 1600) / lw, boatY: parseFloat(f.vehicleTransform.split(" ")[1]), fit: f };
   };
-  it.each(SAIGON_WINDOWS)("%i×%i: the spire is in view (top 20 when the window is low), the boat is in its lane, and it passes below the yacht, which is on the water", (w, h) => {
-    const { boatY, yachtY, top } = fit(w, h);
+  it.each(SAIGON_WINDOWS)("%i×%i: the spire is in view (top 20 when the window is low) and the boat is in its lane", (w, h) => {
+    const { boatY, top } = fit(w, h);
     if ((1600 * (h + 32)) / (w + 32) < 880) expect(top).toBe(20);
     else expect(top).toBeLessThanOrEqual(20);
-    expect(boatY).toBeGreaterThanOrEqual(806);
+    expect(boatY).toBeGreaterThanOrEqual(750);
     expect(boatY).toBeLessThanOrEqual(846);
-    expect(yachtY).toBeGreaterThanOrEqual(728);
-    expect(yachtY).toBeLessThanOrEqual(772);
-    expect(boatY - 44).toBeGreaterThanOrEqual(yachtY + 25 + 9);
   });
-  it.each([[1920, 1080], [2560, 1305]])("%i×%i (tall enough): the hull of the boat is inside the window", (w, h) => {
+  it("never moves the yacht: it stays where it is drawn, so the quay does not cut its top (the fit has no second transform)", () => {
+    for (const [w, h] of SAIGON_WINDOWS) expect(Object.keys(fit(w, h).fit).sort()).toEqual(["vehicleTransform", "viewBox"]);
+    expect(SCENE_FIT.saigon).not.toHaveProperty("companion");
+  });
+  it.each([[1366, 657], [1536, 730], [1831, 902], [1920, 937], [1920, 1080], [2560, 1305]])("%i×%i: the boat is whole, its hull is inside the window", (w, h) => {
     const { boatY, windowBottom } = fit(w, h);
     expect(boatY + 16).toBeLessThanOrEqual(windowBottom - 8 + 0.1); // 0.1: the view box is written with one decimal
   });
-  it.each([[1366, 657], [1536, 730], [1831, 902], [1920, 937], [3440, 1329]])("%i×%i (too low for the boat): the spire still stays, the boat stays at 806 and its hull is cut by the window", (w, h) => {
-    const { boatY, windowBottom, top } = fit(w, h);
+  it("3440×1329 (a window of 2.6:1, too low for the boat): the spire still stays, the boat stays at its highest (750) and its hull is cut by the window", () => {
+    const { boatY, windowBottom, top } = fit(3440, 1329);
     expect(top).toBe(20);
-    expect(boatY).toBeCloseTo(806, 0);
+    expect(boatY).toBeCloseTo(750, 0);
     expect(boatY + 16).toBeGreaterThan(windowBottom);
   });
-  it("on a 16:9 window the view and the boat are as they were drawn (boat 846), and the yacht is at 768 (min(772, 846 - 78): 4 units above where it was drawn, so the boat's hat clears its hull by 9)", () => {
-    expect(fitScene("saigon", 1600, 900)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 846.0)", companionTransform: "translate(1060 768.0)" });
-    expect(fitScene("saigon", 1952, 1112)).toMatchObject({ vehicleTransform: "translate(0 846.0)", companionTransform: "translate(1060 768.0)" });
+  it("the boat never rises so far that its hat (44 above it) goes behind the quay: the skyline is drawn over everything above y 692", () => {
+    for (const [w, h] of SAIGON_WINDOWS) expect(fit(w, h).boatY - 44).toBeGreaterThan(692);
   });
-  it("on a window a little wider than 16:9 the boat rises with the yacht, 78 above it, and the top is 20", () => {
+  it("on a 16:9 window the view and the boat are as they were drawn (boat 846)", () => {
+    expect(fitScene("saigon", 1600, 900)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 846.0)" });
+    expect(fitScene("saigon", 1952, 1112)).toEqual({ viewBox: "0 0 1600 900", vehicleTransform: "translate(0 846.0)" });
+  });
+  it("on a window a little wider than 16:9 the boat rises and the top is 20", () => {
     const a = fit(1920, 1000);
     expect(a.top).toBe(20);
     expect(a.boatY).toBeLessThan(846);
-    expect(a.boatY).toBeGreaterThan(806);
-    expect(a.yachtY).toBeCloseTo(a.boatY - 78, 1);
+    expect(a.boatY).toBeGreaterThan(806 - 56);
   });
-  it("is the same boat group and the yacht group that the scene layer moves", () => {
+  it("is the boat group that the scene layer moves", () => {
     expect(SCENE_FIT.saigon.vehicle).toBe("g.nx-veh3");
-    expect(SCENE_FIT.saigon.companion?.selector).toBe("g.nx-yacht");
   });
 });
 
