@@ -43,20 +43,15 @@ type Params = {
    * `offset` above it, but never above `minY` (so it stays on the water). `transform` is for its y.
    */
   companion?: { selector: string; baseY: number; minY: number; offset: number; transform: (y: string) => string };
-  /**
-   * With a "bottom" anchor: when the boat, raised as far as `boatMinY`, is still outside the window, the view moves down by just enough to bring it in (cropping the top of the skyline, past `top`).
-   * Without it the view never moves below `top` and the boat is only raised (and cut if `boatMinY` is not enough).
-   */
-  viewGivesWay?: boolean;
 };
 
 export const SCENE_FIT: Record<SceneName, Params> = {
-  // Landmark 81 spire at y = 20; the rowing boat in the river at y = 846. Its hull reaches 16 below its point, its hat 44 above; the yacht (group nx-yacht, at y 772) reaches 25 below its point.
-  // The boat is always shown whole: `bleed` counts the 16 px of the layer that are out of the window, the clearance (24) is the hull (16) and 8 units of margin. On a window that is not tall enough the boat first rises,
-  // and the yacht with it (`yachtY = min(772, boatY - 78)`: 25 + 44 + 9 apart, so the boat passes below the yacht, wake included), the boat as far as y 806 (the yacht is then at 728, still in the water);
-  // then, if the hull is still outside the window, the view moves down (`viewGivesWay`): the sky and the tip of the spire are cropped, never the boat.
+  // Landmark 81 spire at y = 20, and the view never moves down from there: the spire is never cropped. The rowing boat sits in the river at y = 846; its hull reaches 16 below its point, its hat 44 above;
+  // the yacht (group nx-yacht, at y 772) reaches 25 below its point. On a window that is not tall enough the boat rises, and the yacht with it (`yachtY = min(772, boatY - 78)`: 25 + 44 + 9 apart, so the boat
+  // passes below the yacht, wake included), the boat as far as y 806 (the yacht is then at 728, still in the water). If even that is not enough the boat stays at 806 and, on a very low window, its hull is cut
+  // by the bottom of the window. `bleed` counts the 16 px of the layer that are out of the window; the clearance (24) is the hull (16) and 8 units of margin.
   saigon: {
-    anchor: "bottom", top: 20, bleed: true, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 806, clearance: 24, transform: (y) => `translate(0 ${y})`, viewGivesWay: true,
+    anchor: "bottom", top: 20, bleed: true, vehicle: "g.nx-veh3", boatY: 846, boatMinY: 806, clearance: 24, transform: (y) => `translate(0 ${y})`,
     companion: { selector: "g.nx-yacht", baseY: 772, minY: 728, offset: 78, transform: (y) => `translate(1060 ${y})` },
   },
   // Sài Gòn (bản mới): Landmark 81's aerial is the highest point, at y ≈ 60 (50 leaves a little sky above it; Bitexco's top is at about 120); the yacht in the river at y = 830, never above the water line (760).
@@ -78,12 +73,7 @@ export function fitScene(scene: SceneName, width: number, height: number): Scene
   let viewBox = `0 0 ${SCENE_W} ${SCENE_H}`;
   if (visibleH < SCENE_H) {
     // "bottom": rest on the bottom, as high as `top` allows. "top": start at 0 and move down only until the lowest the boat may be raised to (plus its clearance) is in the view.
-    let top = p.anchor === "bottom" ? Math.min(p.top, SCENE_H - visibleH) : Math.max(0, Math.min(p.top, p.boatMinY + p.clearance + bleed - visibleH));
-    if (p.anchor === "bottom" && p.viewGivesWay && top + visibleH - bleed - p.clearance < p.boatMinY) {
-      // 0.1 more than needed: the numbers of the view box are written with one decimal
-      const needed = Math.ceil((p.boatMinY + p.clearance + bleed - visibleH + 0.1) * 10) / 10;
-      top = Math.min(SCENE_H - visibleH, needed);
-    }
+    const top = p.anchor === "bottom" ? Math.min(p.top, SCENE_H - visibleH) : Math.max(0, Math.min(p.top, p.boatMinY + p.clearance + bleed - visibleH));
     viewBox = `0 ${top.toFixed(1)} ${SCENE_W} ${visibleH.toFixed(1)}`;
     bottom = top + visibleH;
   }
