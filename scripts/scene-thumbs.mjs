@@ -20,6 +20,7 @@ const sharp = require("sharp");
 /** What each scene is made of: its drawing and its stylesheet. Keep in step with `SCENE_SOURCES` in src/lib/scene-thumbs.ts. */
 const SOURCES = {
   saigon: ["src/assets/scene/city-scene.svg", "src/styles/city-scene.css"],
+  "saigon-tidy": ["src/assets/scene/saigon-tidy-scene.svg", "src/styles/city-scene.css", "src/styles/saigon-tidy-scene.css"],
   hoguom: ["src/assets/scene/hoguom-scene.svg", "src/styles/hoguom-scene.css"],
 };
 // line endings do not count: a checkout on Windows (CRLF) and CI (LF) must give the same fingerprint
@@ -31,7 +32,8 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 const manifest = {};
 for (const scene of Object.keys(SOURCES)) {
-  const [svg, css] = SOURCES[scene].map(read);
+  const [svg, ...styles] = SOURCES[scene].map(read);
+  const css = styles.join("\n");
   manifest[scene] = fingerprint(scene);
   for (const theme of ["day", "night"]) {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });

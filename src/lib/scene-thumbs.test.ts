@@ -16,6 +16,7 @@ describe("the pictures of the scenes in Cài đặt", () => {
   it("have a name in /scenes for each scene, by day and by night", () => {
     expect(sceneThumb("hoguom", false)).toBe("/scenes/hoguom-day.webp");
     expect(sceneThumb("saigon", true)).toBe("/scenes/saigon-night.webp");
+    expect(sceneThumb("saigon-tidy", false)).toBe("/scenes/saigon-tidy-day.webp");
   });
   it("exist, are real WebP files, and are small", () => {
     for (const scene of SCENE_NAMES) {

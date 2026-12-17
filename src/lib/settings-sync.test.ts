@@ -52,11 +52,14 @@ describe("what the server accepts", () => {
     for (const bad of [{ themeMode: "sepia" }, { scene: "paris" }, { level: 5 }, { level: 1.5 }, { veil: 0.9 }, { blur: -1 }, { remindAt: "7:00" }, { quietTo: "24:00" }, { remindBefore: -1 }, { learnNew: 1001 }, { chime: "yes" }]) expect(ok(bad)).toBe(false);
   });
   it("leaves out a key that is not the account's, without refusing the rest", () => {
+    expect(settingsBody.safeParse({ scene: "saigon-tidy" }).success).toBe(true);
     const r = settingsBody.safeParse({ scene: "saigon", mobileMotion: true, somethingNew: 1 });
     expect(r.success && r.data).toEqual({ scene: "saigon" });
   });
   it("what was stored is cleaned key by key: one bad value never loses the others", () => {
     expect(cleanSettings({ scene: "saigon", level: 99, themeMode: "dark", mobileMotion: true, remindAt: "not a time" })).toEqual({ scene: "saigon", themeMode: "dark" });
+    expect(cleanSettings({ scene: "saigon-tidy", level: 2 })).toEqual({ scene: "saigon-tidy", level: 2 });
+    expect(cleanSettings({ scene: "saigon-old" })).toEqual({});
     expect(cleanSettings({})).toEqual({});
   });
 });

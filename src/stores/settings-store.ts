@@ -7,7 +7,7 @@ import type { MotionLevel, SceneName, ThemeMode } from "@/types/nexus";
 
 export type SettingsState = {
   themeMode: ThemeMode;
-  /** The scene behind the app: Sài Gòn or Hồ Gươm (config/scenes.ts). Also kept in a cookie so the server puts the right one in the page. */
+  /** The scene behind the app: Sài Gòn, Sài Gòn (bản mới) or Hồ Gươm (config/scenes.ts). Also kept in a cookie so the server puts the right one in the page. */
   scene: SceneName;
   /** Shared scene motion level 0–4. */
   level: MotionLevel;
@@ -105,7 +105,7 @@ export const pickSettings = (s: SettingsState & Pick<SettingsSync, "syncedFor">)
 
 /**
  * What a saved copy of the settings contributes when the app starts (the rest keeps its default): `sounds` (the four ambient sliders of the preview, dropped) is ignored,
- * and a `scene` that is missing (a copy saved before there were two scenes) or is not a scene is the default (Sài Gòn). `syncedFor` is a user id or nothing.
+ * and a `scene` that is missing (a copy saved before there were scenes to choose) or is not a scene is the default (Sài Gòn). `syncedFor` is a user id or nothing.
  */
 export function mergeSettings(persisted: unknown): Partial<SettingsState> & { syncedFor: string | null } {
   const { sounds: _sounds, syncedFor, ...p } = (persisted ?? {}) as Partial<SettingsState> & { sounds?: unknown; syncedFor?: unknown };

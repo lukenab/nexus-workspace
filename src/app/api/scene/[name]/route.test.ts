@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe("GET /api/scene/:name", () => {
   it("answers each scene with its svg, as an image", async () => {
-    for (const [name, mark] of [["saigon", "nxSkyD"], ["hoguom", "hgSky"]] as const) {
+    for (const [name, mark] of [["saigon", "nxSkyD"], ["saigon-tidy", "sgTsGlow"], ["hoguom", "hgSky"]] as const) {
       const res = await call(name);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("image/svg+xml");
@@ -33,8 +33,23 @@ describe("GET /api/scene/:name", () => {
     expect(hoguom).not.toContain("nxSkyD");
     expect(hoguom.length).toBeGreaterThan(saigon.length);
   });
+  it("the two Sài Gòn scenes are two files: the old one is the first drawing, refined (the yacht, the rowing boat and its rower of the nx-* classes), the new one has the sg-* classes and holds nothing of the old one", async () => {
+    const old = await (await call("saigon")).text();
+    const tidy = await (await call("saigon-tidy")).text();
+    expect(Buffer.byteLength(old)).toBe(186631);
+    for (const part of ["nx-rwr", "nx-arm", "nx-oar", "nx-hand", "nx-rpl"]) expect(old, part).toContain(part);
+    expect(old).not.toContain("#c77dff");
+    expect(old).not.toContain("#9be07a");
+    expect(old).toContain("nx-yc");
+    expect(old).toContain("nx-sp");
+    expect(old).not.toContain("sg-wake3");
+    expect(old).not.toContain("sgTsGlow");
+    expect(tidy).toContain("sg-wake3");
+    expect(tidy).not.toContain("nx-yc");
+    expect(tidy).not.toBe(old);
+  });
   it("answers 404 for a name that is not a scene, never reading a path from it", async () => {
-    for (const name of ["paris", "", "../../package.json", "hoguom.svg", "HOGUOM"]) expect((await call(name)).status).toBe(404);
+    for (const name of ["paris", "", "../../package.json", "hoguom.svg", "HOGUOM", "saigon-tidy.svg", "saigon-new"]) expect((await call(name)).status).toBe(404);
   });
   it("answers 401 without a session", async () => {
     session.value = null;

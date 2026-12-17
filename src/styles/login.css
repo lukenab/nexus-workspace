@@ -43,6 +43,8 @@ html[data-scene="hoguom"][data-theme="dark"] .lg-root,
 [data-theme="dark"] .lg-root:has(.nx-scene[data-scene="hoguom"]) { --lg-bg: #1c2b48; }
 .lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #b3d4d6; }
 [data-theme="dark"] .lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #0e1a30; }
+.lg-root:has(.nx-scene[data-scene="saigon-tidy"]) { --lg-bg: #b3d4d6; }
+[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="saigon-tidy"]) { --lg-bg: #0e1a30; }
 
 /* ---- keyframes ---- */
 @keyframes lg-scene-in {

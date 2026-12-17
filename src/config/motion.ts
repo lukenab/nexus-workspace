@@ -5,6 +5,13 @@ export const LEVEL_LABELS = ["Tĩnh", "Rất nhẹ", "Nhẹ", "Vừa", "Sống �
 export const LEVEL_DESCRIPTIONS: Record<SceneName, readonly [string, string, string, string, string]> = {
   saigon: [
     "Cảnh đứng yên hoàn toàn.",
+    "Mây trôi, sao lấp lánh khi trời tối.",
+    "Thêm mặt sông gợn sóng và du thuyền bập bềnh.",
+    "Thêm ghe chèo qua sông.",
+    "Thêm xe máy và bảng LED chạy chữ khi trời tối.",
+  ],
+  "saigon-tidy": [
+    "Cảnh đứng yên hoàn toàn.",
     "Mặt sông gợn sóng, mây trôi, sương, sao lấp lánh khi trời tối.",
     "Thêm du thuyền bập bềnh tại chỗ và cờ bay, thuyền không di chuyển.",
     "Thêm du thuyền chạy có vệt nước, buýt sông trôi rất chậm, người đi dạo và chữ LED chạy trên tòa IFC.",

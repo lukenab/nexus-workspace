@@ -31,7 +31,7 @@ export type ResolvedTheme = "light" | "dark";
 export type MotionLevel = 0 | 1 | 2 | 3 | 4;
 
 /** The scene behind the app (Cài đặt → Giao diện → Cảnh nền); each has a day and a night version. See config/scenes.ts. */
-export type SceneName = "saigon" | "hoguom";
+export type SceneName = "saigon" | "saigon-tidy" | "hoguom";
 
 /* ===== Kế hoạch ===== */
 export type PlanStatus = "todo" | "doing" | "done";

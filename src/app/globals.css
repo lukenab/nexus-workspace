@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "../styles/tokens.css";
 @import "../styles/city-scene.css";
+@import "../styles/saigon-tidy-scene.css";
 @import "../styles/hoguom-scene.css";
 @import "../styles/scene-switch.css";
 @import "../styles/login.css";

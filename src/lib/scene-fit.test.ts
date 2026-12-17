@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { fitScene, SCENE_FIT } from "@/lib/scene-fit";
 
-/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 50 (the aerial of Landmark 81 is at about 60), the yacht stays between y 760 and 830 and 26 units above the visible bottom. */
+/** The rule of the fit of Sài Gòn written out on its own: the view rests on the bottom and is raised at most to y 20 (the spire of Landmark 81), the rowing boat stays between y 786 and 846 and 26 units above the visible bottom. */
 function sceneAsItWas(width: number, height: number) {
+  const visibleH = (1600 * height) / width;
+  let bottom = 900;
+  let viewBox = "0 0 1600 900";
+  if (visibleH < 900) {
+    const top = Math.min(20, 900 - visibleH);
+    viewBox = `0 ${top.toFixed(1)} 1600 ${visibleH.toFixed(1)}`;
+    bottom = top + visibleH;
+  }
+  const boatY = Math.min(846, Math.max(786, bottom - 26));
+  return { viewBox, vehicleTransform: `translate(0 ${boatY.toFixed(1)})` };
+}
+
+/** The rule of the fit of Sài Gòn (bản mới) written out on its own: the view rests on the bottom and is raised at most to y 50 (the aerial of Landmark 81 is at about 60), the yacht stays between y 760 and 830 and 26 units above the visible bottom. */
+function tidyAsItWas(width: number, height: number) {
   const visibleH = (1600 * height) / width;
   let bottom = 900;
   let viewBox = "0 0 1600 900";
@@ -30,11 +44,20 @@ describe("Sài Gòn is fitted by its own numbers", () => {
   it.each(WINDOWS)("%s", (_name, w, h) => {
     expect(fitScene("saigon", w, h)).toEqual(sceneAsItWas(w, h));
   });
+  it("keeps the spire in view and raises the rowing boat on a wide window", () => {
+    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 20.0 1600 685.7", vehicleTransform: "translate(0 786.0)" });
+  });
+});
+
+describe("Sài Gòn (bản mới) is fitted by its own numbers", () => {
+  it.each(WINDOWS)("%s", (_name, w, h) => {
+    expect(fitScene("saigon-tidy", w, h)).toEqual(tidyAsItWas(w, h));
+  });
   it("keeps the aerial of Landmark 81 in view on a wide window, and the yacht never goes above the water line (760)", () => {
-    expect(fitScene("saigon", 2520, 1080)).toEqual({ viewBox: "0 50.0 1600 685.7", vehicleTransform: "translate(0 760.0)" });
+    expect(fitScene("saigon-tidy", 2520, 1080)).toEqual({ viewBox: "0 50.0 1600 685.7", vehicleTransform: "translate(0 760.0)" });
   });
   it("on a very wide window (2560×900) the view stops at y 50, above the aerial (60), and the yacht is still on the water", () => {
-    const { viewBox, vehicleTransform } = fitScene("saigon", 2560, 900);
+    const { viewBox, vehicleTransform } = fitScene("saigon-tidy", 2560, 900);
     const top = Number(viewBox.split(" ")[1]);
     const boat = parseFloat(vehicleTransform.split(" ")[1]);
     expect(top).toBeLessThanOrEqual(60);
@@ -93,10 +116,12 @@ describe("Hồ Gươm", () => {
 describe("a window with no size", () => {
   it("is left as the scene was drawn", () => {
     expect(fitScene("saigon", 0, 0).viewBox).toBe("0 0 1600 900");
+    expect(fitScene("saigon-tidy", 0, 0).viewBox).toBe("0 0 1600 900");
     expect(fitScene("hoguom", 0, 600).viewBox).toBe("0 0 1600 900");
   });
   it("each scene names the group of its boat", () => {
     expect(SCENE_FIT.saigon.vehicle).toBe("g.nx-veh3");
+    expect(SCENE_FIT["saigon-tidy"].vehicle).toBe("g.nx-veh3");
     expect(SCENE_FIT.hoguom.vehicle).toBe("g.nx-veh-hg");
   });
 });

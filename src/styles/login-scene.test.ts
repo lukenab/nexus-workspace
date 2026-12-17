@@ -14,6 +14,9 @@ describe("the scene of the sign-in screen: the cookie of the browser, else the d
   it.each([
     ["hoguom", "hoguom"],
     ["saigon", "saigon"],
+    ["saigon-tidy", "saigon-tidy"],
+    ["saigon-tidy ", DEFAULT_SCENE],
+    ["Saigon-Tidy", DEFAULT_SCENE],
     [undefined, DEFAULT_SCENE],
     ["", DEFAULT_SCENE],
     ["paris", DEFAULT_SCENE],
@@ -62,6 +65,11 @@ describe("the colour behind the scene while it loads", () => {
     expect(login).toContain('[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="hoguom"]) { --lg-bg: #1c2b48; }');
     expect(login).toContain('.lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #b3d4d6; }');
     expect(login).toContain('[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="saigon"]) { --lg-bg: #0e1a30; }');
+    expect(login).toContain('.lg-root:has(.nx-scene[data-scene="saigon-tidy"]) { --lg-bg: #b3d4d6; }');
+    expect(login).toContain('[data-theme="dark"] .lg-root:has(.nx-scene[data-scene="saigon-tidy"]) { --lg-bg: #0e1a30; }');
+  });
+  it("a scene that is not the chosen one is hidden whichever of the three is chosen, and the sign-in screen (locked) is never hidden", () => {
+    for (const chosen of ["saigon", "saigon-tidy", "hoguom"]) expect(switchCss).toContain(`html[data-scene="${chosen}"] .nx-scene[data-scene]:not([data-scene="${chosen}"]):not([data-scene-locked])`);
   });
   it("the page before the scene is in goes by <html data-scene>, which the boot script sets", () => {
     expect(login).toContain('html[data-scene="hoguom"] .lg-root,');
