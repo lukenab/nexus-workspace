@@ -1,0 +1,81 @@
+/* Sài Gòn (bản mới), `data-scene="saigon-tidy"` (src/assets/scene/saigon-tidy-scene.svg): the tidied scene, with its own motion rules. Every rule is scoped to its scene and its keyframes are named sgt-*,
+   so it does not depend on the old Sài Gòn (city-scene.css, which also holds what both scenes share: the box, day and night, the levels that stop everything, the pause and the phone rules).
+   Levels of motion (the class nx-lv0 to nx-lv4 of the layer):
+   0 Tĩnh: nothing moves
+   1 Rất nhẹ: ripples, clouds, mist, stars
+   2 Nhẹ: + the yacht rocks in place and its flag waves (no boat sails: the work pages are held to this level)
+   3 Vừa: + the yacht (with its long wake) and the river bus sail very slowly, people walking, the LED text of the IFC tower
+   4 Sống động: the same as 3 (the scene has no birds: nothing of its own moves at this level) */
+
+/* ---- Sài Gòn (bản mới): the motion of the scene drawn from Thủ Thiêm (classes sg-*), from docs/nexus-handoff/saigon/saigon-scene.css, with the boats of the repo's own timing and the yacht kept still at level 2 (the clouds go round in 200 s, the yacht crosses in 180 s, the river bus in 400 s; there is no barge, restaurant boat or bird in the scene) ---- */
+/* sương sát mặt nước: ban ngày đậm, ban đêm còn một nửa */
+.nx-scene[data-scene="saigon-tidy"] .sg-mistop{opacity:1;transition:opacity 1.2s ease}
+[data-theme="dark"] .nx-scene[data-scene="saigon-tidy"] .sg-mistop{opacity:.5}
+@keyframes sgt-rpk{from{transform:translateX(0);opacity:.45}
+to{transform:translateX(-40px);opacity:1}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-rp{animation:sgt-rpk 6s ease-in-out infinite alternate}
+@keyframes sgt-twk{from{opacity:.5}
+to{opacity:1}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-tw{animation:sgt-twk 4s ease-in-out infinite alternate}
+@keyframes sgt-cl{from{transform:translateX(-300px)}
+to{transform:translateX(1900px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-cl{animation:sgt-cl 200s linear infinite}
+@keyframes sgt-ms{from{transform:translateX(-60px)}
+to{transform:translateX(60px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-mist{animation:sgt-ms 30s ease-in-out infinite alternate}
+@keyframes sgt-ytk{from{transform:translateX(-300px)}
+to{transform:translateX(1700px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-yt{animation:sgt-ytk 180s linear -120s infinite}
+@keyframes sgt-bbk{from{transform:translateY(0) rotate(-.4deg)}
+to{transform:translateY(-2px) rotate(.5deg)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-bob{transform-box:fill-box;transform-origin:50% 100%;animation:sgt-bbk 4s ease-in-out infinite alternate}
+@keyframes sgt-fg{from{transform:skewY(0)}
+to{transform:skewY(6deg)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-flag{transform-box:fill-box;transform-origin:0 50%;animation:sgt-fg 1.6s ease-in-out infinite alternate}
+@keyframes sgt-ledk{to{transform:translateY(-460px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-led{animation:sgt-ledk 22s linear infinite}
+.nx-scene[data-scene="saigon-tidy"].nx-lv0 .sg-led,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-led,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-led{animation-play-state:paused!important}
+.nx-scene[data-scene="saigon-tidy"] .sg-wb{animation:nx-dl 400s linear -234s infinite}
+@keyframes sgt-fr{from{transform:translateX(-1600px)}
+to{transform:translateX(0)}
+}
+@keyframes sgt-fl{from{transform:translateX(0)}
+to{transform:translateX(-1600px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-tr-r{animation:sgt-fr 150s linear infinite}
+.nx-scene[data-scene="saigon-tidy"] .sg-tr-l{animation:sgt-fl 170s linear infinite}
+@keyframes sgt-w{from{transform:translateX(-14px)}
+to{transform:translateX(14px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-wa{animation:sgt-w 40s ease-in-out infinite alternate}
+.nx-scene[data-scene="saigon-tidy"] .sg-wb2{animation:sgt-w 55s ease-in-out infinite alternate-reverse}
+.nx-scene[data-scene="saigon-tidy"] .sg-wc{animation:sgt-w 70s ease-in-out infinite alternate}
+@keyframes sgt-st{from{transform:translateY(0)}
+to{transform:translateY(-.7px)}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-step{animation:sgt-st .5s ease-in-out infinite alternate}
+@keyframes sgt-fw{0%{transform:translateX(-90px);opacity:0}
+4%{opacity:1}
+96%{opacity:1}
+100%{transform:translateX(1690px);opacity:0}
+}
+.nx-scene[data-scene="saigon-tidy"] .sg-fw{animation:sgt-fw 170s linear infinite}
+.nx-scene[data-scene="saigon-tidy"] .sg-p1{animation-delay:-40s}
+.nx-scene[data-scene="saigon-tidy"] .sg-p4{animation-duration:70s;animation-delay:-25s}
+.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-yt,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-bob,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-flag,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-l3,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-l3 *,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-l3,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-l3 *{animation-play-state:paused!important}
+/* the yacht stands still at levels 0 to 2 (it rocks and its flag waves at 2, but it goes nowhere): the work pages are held to level 2, and a boat that sails is what the eye follows */
+.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-yt{animation-play-state:paused!important}
+.nx-scene[data-scene="saigon-tidy"].nx-lv0 .sg-wake2,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-wake2,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-wake2,.nx-scene[data-scene="saigon-tidy"].nx-lv0 .sg-wake3,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-wake3,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-wake3,.nx-scene[data-scene="saigon-tidy"].nx-lv0 .sg-traf,.nx-scene[data-scene="saigon-tidy"].nx-lv1 .sg-traf,.nx-scene[data-scene="saigon-tidy"].nx-lv2 .sg-traf{display:none}
+
+/* Điện thoại đứng yên (nx-mobile-still): ngoài luật tạm dừng chung, ẩn vệt sóng và chữ LED đứng giữa chừng */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 1023px) {
+  .nx-scene[data-scene="saigon-tidy"].nx-mobile-still .sg-wake2,.nx-scene[data-scene="saigon-tidy"].nx-mobile-still .sg-wake3{ display: none; }
+}
