@@ -3,7 +3,7 @@ import { focusSessions } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 
-/** One stretch of focus: the Pomodoro timer or the stopwatch of a task (db/schema.ts `focusSessions`). */
+/** One stretch of focus: the Pomodoro timer on a task (db/schema.ts `focusSessions`). */
 export type FocusSessionRecord = {
   id: string;
   /** The task it was for; null for a stretch with no task (and for a task that is gone: `title` still says which). */

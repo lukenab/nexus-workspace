@@ -39,11 +39,3 @@ export function focusCandidates(tasks: PlanTask[], today: string, limit = 60): P
     .sort((a, b) => rank(a) - rank(b) || Number(b.star) - Number(a.star) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || a.title.localeCompare(b.title, "vi"))
     .slice(0, limit);
 }
-
-/** The stopwatch: "05:07", and "1:05:07" from an hour on. */
-export function formatClock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const pad = (x: number) => String(x).padStart(2, "0");
-  const h = Math.floor(s / 3600);
-  return h > 0 ? `${h}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
-}

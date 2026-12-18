@@ -113,7 +113,7 @@ export type Note = {
 export type NoteTemplateId = "blank" | "lesson" | "meet";
 
 /* ===== Relax: Pomodoro ===== */
-/** One stretch of focus (Pomodoro or the stopwatch of a task), as the browser and the server hold it. `title` and `subjectId` are the task's as they were. */
+/** One stretch of focus (a Pomodoro on a task), as the browser and the server hold it. `title` and `subjectId` are the task's as they were. */
 export type FocusSession = {
   id: string;
   taskId: string | null;
@@ -126,7 +126,7 @@ export type FocusSession = {
   /** The habit day it belongs to (it starts at 04:00). */
   day: string;
 };
-/** What the timer and the stopwatch are working on: the task the person chose (its title is kept as it was). */
+/** What the Pomodoro is working on: the task the person chose (its title is kept as it was). */
 export type FocusTarget = { id: string; title: string; subjectId: string | null };
 export type PomodoroPhase = "focus" | "short";
 /** Minutes per phase: focus and (short) break. */

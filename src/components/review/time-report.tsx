@@ -26,7 +26,7 @@ const hourText = (h: number) => `${h} giờ`;
 
 /**
  * "Thời gian làm việc" under Tập trung in Nhìn lại: where the time of the period went (by task, by subject, by hour of the day) and, for the tasks finished
- * in it that had an estimate, how the time really spent compares. Reads the sessions the Pomodoro and the stopwatch kept (stores/focus-sessions-store.ts).
+ * in it that had an estimate, how the time really spent compares. Reads the sessions the Pomodoro kept (stores/focus-sessions-store.ts).
  */
 export function TimeReportSection({ period, tasks, subjects, className }: { period: Period; tasks: PlanTask[]; subjects: TimeSubject[]; className?: string }) {
   const sessions = useFocusSessions((s) => s.sessions);

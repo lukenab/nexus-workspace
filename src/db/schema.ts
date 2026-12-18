@@ -505,7 +505,7 @@ export const focusTally = pgTable(
 );
 
 /**
- * One stretch of focus (the Pomodoro timer, or the stopwatch of a task): when it began, how many seconds it counted, and the task it was for. A row is never changed, only added or deleted (the id is made by the browser,
+ * One stretch of focus (the Pomodoro timer on a task): when it began, how many seconds it counted, and the task it was for. A row is never changed, only added or deleted (the id is made by the browser,
  * so sending it twice adds it once). `title` and `subject_id` are the task's as they were, so a task that is deleted or moved later does not empty the record; `task_id` has no foreign key for the same reason.
  * `day` is the habit day (it starts at 04:00 in the person's time zone), decided by the browser.
  */
@@ -517,7 +517,7 @@ export const focusSessions = pgTable(
     taskId: uuid("task_id"),
     title: text("title").notNull().default(""),
     subjectId: uuid("subject_id"),
-    /** 'pomodoro' or 'manual' (the stopwatch). */
+    /** 'pomodoro'; 'manual' is a stopwatch the app no longer has, still accepted for rows that were already sent. */
     kind: text("kind").notNull().default("pomodoro"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     seconds: integer("seconds").notNull(),

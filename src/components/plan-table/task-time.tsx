@@ -2,14 +2,13 @@
 
 import { useMemo } from "react";
 import { Icon } from "@/components/icon";
-import { useStopwatchSeconds } from "@/components/relax/stopwatch";
 import { Button } from "@/components/ui/button";
 import { MenuSelect } from "@/components/ui/menu-select";
 import { ESTIMATE_MINUTES, ESTIMATE_NONE_LABEL } from "@/config/estimate";
 import { PLAN_ICONS } from "@/config/plan";
 import { TIMER_ICONS } from "@/config/pomodoro";
-import { formatClock, formatDuration, sessionsOfTask, totalSeconds } from "@/lib/focus-sessions";
-import { startPomodoroOn, startStopwatch, stopStopwatch, targetOf } from "@/lib/focus-target";
+import { formatDuration, sessionsOfTask, totalSeconds } from "@/lib/focus-sessions";
+import { startPomodoroOn, targetOf } from "@/lib/focus-target";
 import { useFocusSessions } from "@/stores/focus-sessions-store";
 import { useFocusTask } from "@/stores/focus-task-store";
 import { usePlan } from "@/stores/plan-store";
@@ -17,7 +16,7 @@ import { usePomodoro } from "@/stores/pomodoro-store";
 import { useUi } from "@/stores/ui-store";
 import type { FocusSession, PlanTask } from "@/types/nexus";
 
-const KIND_LABEL: Record<FocusSession["kind"], string> = { pomodoro: "Pomodoro", manual: "Bấm giờ" };
+const KIND_LABEL: Record<FocusSession["kind"], string> = { pomodoro: "Pomodoro", manual: "Bấm giờ (cũ)" };
 
 /** "17/12 · 09:30" in the person's own time. */
 const whenOf = (iso: string) => {
@@ -27,8 +26,8 @@ const whenOf = (iso: string) => {
 };
 
 /**
- * "Thời gian làm" of a task (in its dialog): the time it has taken so far, from the Pomodoro and the stopwatch, with a button for each to start working on it now,
- * and the sessions behind the total (one can be deleted: a stopwatch left running by mistake).
+ * "Thời gian làm" of a task (in its dialog): the time it has taken so far, with a button to start a Pomodoro on it now,
+ * and the sessions behind the total (one can be deleted: a Pomodoro left running by mistake).
  */
 export function TaskTime({ task }: { task: PlanTask }) {
   const all = useFocusSessions((s) => s.sessions);
@@ -36,7 +35,6 @@ export function TaskTime({ task }: { task: PlanTask }) {
   const total = totalSeconds(sessions);
   const current = useFocusTask((s) => s.task);
   const pomodoroRunning = usePomodoro((s) => s.running && s.phase === "focus");
-  const stopwatch = useStopwatchSeconds();
   const onThis = current?.id === task.id;
   const target = targetOf(task);
 
@@ -51,16 +49,6 @@ export function TaskTime({ task }: { task: PlanTask }) {
           {sessions.length === 0 ? <span className="text-muted">Chưa có phiên nào.</span> : <><b className="tabular-nums">{formatDuration(total)}</b> <span className="text-muted">· {sessions.length} phiên</span></>}
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {onThis && stopwatch.running ? (
-            <Button onClick={stopStopwatch} className="px-3.5">
-              <Icon d={TIMER_ICONS.pause} size={15} strokeWidth={2} />
-              Dừng bấm giờ <span className="tabular-nums">{formatClock(stopwatch.seconds)}</span>
-            </Button>
-          ) : (
-            <Button onClick={() => { startStopwatch(target); useUi.getState().notify("Đang bấm giờ cho việc này."); }} className="px-3.5">
-              Bấm giờ
-            </Button>
-          )}
           <Button
             variant="primary"
             disabled={onThis && pomodoroRunning}

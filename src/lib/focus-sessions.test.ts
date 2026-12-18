@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { focusCandidates, formatClock, formatDuration, mergeSessions, sessionsOfTask, totalSeconds } from "@/lib/focus-sessions";
+import { focusCandidates, formatDuration, mergeSessions, sessionsOfTask, totalSeconds } from "@/lib/focus-sessions";
 import type { FocusSession, PlanTask } from "@/types/nexus";
 
 const s = (id: string, over: Partial<FocusSession> = {}): FocusSession => ({ id, taskId: null, title: "", subjectId: null, kind: "pomodoro", startedAt: "2026-12-17T08:00:00.000Z", seconds: 600, day: "2026-12-17", ...over });
@@ -12,11 +12,6 @@ describe("durations", () => {
     expect(formatDuration(60 * 60)).toBe("1 giờ");
     expect(formatDuration(85 * 60)).toBe("1 giờ 25 phút");
     expect(formatDuration(-5)).toBe("0 giây");
-  });
-  it("writes the stopwatch as mm:ss and h:mm:ss from an hour on", () => {
-    expect(formatClock(0)).toBe("00:00");
-    expect(formatClock(307)).toBe("05:07");
-    expect(formatClock(3907)).toBe("1:05:07");
   });
 });
 

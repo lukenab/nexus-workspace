@@ -6,7 +6,7 @@ import { parseId } from "@/lib/api/schemas";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Deletes one stretch of focus (a stopwatch left running by mistake). 404 for one that is not the person's. */
+/** Deletes one stretch of focus (a Pomodoro left running by mistake). 404 for one that is not the person's. */
 export function DELETE(req: Request, { params }: Ctx) {
   return apiRoute(req, { mutates: true }, async ({ userId }) => {
     const id = parseId((await params).id);

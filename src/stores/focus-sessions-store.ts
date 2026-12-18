@@ -20,7 +20,7 @@ type State = {
 
 type Actions = {
   add: (session: FocusSession) => void;
-  /** Deletes one (a stopwatch left running by mistake). */
+  /** Deletes one (a Pomodoro left running by mistake). */
   remove: (id: string) => void;
   /** The server's sessions join this browser's (the ones not sent yet stay); from now on changes are sent to the server too. */
   replaceFromServer: (server: FocusSession[], userId: string) => void;
