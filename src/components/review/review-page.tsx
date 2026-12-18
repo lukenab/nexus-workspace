@@ -341,7 +341,7 @@ export function ReviewPage() {
           <Results key={`${metric}-${range}-${period.from}`} metric={metric} r={review} goal={goal} />
           <Notes metric={metric} r={review} today={today} />
         </section>
-        {metric === "focus" && <TimeReportSection period={period} tasks={data.input.tasks} subjects={data.subjects} />}
+        {metric === "focus" && <TimeReportSection className="lg:col-span-2" period={period} tasks={data.input.tasks} subjects={data.subjects} />}
       </div>
     </section>
   );

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { MenuSelect } from "@/components/ui/menu-select";
+import { useNowMinute } from "@/hooks/use-now";
 import { chooseFocusTask, targetOf } from "@/lib/focus-target";
 import { focusCandidates } from "@/lib/focus-sessions";
 import { dayKey } from "@/lib/streak";
@@ -14,12 +15,13 @@ const NONE = "-";
 export function FocusTaskPicker({ className }: { className?: string }) {
   const task = useFocusTask((s) => s.task);
   const tasks = usePlan((s) => s.tasks);
+  const minute = useNowMinute();
   const options = useMemo(() => {
-    const list = focusCandidates(tasks, dayKey(new Date())).map((t) => ({ id: t.id, label: t.title.trim() || "Việc chưa đặt tên" }));
+    const list = focusCandidates(tasks, minute ? dayKey(minute) : "").map((t) => ({ id: t.id, label: t.title.trim() || "Việc chưa đặt tên" }));
     // the one chosen stays in the list even when it was finished or put away since
     if (task && !list.some((o) => o.id === task.id)) list.unshift({ id: task.id, label: task.title });
     return [{ id: NONE, label: "Không gắn việc nào" }, ...list];
-  }, [tasks, task]);
+  }, [tasks, task, minute]);
 
   return (
     <div className={className}>

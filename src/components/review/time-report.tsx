@@ -28,7 +28,7 @@ const hourText = (h: number) => `${h} giờ`;
  * "Thời gian làm việc" under Tập trung in Nhìn lại: where the time of the period went (by task, by subject, by hour of the day) and, for the tasks finished
  * in it that had an estimate, how the time really spent compares. Reads the sessions the Pomodoro and the stopwatch kept (stores/focus-sessions-store.ts).
  */
-export function TimeReportSection({ period, tasks, subjects }: { period: Period; tasks: PlanTask[]; subjects: TimeSubject[] }) {
+export function TimeReportSection({ period, tasks, subjects, className }: { period: Period; tasks: PlanTask[]; subjects: TimeSubject[]; className?: string }) {
   const sessions = useFocusSessions((s) => s.sessions);
   const [showAll, setShowAll] = useState(false);
   const report = useMemo(() => buildTimeReport(sessions, period, tasks, subjects), [sessions, period, tasks, subjects]);
@@ -39,7 +39,7 @@ export function TimeReportSection({ period, tasks, subjects }: { period: Period;
   const { estimates } = report;
 
   return (
-    <section aria-label="Thời gian làm việc" className="rounded-card border border-card-line bg-card p-4">
+    <section aria-label="Thời gian làm việc" className={cn("rounded-card border border-card-line bg-card p-4", className)}>
       <h3 className="m-0 mb-2 border-b border-card-line pb-2.5 text-sm font-extrabold">Thời gian làm việc</h3>
       {report.sessions === 0 ? (
         <p className="m-0 py-6 text-center text-[14px] text-muted">
