@@ -183,6 +183,21 @@ describe("change", () => {
       expect((await POST(req("POST", { remind: bad }))).status).toBe(422);
     }
   });
+  it("keeps how long the person expects the task to take (null = not said, 1 minute to 240 hours) and refuses what does not fit", async () => {
+    const task = await make(A);
+    expect((task as Task & { estimate?: number | null }).estimate).toBeNull();
+    as(A);
+    for (const estimate of [25, 90, 14_400, null]) {
+      const res = await PATCH(req("PATCH", { estimate }), ctx(task.id));
+      expect(res.status).toBe(200);
+      expect(((await json(res)).task as { estimate: number | null }).estimate).toBe(estimate);
+    }
+    expect(((await make(A, { estimate: 45 })) as Task & { estimate?: number | null }).estimate).toBe(45);
+    for (const bad of [0, -5, 14_401, 1.5, "30"]) {
+      expect((await PATCH(req("PATCH", { estimate: bad }), ctx(task.id))).status).toBe(422);
+      expect((await POST(req("POST", { estimate: bad }))).status).toBe(422);
+    }
+  });
   it("stamps doneAt when a task becomes Xong, keeps it while it stays Xong, clears it when it is reopened, and lets the browser say when", async () => {
     const task = await make(A);
     expect(task.doneAt).toBeNull();

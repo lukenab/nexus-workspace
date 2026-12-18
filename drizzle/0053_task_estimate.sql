@@ -1,0 +1,2 @@
+ALTER TABLE "plan_tasks" ADD COLUMN "estimate_min" integer;--> statement-breakpoint
+ALTER TABLE "plan_tasks" ADD CONSTRAINT "plan_tasks_estimate_check" CHECK ("plan_tasks"."estimate_min" is null or ("plan_tasks"."estimate_min" between 1 and 14400));

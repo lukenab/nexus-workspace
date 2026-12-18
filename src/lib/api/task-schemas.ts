@@ -18,6 +18,8 @@ export const taskFields = {
   time,
   /** Minutes before the time of the task (0 = at the time, 1440 = a day before), -1 = no reminder for this task, null = the person's default. */
   remind: z.number().int().min(-1).max(10_080).nullable(),
+  /** Minutes the person expects the task to take (up to 240 hours), null = not said. */
+  estimate: z.number().int().min(1).max(14_400).nullable(),
   note: z.string().max(20_000),
   star: z.boolean(),
   subs: z.array(sub).max(100),
@@ -39,6 +41,7 @@ export const createTaskBody = z.object({
   date: taskFields.date.default(""),
   time: taskFields.time.default(""),
   remind: taskFields.remind.default(null),
+  estimate: taskFields.estimate.default(null),
   note: taskFields.note.default(""),
   star: taskFields.star.default(false),
   subs: taskFields.subs.default([]),
@@ -55,6 +58,6 @@ export const patchTaskBody = z
 
 export const importTasksBody = z.object({
   tasks: z
-    .array(z.object({ localId: z.string().max(80), ...taskFields, links: taskFields.links.default([]), statusKey: taskFields.statusKey.default(null), prioKey: taskFields.prioKey.default(null), remind: taskFields.remind.default(null), doneAt: taskFields.doneAt.optional(), archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
+    .array(z.object({ localId: z.string().max(80), ...taskFields, links: taskFields.links.default([]), statusKey: taskFields.statusKey.default(null), prioKey: taskFields.prioKey.default(null), remind: taskFields.remind.default(null), estimate: taskFields.estimate.default(null), doneAt: taskFields.doneAt.optional(), archivedAt: iso.nullable().optional(), deletedAt: iso.nullable().optional() }))
     .max(500),
 });

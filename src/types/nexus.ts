@@ -56,6 +56,8 @@ export type PlanTask = {
   time: string;
   /** When to remind about the task, in minutes before its time: absent or null = the person's default (Cài đặt → Nhắc việc), -1 = never for this task, 0 = at the time, 1440 = a day before. */
   remind?: number | null;
+  /** How long the person expects the task to take, in minutes; absent or null = not said. */
+  estimate?: number | null;
   note: string;
   /** Starred ("quan trọng"): shown with a filled star in Hôm nay. */
   star: boolean;
