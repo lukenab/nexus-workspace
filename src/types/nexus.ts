@@ -56,6 +56,8 @@ export type PlanTask = {
   time: string;
   /** When to remind about the task, in minutes before its time: absent or null = the person's default (Cài đặt → Nhắc việc), -1 = never for this task, 0 = at the time, 1440 = a day before. */
   remind?: number | null;
+  /** How long the person expects the task to take, in minutes; absent or null = not said. */
+  estimate?: number | null;
   note: string;
   /** Starred ("quan trọng"): shown with a filled star in Hôm nay. */
   star: boolean;
@@ -111,6 +113,21 @@ export type Note = {
 export type NoteTemplateId = "blank" | "lesson" | "meet";
 
 /* ===== Relax: Pomodoro ===== */
+/** One stretch of focus (a Pomodoro on a task), as the browser and the server hold it. `title` and `subjectId` are the task's as they were. */
+export type FocusSession = {
+  id: string;
+  taskId: string | null;
+  title: string;
+  subjectId: string | null;
+  kind: "pomodoro" | "manual";
+  /** ISO time it began. */
+  startedAt: string;
+  seconds: number;
+  /** The habit day it belongs to (it starts at 04:00). */
+  day: string;
+};
+/** What the Pomodoro is working on: the task the person chose (its title is kept as it was). */
+export type FocusTarget = { id: string; title: string; subjectId: string | null };
 export type PomodoroPhase = "focus" | "short";
 /** Minutes per phase: focus and (short) break. */
 export type PomodoroConfig = { focus: number; short: number };

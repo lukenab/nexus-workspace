@@ -1,5 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import { deckItems, decks, documents, feedback, focusTally, gmailConnections, gmailItems, habitLogs, habits, itemImages, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskFiles, taskNoteLinks, users, userSettings } from "@/db/schema";
+import { deckItems, decks, documents, feedback, focusSessions, focusTally, gmailConnections, gmailItems, habitLogs, habits, itemImages, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskFiles, taskNoteLinks, users, userSettings } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 
@@ -37,6 +37,7 @@ export async function exportAccount(db: Db, userId: string) {
       itemImages: (await tx.select().from(itemImages).where(eq(itemImages.status, "ready")).orderBy(asc(itemImages.createdAt))).map((img) => ({ ...img, storageKey: undefined })),
       reviewTally: await tx.select().from(reviewTally),
       focusTally: await tx.select().from(focusTally),
+      focusSessions: await tx.select().from(focusSessions),
       taskFiles: await tx.select({ id: taskFiles.id, taskId: taskFiles.taskId, noteId: taskFiles.noteId, name: taskFiles.name, ext: taskFiles.ext, sizeBytes: taskFiles.sizeBytes, createdAt: taskFiles.createdAt }).from(taskFiles).where(eq(taskFiles.status, "ready")).orderBy(asc(taskFiles.createdAt)),
       feedback: await tx.select({ message: feedback.message, page: feedback.page, createdAt: feedback.createdAt }).from(feedback).orderBy(asc(feedback.createdAt)),
       gmail: connection

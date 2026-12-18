@@ -5,6 +5,7 @@ import { Icon } from "@/components/icon";
 import { TIMER_ICONS } from "@/config/pomodoro";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { usePomodoroView } from "@/hooks/use-pomodoro-view";
+import { useFocusTask } from "@/stores/focus-task-store";
 import { usePomodoro } from "@/stores/pomodoro-store";
 import { useUi } from "@/stores/ui-store";
 
@@ -14,8 +15,10 @@ export function PomodoroChip() {
   const { p, time, phaseLabel, playLabel } = usePomodoroView();
   const toggle = usePomodoro((s) => s.toggle);
   const router = useRouter();
+  const task = useFocusTask((s) => s.task);
 
-  if (!hydrated || !p.started) return null;
+  if (!hydrated) return null;
+  if (!p.started) return null;
 
   return (
     <div data-phase={p.phase} className="inline-flex items-center rounded-pill border border-card-line bg-card">
@@ -33,6 +36,7 @@ export function PomodoroChip() {
         <span aria-hidden="true" className="size-[9px] rounded-full bg-(--phase)" />
         <span className="tabular-nums">{time}</span>
         <span className="font-semibold text-muted">{phaseLabel}</span>
+        {task && p.phase === "focus" && <span className="hidden max-w-[16ch] truncate font-semibold text-muted lg:inline">· {task.title}</span>}
       </button>
       <button
         type="button"

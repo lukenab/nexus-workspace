@@ -1,0 +1,27 @@
+import { useFocusLog } from "@/stores/focus-store";
+import { useFocusTask } from "@/stores/focus-task-store";
+import { usePomodoro } from "@/stores/pomodoro-store";
+import type { FocusTarget, PlanTask } from "@/types/nexus";
+
+/** What a task is called in the record of focus: its id, title and subject as they are now. */
+export const targetOf = (task: Pick<PlanTask, "id" | "title" | "subjectId">): FocusTarget => ({ id: task.id, title: task.title.trim() || "Việc chưa đặt tên", subjectId: task.subjectId });
+
+/**
+ * Chooses the task the Pomodoro works on. When time is being counted the stretch so far is closed for the task it was and a new one opens for
+ * this one, so each task gets exactly its own minutes.
+ */
+export function chooseFocusTask(task: FocusTarget | null): void {
+  const log = useFocusLog.getState();
+  const now = Date.now();
+  const counting = log.openSince !== null;
+  if (counting) log.stop(now);
+  useFocusTask.getState().setTask(task);
+  if (counting) log.start(now);
+}
+
+/** Starts the Pomodoro on `task`. A Pomodoro that already runs on it is left as it is. */
+export function startPomodoroOn(task: FocusTarget | null): void {
+  chooseFocusTask(task);
+  const pomodoro = usePomodoro.getState();
+  if (!pomodoro.running) pomodoro.toggle();
+}

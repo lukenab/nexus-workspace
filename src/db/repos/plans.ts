@@ -36,6 +36,7 @@ async function hydrate(tx: Tx, userId: string, rows: TaskRow[]): Promise<TaskRec
     date: r.dueDate ?? "",
     time: r.dueTime,
     remind: r.remindMin,
+    estimate: r.estimateMin,
     note: r.note,
     star: r.starred,
     subs: subs.filter((s) => s.taskId === r.id).map((s) => ({ t: s.text, done: s.done })),
@@ -151,6 +152,7 @@ async function createTaskIn(db: Db, userId: string, input: TaskInput, opts: { id
         dueDate: input.date || null,
         dueTime: input.time,
         remindMin: input.remind ?? null,
+        estimateMin: input.estimate ?? null,
         note: input.note,
         starred: input.star,
         // a task made as Xong is finished now, unless the browser says when
@@ -193,6 +195,7 @@ export async function updateTask(db: Db, userId: string, id: string, patch: Part
     if (patch.date !== undefined) set.dueDate = patch.date || null;
     if (patch.time !== undefined) set.dueTime = patch.time;
     if (patch.remind !== undefined) set.remindMin = patch.remind;
+    if (patch.estimate !== undefined) set.estimateMin = patch.estimate;
     if (patch.note !== undefined) set.note = patch.note;
     if (patch.star !== undefined) set.starred = patch.star;
     const [row] = await tx.update(planTasks).set(set).where(and(eq(planTasks.id, id), eq(planTasks.userId, userId), live(planTasks))).returning();
@@ -241,6 +244,7 @@ export async function importTasks(db: Db, userId: string, items: ImportTask[]): 
           dueDate: item.date || null,
           dueTime: item.time,
           remindMin: item.remind ?? null,
+          estimateMin: item.estimate ?? null,
           note: item.note,
           starred: item.star,
           doneAt: item.doneAt ? new Date(item.doneAt) : null,
