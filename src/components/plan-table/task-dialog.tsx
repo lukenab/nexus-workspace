@@ -9,6 +9,7 @@ import { AttachedFiles } from "@/components/files/attached-files";
 import { TaskHeader } from "@/components/plan-table/task-header";
 import { TaskProperties } from "@/components/plan-table/task-properties";
 import { TaskSubtasks } from "@/components/plan-table/task-subtasks";
+import { TaskTime } from "@/components/plan-table/task-time";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PLAN_ICONS } from "@/config/plan";
 import { hrefWithParam } from "@/hooks/use-url-param";
@@ -79,6 +80,10 @@ function TaskForm({
     >
       <TaskHeader task={task} titleRef={titleRef} onSwitch={onSwitch} onClose={onClose} />
       <TaskProperties task={task} now={now} />
+
+      <Section>
+        <TaskTime task={task} />
+      </Section>
 
       <Section>
         <TaskDescription task={task} />

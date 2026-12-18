@@ -7,6 +7,7 @@ import { FOCUS_ICONS, FOCUS_LABEL, FOCUS_VIEW_DELAY_MS, POMODORO_MESSAGES, TIMER
 import { MUSIC_ICONS } from "@/config/music";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { usePomodoroView } from "@/hooks/use-pomodoro-view";
+import { useFocusTask } from "@/stores/focus-task-store";
 import { useMusic } from "@/stores/music-store";
 import { usePomodoro } from "@/stores/pomodoro-store";
 import { useUi } from "@/stores/ui-store";
@@ -37,6 +38,7 @@ export function FocusView() {
   const ctrl = useUi((s) => s.focusCtrl);
   const running = usePomodoro((s) => s.running);
   const { p, progress, time, phaseLabel, playLabel } = usePomodoroView();
+  const focusTask = useFocusTask((s) => s.task);
   const track = useMusic((s) => (s.player.playing ? s.player.track : null));
   const rootRef = useRef<HTMLDivElement>(null);
   const wasActive = useRef(false);
@@ -134,6 +136,11 @@ export function FocusView() {
         >
           {time}
         </div>
+        {focusTask && p.phase === "focus" && (
+          <div className="max-w-[min(520px,70vw)] truncate text-[clamp(15px,1.4vw,20px)] font-semibold [text-shadow:0_1px_10px_rgba(0,0,0,.35)]" title={focusTask.title}>
+            {focusTask.title}
+          </div>
+        )}
         <div aria-hidden="true" className="h-1 w-[min(520px,60vw)] overflow-hidden rounded-sm bg-white/30">
           {/* width is data (progress of the phase) */}
           <div
