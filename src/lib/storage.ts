@@ -19,6 +19,8 @@ export const STORAGE_KEYS = {
   subjects: "nexus-subjects",
   planOptions: "nexus-plan-options",
   focus: "nexus-focus",
+  focusSessions: "nexus-focus-sessions",
+  focusTask: "nexus-focus-task",
   notifications: "nexus-notifications",
   quizOptions: "nexus-quiz-options",
 } as const;

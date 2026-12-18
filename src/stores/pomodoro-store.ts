@@ -10,6 +10,7 @@ import {
 } from "@/lib/pomodoro";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useFocusLog } from "@/stores/focus-store";
+import { useFocusTask } from "@/stores/focus-task-store";
 import { useUi } from "@/stores/ui-store";
 import type { PomodoroConfig, PomodoroPhase, PomodoroPreset } from "@/types/nexus";
 
@@ -101,6 +102,11 @@ export const usePomodoro = create<PomodoroState & PomodoroActions>()(
             stopFocus();
             set({ running: false, remain: pomodoroRemaining(s, now) });
           } else {
+            // the stopwatch and the Pomodoro never count together: starting this one closes the other's stretch
+            if (useFocusTask.getState().manual) {
+              useFocusLog.getState().stop(now);
+              useFocusTask.getState().setManual(false);
+            }
             if (s.phase === "focus") useFocusLog.getState().start(now);
             set({ running: true, started: true, endAt: now + pomodoroRemaining(s, now), remain: null });
             // Starting or resuming restarts the 10 s countdown to the big clock (and lifts a snooze).

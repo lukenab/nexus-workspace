@@ -7,6 +7,7 @@ import { useResolvedTheme } from "@/hooks/use-resolved-theme";
 import { useLearnSync } from "@/hooks/use-learn-sync";
 import { usePlanOptionsSync } from "@/hooks/use-plan-options-sync";
 import { useNotesSync } from "@/hooks/use-notes-sync";
+import { useFocusSessionsSync } from "@/hooks/use-focus-sessions-sync";
 import { useFocusSync } from "@/hooks/use-focus-sync";
 import { useHabitsSync } from "@/hooks/use-habits-sync";
 import { useSettingsSync } from "@/hooks/use-settings-sync";
@@ -31,6 +32,7 @@ export function AppStateSync() {
   usePlanOptionsSync();
   useSettingsSync();
   useFocusSync();
+  useFocusSessionsSync();
   useLearnSync();
   useStreakSync();
   useArchivePurge();

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { recordFocusSession } from "@/lib/focus-record";
 import { habitDayKey } from "@/lib/habits";
 import { STORAGE_KEYS } from "@/lib/storage";
 
@@ -49,6 +50,7 @@ export const useFocusLog = create<State & Actions>()(
         const add = Math.floor(total / 60);
         // A session cut short by the cap belongs to the day its counted part ended on, not to the day the tab came back.
         const day = habitDayKey(new Date(openSince + seconds * 1000));
+        recordFocusSession({ startedAtMs: openSince, seconds, day });
         set({ openSince: null, carry: total - add * 60, ...(add > 0 ? { minutes: { ...minutes, [day]: Math.min(1440, (minutes[day] ?? 0) + add) } } : {}) });
       },
       replaceFromServer: (minutes, userId) => set({ minutes, syncedFor: userId, remote: true }),
