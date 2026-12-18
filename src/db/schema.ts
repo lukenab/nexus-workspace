@@ -502,6 +502,35 @@ export const focusTally = pgTable(
 );
 
 /**
+ * One stretch of focus (the Pomodoro timer, or the stopwatch of a task): when it began, how many seconds it counted, and the task it was for. A row is never changed, only added or deleted (the id is made by the browser,
+ * so sending it twice adds it once). `title` and `subject_id` are the task's as they were, so a task that is deleted or moved later does not empty the record; `task_id` has no foreign key for the same reason.
+ * `day` is the habit day (it starts at 04:00 in the person's time zone), decided by the browser.
+ */
+export const focusSessions = pgTable(
+  "focus_sessions",
+  {
+    id: id(),
+    userId: owner(),
+    taskId: uuid("task_id"),
+    title: text("title").notNull().default(""),
+    subjectId: uuid("subject_id"),
+    /** 'pomodoro' or 'manual' (the stopwatch). */
+    kind: text("kind").notNull().default("pomodoro"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    seconds: integer("seconds").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    createdAt: at("created_at"),
+  },
+  (t) => [
+    index("focus_sessions_user_day_idx").on(t.userId, t.day),
+    index("focus_sessions_user_task_idx").on(t.userId, t.taskId),
+    check("focus_sessions_kind_check", sql`${t.kind} in ('pomodoro', 'manual')`),
+    check("focus_sessions_seconds_check", sql`${t.seconds} between 1 and 14400`),
+    check("focus_sessions_title_check", sql`char_length(${t.title}) <= 200`),
+  ],
+);
+
+/**
  * The person's Gmail connection (one row each). The refresh token is stored encrypted (AES-256-GCM, key from
  * GMAIL_TOKEN_KEY); it never leaves the server. `last_attempt_at` is the last time a sync was started (rate limit),
  * `last_sync_at` the last time one finished well.
@@ -651,6 +680,7 @@ export const USER_TABLES = [
   documents,
   reviewTally,
   focusTally,
+  focusSessions,
   gmailConnections,
   gmailItems,
   feedback,

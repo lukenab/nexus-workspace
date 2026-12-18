@@ -1,5 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import { deckItems, decks, documents, feedback, focusTally, gmailConnections, gmailItems, habitLogs, habits, itemImages, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskFiles, taskNoteLinks, users, userSettings } from "@/db/schema";
+import { deckItems, decks, documents, feedback, focusSessions, focusTally, gmailConnections, gmailItems, habitLogs, habits, itemImages, noteCategories, notes, planSubtasks, planTasks, reviewTally, streakState, subjects, taskFiles, taskNoteLinks, users, userSettings } from "@/db/schema";
 import type { Db } from "@/db/types";
 import { withUser } from "@/db/with-user";
 

@@ -358,6 +358,20 @@
       "when": 1796880719987,
       "tag": "0050_habit_step",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797563599157,
+      "tag": "0051_focus_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797563601501,
+      "tag": "0052_focus_sessions_rls",
+      "breakpoints": true
     }
   ]
 }
