@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
 import { BarChart, Donut, type Bar } from "@/components/review/charts";
+import { TimeReportSection } from "@/components/review/time-report";
 import { Icon } from "@/components/icon";
 import { ICONS } from "@/config/icons";
 import { useReviewData } from "@/hooks/use-review";
@@ -340,6 +341,7 @@ export function ReviewPage() {
           <Results key={`${metric}-${range}-${period.from}`} metric={metric} r={review} goal={goal} />
           <Notes metric={metric} r={review} today={today} />
         </section>
+        {metric === "focus" && <TimeReportSection period={period} tasks={data.input.tasks} subjects={data.subjects} />}
       </div>
     </section>
   );
