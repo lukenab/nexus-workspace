@@ -9,7 +9,7 @@ import { dayMonth, MAX_SEND_AT_ONCE, SHARE_COPY } from "@/config/shares";
 import { useNotesWithFiles } from "@/hooks/use-task-files";
 import { ApiClientError } from "@/lib/api/client";
 import { sendToMany } from "@/lib/share-many";
-import { fetchRecipients, sendShare, sendSharesBatch, type Recipient, type ShareKind } from "@/lib/shares-api";
+import { fetchRecipients, lookupRecipient, sendShare, sendSharesBatch, type Recipient, type ShareKind } from "@/lib/shares-api";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/stores/ui-store";
 
@@ -21,21 +21,23 @@ type Props = {
   sourceId: string;
   title: string;
   itemCount?: number;
-  /** Several notes to send together (two or more; the owner picked them in the list): the people are asked once and every note goes to every one of them, in one request. */
+  /** Several notes to send together (two or more; picked in the list): the people are asked once and every note goes to every one of them, in one request. */
   many?: { sourceId: string; title: string }[];
   /** Called when everything was sent (just before the dialog closes), so the page can leave the state of picking. */
   onSent?: () => void;
 };
 
 const label = (p: Recipient) => p.name || p.email;
+const looksLikeEmail = (s: string) => /^\S+@\S+\.\S+$/.test(s);
 const CHECK = "M5 12.5l4.5 4.5L19 7.5";
 /** The dot of what became of an earlier send: waiting amber, added green, turned down grey (as in the "Đã gửi" tab). */
 const SENT_DOT = { pending: "bg-star-line", accepted: "bg-live", declined: "bg-muted" } as const;
 
 /**
- * "Gửi cho người dùng" (the owner only): tick one or several of the people who signed in (up to MAX_SEND_AT_ONCE), then send. Each person gets
- * their own copy in their bell and decides for themselves; nothing of the sender's own data is opened. The list is the owner's alone
- * (GET /api/shares/recipients), and says for each person who already got this deck or note what became of it (waiting, added, turned down), with one button to tick everybody who has not got it yet.
+ * "Gửi cho người dùng": tick one or several people (up to MAX_SEND_AT_ONCE), then send. Each person gets their own copy in their bell and decides for themselves; nothing of the sender's own data is
+ * opened. The owner of the project picks from everybody who signed in; anybody else picks from the people they sent to before and finds a new one by typing their e-mail address in the box
+ * (POST /api/shares/lookup, which answers the same whether the address has no account or the person blocked them). The list (GET /api/shares/recipients) says for each person who already got this deck or note
+ * what became of it (waiting, added, turned down), with one button to tick everybody who has not got it yet.
  * With `many` (notes) it sends all of them to all the people at once, and says when a note has files attached, which do not go with it.
  */
 export function ShareDialog({ open, onClose, kind, sourceId, title, itemCount = 0, many, onSent }: Props) {
@@ -53,27 +55,32 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: 
   const client = useQueryClient();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  /** People found by their address in this dialog (they are not in the list yet), kept so they stay ticked and listed. */
+  const [found, setFound] = useState<Recipient[]>([]);
   const [error, setError] = useState("");
   const ids = many ? many.map((m) => m.sourceId) : [sourceId];
   // several documents have no single "already sent" to mark, so the list is asked for without it
   const people = useQuery({ queryKey: many ? ["share-recipients", "batch"] : ["share-recipients", kind, sourceId, title], queryFn: () => (many ? fetchRecipients() : fetchRecipients({ kind, title, sourceId })), staleTime: 0, retry: false });
   const withFiles = useNotesWithFiles(kind === "note" ? ids : []);
-  const all = people.data?.people ?? [];
+  const listed = people.data?.people ?? [];
+  const all = [...listed, ...found.filter((f) => !listed.some((p) => p.id === f.id))];
   const sentOn = people.data?.sent ?? {};
+  /** The owner sees everybody; anybody else types an address to find a new person. */
+  const byAddress = people.data?.everyone === false;
 
   const send = useMutation({
-    mutationFn: async (who: Recipient[]): Promise<{ sent: number; failed: Recipient[]; problem: ApiClientError | null; gone: boolean }> => {
+    mutationFn: async (who: Recipient[]): Promise<{ sent: number; failed: Recipient[]; problem: ApiClientError | null; gone: boolean; slowDown: string | null }> => {
       if (!many) {
         const r = await sendToMany(who, (p) => sendShare({ recipientId: p.id, kind, sourceId }));
-        return { sent: r.sent.length, failed: r.failed, problem: r.problem, gone: false };
+        return { sent: r.sent.length, failed: r.failed, problem: r.problem, gone: false, slowDown: r.slowDown?.message ?? null };
       }
       // one request for every pair; the pairs it could not send say which people to try again, and a note that failed for everybody is gone or too big
       const r = await sendSharesBatch({ recipientIds: who.map((p) => p.id), kind, sourceIds: ids });
       const bad = new Set(r.failed.map((f) => f.recipientId));
-      const refused = ids.some((id) => r.failed.filter((f) => f.sourceId === id).length >= who.length);
-      return { sent: r.sent, failed: who.filter((p) => bad.has(p.id)), problem: null, gone: refused };
+      const refused = ids.some((id) => r.failed.filter((f) => f.sourceId === id && f.status !== 429).length >= who.length);
+      return { sent: r.sent, failed: who.filter((p) => bad.has(p.id)), problem: null, gone: refused, slowDown: r.failed.some((f) => f.status === 429) ? SHARE_COPY.waiting : null };
     },
-    onSuccess: ({ sent, failed, problem, gone }, who) => {
+    onSuccess: ({ sent, failed, problem, gone, slowDown }, who) => {
       void client.invalidateQueries({ queryKey: ["shares"] });
       void client.invalidateQueries({ queryKey: ["share-recipients"] });
       if (failed.length === 0) {
@@ -86,14 +93,29 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: 
       setPicked(failed.map((p) => p.id));
       if (gone) setError(SHARE_COPY.someNotesGone);
       else if (problem) setError(problem.status === 404 ? SHARE_COPY.notSynced : problem.message);
+      else if (slowDown) setError(slowDown);
       else setError(many ? SHARE_COPY.partialBatch(sent, failed.map(label)) : SHARE_COPY.partial(sent, failed.map(label)));
     },
-    onError: () => setError(SHARE_COPY.failed),
+    onError: (e) => setError(e instanceof ApiClientError && e.status === 429 ? e.message : SHARE_COPY.failed),
+  });
+
+  /** Looks for a person by the address typed in the box and, when found, lists them and ticks them. */
+  const find = useMutation({
+    mutationFn: (email: string) => lookupRecipient(email),
+    onSuccess: (person) => {
+      setFound((cur) => (cur.some((p) => p.id === person.id) ? cur : [...cur, person]));
+      setPicked((cur) => (cur.includes(person.id) || cur.length >= MAX_SEND_AT_ONCE ? cur : [...cur, person.id]));
+      setQ("");
+      setError("");
+    },
+    onError: (e) => setError(e instanceof ApiClientError && e.status === 404 ? SHARE_COPY.notFound : e instanceof ApiClientError && e.status === 429 ? SHARE_COPY.lookupLimit : SHARE_COPY.failed),
   });
 
   const needle = q.trim().toLowerCase();
   const shown = all.filter((p) => !needle || label(p).toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle));
   const full = picked.length >= MAX_SEND_AT_ONCE;
+  /** What the box holds is an address nobody in the list has: the button that looks for it. */
+  const lookFor = byAddress && looksLikeEmail(needle) && !all.some((p) => p.email.toLowerCase() === needle) ? q.trim() : "";
   const chosen = picked.flatMap((id) => all.find((p) => p.id === id) ?? []);
 
   const toggle = (id: string) => {
@@ -121,7 +143,27 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: 
         </div>
         <DialogCloseButton />
       </div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={SHARE_COPY.search} aria-label={SHARE_COPY.search} className="min-h-11 rounded-xl border border-card-line bg-card px-3 text-sm text-ink" />
+      <input
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setError("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && lookFor && !find.isPending) find.mutate(lookFor);
+        }}
+        type={byAddress ? "email" : "text"}
+        inputMode={byAddress ? "email" : undefined}
+        autoComplete="off"
+        placeholder={byAddress ? SHARE_COPY.searchEmail : SHARE_COPY.search}
+        aria-label={byAddress ? SHARE_COPY.searchEmail : SHARE_COPY.search}
+        className="min-h-11 rounded-xl border border-card-line bg-card px-3 text-sm text-ink"
+      />
+      {lookFor && (
+        <Button size="sm" className="self-start px-3.5" disabled={find.isPending} onClick={() => find.mutate(lookFor)}>
+          {find.isPending ? SHARE_COPY.finding : SHARE_COPY.find(lookFor)}
+        </Button>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span aria-live="polite" className="text-[13px] font-semibold text-muted tabular-nums">
           {SHARE_COPY.picked(picked.length, MAX_SEND_AT_ONCE)}
@@ -143,7 +185,7 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: 
             {SHARE_COPY.loadFailed}
           </p>
         ) : shown.length === 0 ? (
-          <p className="m-0 py-3 text-sm text-muted">{all.length === 0 ? SHARE_COPY.noPeople : SHARE_COPY.noMatch}</p>
+          <p className="m-0 py-3 text-sm text-muted">{all.length === 0 ? (byAddress ? SHARE_COPY.noContacts : SHARE_COPY.noPeople) : lookFor ? "" : SHARE_COPY.noMatch}</p>
         ) : (
           shown.map((p) => {
             const on = picked.includes(p.id);
@@ -182,7 +224,7 @@ function ShareForm({ onClose, kind, sourceId, title, itemCount, many, onSent }: 
           {many ? SHARE_COPY.filesMany(withFiles, many.length) : SHARE_COPY.filesOne}
         </p>
       )}
-      <p className="m-0 text-xs leading-snug text-muted">{SHARE_COPY.hint}</p>
+      <p className="m-0 text-xs leading-snug text-muted">{byAddress ? SHARE_COPY.hintOthers : SHARE_COPY.hint}</p>
       {error && (
         <p role="alert" className="m-0 text-sm text-danger">
           {error}

@@ -24,3 +24,12 @@ export class InvalidError extends Error {
     this.name = "InvalidError";
   }
 }
+
+/** The person has done something too often for the data layer to allow (more copies sent than the hourly allowance, too many waiting for one person). The route turns it into a 429 with `message` as it is. */
+export class LimitError extends Error {
+  readonly status = 429;
+  constructor(message = "Limit", readonly retryAfterSec?: number) {
+    super(message);
+    this.name = "LimitError";
+  }
+}

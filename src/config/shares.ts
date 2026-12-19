@@ -1,6 +1,6 @@
 import { NOTE_ICONS } from "@/config/notes";
 
-/** Sending a deck or a note to another person (the owner only) and receiving one (everybody): the dialog, the bell section, and what they say. */
+/** Sending a deck or a note to another person and receiving one (everybody does both): the dialog, the bell section, the list of blocked people, and what they say. */
 /** The little picture of a deck (a book) and of a note (a page). */
 export const SHARE_ICONS = { deck: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13", note: NOTE_ICONS.doc } as const;
 
@@ -16,7 +16,7 @@ export const dayMonth = (iso: string): string => {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
 };
 
-/** Picking notes in the list of notes to send (the owner only), the button in the editor, and the menu of a row. */
+/** Picking notes in the list of notes to send, the button in the editor, and the menu of a row. */
 export const NOTE_SEND_COPY = {
   choose: "Chọn",
   cancel: "Hủy",
@@ -37,6 +37,15 @@ export const SHARE_COPY = {
   kinds: { deck: "Bộ thẻ", note: "Ghi chú" },
   what: (kind: "deck" | "note", title: string, count: number) => (kind === "deck" ? `Bộ thẻ “${title || "Chưa đặt tên"}” · ${count} mục` : `Ghi chú “${title || "Chưa đặt tên"}”`),
   search: "Tìm theo tên hoặc email",
+  /** For somebody who does not see everybody: the box takes an address, and the people they sent to before are listed under it. */
+  searchEmail: "Nhập email người nhận",
+  find: (email: string) => `Tìm tài khoản “${email}”`,
+  finding: "Đang tìm…",
+  notFound: "Không tìm thấy tài khoản với email này.",
+  lookupLimit: "Bạn đã tìm khá nhiều lần. Hãy thử lại sau.",
+  noContacts: "Nhập email của người bạn muốn gửi. Những người bạn đã gửi sẽ hiện ở đây cho lần sau.",
+  hintOthers: "Người nhận thấy trong chuông thông báo và tự chọn có thêm vào dữ liệu của họ hay không. Họ nhận một bản sao; bản gốc của bạn không đổi. Họ có thể chặn nếu không muốn nhận từ bạn.",
+  waiting: "Người này đang có quá nhiều mục bạn gửi chưa trả lời. Hãy đợi họ xem trước khi gửi thêm.",
   picked: (n: number, max: number) => `Đã chọn ${n}/${max} người`,
   pickAll: "Chọn tất cả",
   pickNone: "Bỏ chọn",
@@ -57,7 +66,7 @@ export const SHARE_COPY = {
   sending: "Đang gửi…",
   cancel: "Hủy",
   sent: (title: string, to: string) => `Đã gửi “${title || "Chưa đặt tên"}” cho ${to}.`,
-  notSynced: "Mục này chưa được lưu lên máy chủ. Hãy đợi vài giây rồi gửi lại.",
+  notSynced: "Chưa gửi được: mục này chưa được lưu lên máy chủ, hoặc người nhận không nhận được từ bạn. Hãy đợi vài giây rồi thử lại.",
   failed: "Chưa gửi được. Hãy thử lại.",
   anonymous: "Người dùng chưa đặt tên",
   // the bell
@@ -80,6 +89,17 @@ export const SHARE_COPY = {
   filesMany: (withFiles: number, total: number) => `${withFiles} trong ${total} ghi chú có tệp đính kèm. Tệp sẽ không được gửi kèm: người nhận chỉ nhận phần chữ.`,
   open: "Mở",
   declined: "Đã bỏ qua.",
+  /** "Chặn người gửi" under a thing waiting in the bell: nothing more from that person, and what they still have waiting is turned down. */
+  block: "Chặn người gửi",
+  blockTip: "Không nhận thêm gì từ người này. Họ không biết là bạn đã chặn.",
+  blocked: (name: string) => `Đã chặn ${name || "người gửi"}.`,
+  unblockUndo: "Bỏ chặn",
+  // the list of blocked people in Cài đặt
+  blockedTitle: "Người đã chặn",
+  blockedText: "Những người này không gửi được gì cho bạn. Bỏ chặn để họ gửi lại.",
+  unblock: "Bỏ chặn",
+  unblockLabel: (name: string) => `Bỏ chặn ${name || "người này"}`,
+  unblocked: (name: string) => `Đã bỏ chặn ${name || "người này"}.`,
   answerFailed: "Chưa trả lời được. Hãy thử lại.",
   gone: "Mục này không còn nữa.",
 } as const;

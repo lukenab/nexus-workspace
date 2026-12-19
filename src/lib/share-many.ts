@@ -7,6 +7,8 @@ export type SendManyResult<P> = {
   failed: P[];
   /** Set when the thing itself was refused (404: not saved to the server yet, 422: empty or too big), which would be refused again for everybody, so the rest were not tried. */
   problem: ApiClientError | null;
+  /** The first answer of "too much" (429: too many sent this hour, or too many waiting for that person), with the words the server gave; the others were still tried. */
+  slowDown: ApiClientError | null;
 };
 
 /**
@@ -16,14 +18,16 @@ export type SendManyResult<P> = {
 export async function sendToMany<P>(people: P[], send: (person: P) => Promise<unknown>): Promise<SendManyResult<P>> {
   const sent: P[] = [];
   const failed: P[] = [];
+  let slowDown: ApiClientError | null = null;
   for (let i = 0; i < people.length; i++) {
     try {
       await send(people[i]);
       sent.push(people[i]);
     } catch (e) {
-      if (e instanceof ApiClientError && (e.status === 404 || e.status === 422)) return { sent, failed: [...failed, ...people.slice(i)], problem: e };
+      if (e instanceof ApiClientError && (e.status === 404 || e.status === 422)) return { sent, failed: [...failed, ...people.slice(i)], problem: e, slowDown };
+      if (e instanceof ApiClientError && e.status === 429) slowDown ??= e;
       failed.push(people[i]);
     }
   }
-  return { sent, failed, problem: null };
+  return { sent, failed, problem: null, slowDown };
 }

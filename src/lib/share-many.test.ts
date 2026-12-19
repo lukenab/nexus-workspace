@@ -16,7 +16,7 @@ describe("sendToMany", () => {
       order.push(p);
       running--;
     });
-    expect(result).toEqual({ sent: people, failed: [], problem: null });
+    expect(result).toEqual({ sent: people, failed: [], problem: null, slowDown: null });
     expect(order).toEqual(people);
     expect(most).toBe(1);
   });
@@ -49,6 +49,16 @@ describe("sendToMany", () => {
     expect(notSaved.problem?.status).toBe(404);
   });
 
+  it("goes on after \"too much\" (429) for one person and keeps the words of the server for the person to read", async () => {
+    const result = await sendToMany(people, async (p) => {
+      if (p === "binh") throw new ApiClientError(429, "rate_limited", "Người này đang có 20 mục bạn gửi chưa trả lời.");
+    });
+    expect(result.sent).toEqual(["an", "chi", "dung"]);
+    expect(result.failed).toEqual(["binh"]);
+    expect(result.problem).toBeNull();
+    expect(result.slowDown?.message).toBe("Người này đang có 20 mục bạn gửi chưa trả lời.");
+  });
+
   it("keeps a failure from before the refusal in the list of the ones not reached", async () => {
     const result = await sendToMany(people, async (p) => {
       if (p === "an") throw new TypeError("network");
@@ -59,6 +69,6 @@ describe("sendToMany", () => {
   });
 
   it("does nothing for nobody", async () => {
-    expect(await sendToMany([], async () => {})).toEqual({ sent: [], failed: [], problem: null });
+    expect(await sendToMany([], async () => {})).toEqual({ sent: [], failed: [], problem: null, slowDown: null });
   });
 });

@@ -9,13 +9,14 @@ import { MenuSelect } from "@/components/ui/menu-select";
 import { INBOX_ID } from "@/config/notes";
 import { SHARE_COPY, SHARE_ICONS } from "@/config/shares";
 import { ApiClientError } from "@/lib/api/client";
-import { acceptShareRemote, declineShareRemote, type Incoming } from "@/lib/shares-api";
+import { acceptShareRemote, blockSenderRemote, declineShareRemote, unblockRemote, type Incoming } from "@/lib/shares-api";
 import { useNotes } from "@/stores/notes-store";
 import { useUi } from "@/stores/ui-store";
 
 /**
- * "Được gửi cho bạn": the decks and notes the owner sent to this person, at the top of the bell. "Thêm vào của tôi" makes a copy in their own
+ * "Được gửi cho bạn": the decks and notes other people sent to this person, at the top of the bell. "Thêm vào của tôi" makes a copy in their own
  * data (the lists are fetched again and the sync brings it in), "Bỏ qua" turns it down; nobody is told which and nothing is added without a click.
+ * "Chặn người gửi" turns down everything that sender has waiting and stops them sending any more (the sender is not told; the toast offers "Bỏ chặn", the list in Cài đặt takes it back later).
  * A note goes into the category chosen above the button (Hộp thư unless the person picks another; the choice is only there when they have more than one).
  */
 export function SharesSection({ shares, onLeave }: { shares: Incoming[]; onLeave: () => void }) {
@@ -60,8 +61,25 @@ export function SharesSection({ shares, onLeave }: { shares: Incoming[]; onLeave
       notify(e instanceof ApiClientError && e.status === 404 ? SHARE_COPY.gone : SHARE_COPY.answerFailed);
     },
   });
+  const block = useMutation({
+    mutationFn: (s: Incoming) => blockSenderRemote(s.id),
+    onSuccess: (who) => {
+      refresh();
+      void client.invalidateQueries({ queryKey: ["share-blocks"] });
+      notify(SHARE_COPY.blocked(who.name), 8000, {
+        label: SHARE_COPY.unblockUndo,
+        run: () => {
+          void unblockRemote(who.id).then(() => client.invalidateQueries({ queryKey: ["share-blocks"] }));
+        },
+      });
+    },
+    onError: (e) => {
+      refresh();
+      notify(e instanceof ApiClientError && e.status === 404 ? SHARE_COPY.gone : SHARE_COPY.answerFailed);
+    },
+  });
   if (shares.length === 0) return null;
-  const busy = accept.isPending || decline.isPending;
+  const busy = accept.isPending || decline.isPending || block.isPending;
 
   return (
     <section aria-label={SHARE_COPY.section} className="px-2">
@@ -92,6 +110,16 @@ export function SharesSection({ shares, onLeave }: { shares: Incoming[]; onLeave
                 {SHARE_COPY.decline}
               </Button>
             </div>
+            <button
+              type="button"
+              disabled={busy}
+              title={SHARE_COPY.blockTip}
+              aria-label={`${SHARE_COPY.block} ${s.senderName || ""}`.trim()}
+              onClick={() => block.mutate(s)}
+              className="mt-1 -mb-1 min-h-11 w-full cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-muted underline-offset-2 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-45"
+            >
+              {SHARE_COPY.block}
+            </button>
           </li>
         ))}
       </ul>

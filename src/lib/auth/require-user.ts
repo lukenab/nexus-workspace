@@ -27,6 +27,12 @@ export async function requireOwner(): Promise<{ userId: string; email: string }>
   return { userId, email };
 }
 
+/** Is the signed-in person the owner of the project? For the routes that open to everybody but treat the owner differently (the list of recipients, the limits on sending). */
+export async function isOwnerSession(): Promise<boolean> {
+  const session = await auth();
+  return isOwnerEmail(session?.user?.email, process.env);
+}
+
 /**
  * Turns the errors of this layer into responses for a route handler's `catch`: 401 without a session, 404 for a row
  * that is not the person's (the same answer whether it exists or not). Anything else is rethrown.

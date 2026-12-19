@@ -19,6 +19,10 @@ import { POST as revokeRoute } from "@/app/api/shares/[id]/revoke/route";
 import { POST as revokeManyRoute } from "@/app/api/shares/revoke/route";
 import { POST as batchRoute } from "@/app/api/shares/batch/route";
 import { GET as recipientsRoute } from "@/app/api/shares/recipients/route";
+import { POST as lookupRoute } from "@/app/api/shares/lookup/route";
+import { POST as blockRoute } from "@/app/api/shares/[id]/block/route";
+import { GET as blocksRoute } from "@/app/api/shares/blocks/route";
+import { DELETE as unblockRoute } from "@/app/api/shares/blocks/[id]/route";
 import { createDeck, listDecks, updateDeck } from "@/db/repos/learn";
 import { createCategory, createNote, listNotes } from "@/db/repos/notes";
 import { revokeShares } from "@/db/repos/shares";
@@ -70,9 +74,9 @@ const incoming = async (who: string) => {
 };
 
 describe("who may send, and to whom", () => {
-  it("only the owner of the project sends (403), and a session is needed (401)", async () => {
+  it("a session is needed (401); somebody who is not the owner sends their own, not the owner's (404)", async () => {
     as(AN);
-    expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(403);
+    expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(404); // the note is the owner's
     as(null);
     expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(401);
   });
@@ -84,8 +88,9 @@ describe("who may send, and to whom", () => {
       { id: AN, email: "an@example.com", name: "An" },
       { id: BINH, email: "binh@example.com", name: "" },
     ]);
-    as(AN);
-    expect((await recipientsRoute(req("GET", "/api/shares/recipients"))).status).toBe(403);
+    expect((await json(await recipientsRoute(req("GET", "/api/shares/recipients")))).everyone).toBe(true);
+    as(null);
+    expect((await recipientsRoute(req("GET", "/api/shares/recipients"))).status).toBe(401);
   });
 
   it("refuses oneself, somebody who does not exist, a source that is not the owner's and an empty deck", async () => {
@@ -334,9 +339,9 @@ describe("sending several documents to several people at once", () => {
   const mkNote = async (title: string) => (await createNote(t.db, OWNER, { title, blocks: [{ k: "p", text: title }] })).id;
   const titles = async (who: string) => (await incoming(who)).map((s) => s.title as string);
 
-  it("only the owner sends (403), a session is needed (401), and it is refused from another site", async () => {
-    const n = await mkNote("Chỉ chủ gửi");
-    expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, {}, AN)).status).toBe(403);
+  it("a session is needed (401), it is refused from another site, and somebody else's note is not found (404)", async () => {
+    const n = await mkNote("Của chủ");
+    expect((await json(await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, {}, AN))).failed).toEqual([{ recipientId: BINH, sourceId: n, status: 404 }]);
     expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, {}, null)).status).toBe(401);
     expect((await batch({ recipientIds: [BINH], kind: "note", sourceIds: [n] }, { origin: "https://evil.example" })).status).toBe(403);
   });
@@ -611,6 +616,177 @@ describe("migrations 0037 and 0038", () => {
     await client.exec(down);
     await client.exec(down);
     expect(await exists()).toEqual({ t: null, f: null });
+    await client.close();
+  }, 60_000);
+});
+
+describe("everybody sends, to people they find by address or sent to before", () => {
+  let CAM: string;
+  let DAN: string;
+  let anNote: string;
+  let anDeck: string;
+  const lookup = (email: unknown) => lookupRoute(req("POST", "/api/shares/lookup", { email }));
+  const sendTo = (to: string, kind: "deck" | "note" = "note", source = anNote) => send({ recipientId: to, kind, sourceId: source });
+  const people = async () => (await json(await recipientsRoute(req("GET", "/api/shares/recipients")))).people as { id: string }[];
+
+  beforeAll(async () => {
+    CAM = await upsertUser(t.db, { email: "cam@example.com", name: "Cẩm" });
+    DAN = await upsertUser(t.db, { email: "dan@example.com", name: "Dân" });
+    EMAIL[CAM] = "cam@example.com";
+    EMAIL[DAN] = "dan@example.com";
+    anNote = (await createNote(t.db, AN, { title: "Của An", blocks: [{ k: "p", text: "xin chào" }] })).id;
+    anDeck = (await createDeck(t.db, AN, { subjectId: null, title: "Bộ của An", kind: "cards", items: [{ q: "q", a: "a", ease: 2.5, ivl: 0, dueDate: "2030-01-01" }] })).id;
+  });
+
+  it("somebody who is not the owner sends a copy of their own deck or note, and the person gets it from them", async () => {
+    as(AN);
+    const res = await sendTo(CAM);
+    expect(res.status).toBe(201);
+    expect((await sendTo(CAM, "deck", anDeck)).status).toBe(201);
+    expect((await incoming(CAM)).map((x) => [x.title, x.senderName])).toEqual(expect.arrayContaining([["Của An", "An"], ["Bộ của An", "An"]]));
+  });
+
+  it("finds a person by their exact address, ignoring capitals and spaces; an address with no account, one's own and an empty one are the same 404", async () => {
+    as(AN);
+    const found = await lookup("  Dan@Example.com ");
+    expect(found.status).toBe(200);
+    expect((await json(found)).person).toEqual({ id: DAN, email: "dan@example.com", name: "Dân" });
+    expect((await lookup("nobody@example.com")).status).toBe(404);
+    expect((await lookup("an@example.com")).status).toBe(404);
+    expect((await lookup("")).status).toBe(404);
+    expect((await lookup("dan")).status).toBe(404); // not an address: nothing is guessed from a part
+    as(null);
+    expect((await lookup("dan@example.com")).status).toBe(401);
+    as(AN);
+    expect((await lookupRoute(req("POST", "/api/shares/lookup", { email: "dan@example.com" }, { origin: "https://evil.example" }))).status).toBe(403);
+  });
+
+  it("looking up is limited to a few tries an hour", async () => {
+    as(BINH);
+    let last = 0;
+    for (let i = 0; i < 21; i++) last = (await lookup(`nobody${i}@example.com`)).status;
+    expect(last).toBe(429);
+  });
+
+  it("somebody who is not the owner is offered only the people they sent to before, and the owner everybody", async () => {
+    as(DAN);
+    expect(await people()).toEqual([]);
+    expect((await json(await recipientsRoute(req("GET", "/api/shares/recipients")))).everyone).toBe(false);
+    as(AN);
+    expect((await people()).map((p) => p.id)).toEqual([CAM]);
+    as(OWNER);
+    const all = (await people()).map((p) => p.id);
+    expect(all).toEqual(expect.arrayContaining([AN, BINH, CAM, DAN]));
+    expect(all).not.toContain(OWNER);
+  });
+
+  it("a person who blocks a sender stops what they have waiting and is not found by them any more, while others still reach them", async () => {
+    as(AN);
+    await sendTo(DAN);
+    const waiting = (await incoming(DAN)).filter((x) => x.senderName === "An");
+    expect(waiting.length).toBeGreaterThan(0);
+    as(DAN);
+    const res = await blockRoute(req("POST", `/api/shares/${waiting[0].id}/block`), ctx(waiting[0].id));
+    expect(res.status).toBe(200);
+    expect((await json(res)).blocked).toEqual({ id: AN, name: "An" });
+    expect((await incoming(DAN)).filter((x) => x.senderName === "An")).toEqual([]); // all of An's waiting things were turned down
+    as(AN);
+    expect((await sendTo(DAN)).status).toBe(404); // the same answer as for somebody who does not exist
+    expect((await lookup("dan@example.com")).status).toBe(404);
+    expect((await send({ recipientId: crypto.randomUUID(), kind: "note", sourceId: anNote })).status).toBe(404);
+    const batchRes = await batchRoute(req("POST", "/api/shares/batch", { recipientIds: [DAN, CAM], kind: "note", sourceIds: [anNote] }));
+    expect(await json(batchRes)).toEqual({ sent: 1, failed: [{ recipientId: DAN, sourceId: anNote, status: 404 }] });
+    as(OWNER);
+    expect((await sendTo(DAN, "note", note)).status).toBe(201); // somebody else still reaches them
+  });
+
+  it("the people a person blocked are theirs alone to see, and a block can be taken back", async () => {
+    as(DAN);
+    const mine = (await json(await blocksRoute(req("GET", "/api/shares/blocks")))).blocks as { id: string; name: string }[];
+    expect(mine.map((b) => [b.id, b.name])).toEqual([[AN, "An"]]);
+    as(AN);
+    expect((await json(await blocksRoute(req("GET", "/api/shares/blocks")))).blocks).toEqual([]); // the one who is blocked sees nothing of it
+    expect((await unblockRoute(req("DELETE", `/api/shares/blocks/${AN}`), ctx(AN))).status).toBe(404);
+    as(DAN);
+    expect((await unblockRoute(req("DELETE", `/api/shares/blocks/${AN}`, undefined, { origin: "https://evil.example" }), ctx(AN))).status).toBe(403);
+    expect((await unblockRoute(req("DELETE", `/api/shares/blocks/${AN}`), ctx(AN))).status).toBe(200);
+    expect((await unblockRoute(req("DELETE", `/api/shares/blocks/${AN}`), ctx(AN))).status).toBe(404);
+    as(AN);
+    expect((await sendTo(DAN)).status).toBe(201);
+  });
+
+  it("blocking a share that was not sent to the caller is a 404 and blocks nobody", async () => {
+    as(AN);
+    const sent = (await json(await sendTo(CAM))).share as { id: string };
+    as(OWNER);
+    expect((await blockRoute(req("POST", `/api/shares/${sent.id}/block`), ctx(sent.id))).status).toBe(404);
+    expect((await json(await blocksRoute(req("GET", "/api/shares/blocks")))).blocks).toEqual([]);
+  });
+
+  it("the owner is not offered the people who blocked them", async () => {
+    as(OWNER);
+    expect((await sendTo(BINH, "note", note)).status).toBe(201);
+    const mine = (await incoming(BINH)).filter((x) => x.senderName === "Boss");
+    expect(mine.length).toBeGreaterThan(0);
+    as(BINH);
+    expect((await blockRoute(req("POST", `/api/shares/${mine[0].id}/block`), ctx(mine[0].id))).status).toBe(200);
+    as(OWNER);
+    expect((await people()).map((p) => p.id)).not.toContain(BINH);
+    expect((await send({ recipientId: BINH, kind: "note", sourceId: note })).status).toBe(404);
+    as(BINH);
+    expect((await unblockRoute(req("DELETE", `/api/shares/blocks/${OWNER}`), ctx(OWNER))).status).toBe(200);
+  });
+
+  it("nobody is sent more than 20 things that wait for an answer, except by the owner", async () => {
+    as(AN);
+    const results: number[] = [];
+    for (let i = 0; i < 25; i++) results.push((await sendTo(DAN)).status);
+    expect(results.filter((x) => x === 201).length).toBeLessThanOrEqual(20);
+    expect(results.at(-1)).toBe(429);
+    const refused = await sendTo(DAN);
+    expect((await json(refused)).error.code).toBe("rate_limited");
+    as(OWNER);
+    for (let i = 0; i < 22; i++) expect((await sendTo(DAN, "note", note)).status).toBe(201);
+  });
+
+  it("a batch leaves out the person who has too many waiting (429) and sends to the others", async () => {
+    as(AN);
+    const res = await batchRoute(req("POST", "/api/shares/batch", { recipientIds: [DAN, CAM], kind: "note", sourceIds: [anNote] }));
+    const body = await json(res);
+    expect(body.failed).toEqual([{ recipientId: DAN, sourceId: anNote, status: 429 }]);
+    expect(body.sent).toBe(1);
+  });
+
+  it("at most 60 copies an hour, counted over everything the person sent, with Retry-After", async () => {
+    const ERI = await upsertUser(t.db, { email: "eri@example.com", name: "Eri" });
+    EMAIL[ERI] = "eri@example.com";
+    const eriNote = (await createNote(t.db, ERI, { title: "Của Eri", blocks: [{ k: "p", text: "x" }] })).id;
+    await t.asOwner();
+    await t.raw.execute(sql`insert into shares (sender_id, recipient_id, sender_name, recipient_name, kind, title, status) select ${ERI}, ${CAM}, 'Eri', 'Cẩm', 'note', 'cũ', 'declined' from generate_series(1, 60)`);
+    await t.asApp();
+    as(ERI);
+    const res = await send({ recipientId: BINH, kind: "note", sourceId: eriNote });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("3600");
+    expect((await json(res)).error.code).toBe("rate_limited");
+    const batchRes = await batchRoute(req("POST", "/api/shares/batch", { recipientIds: [BINH], kind: "note", sourceIds: [eriNote] }));
+    expect(batchRes.status).toBe(429);
+    as(OWNER);
+    expect((await sendTo(BINH, "note", note)).status).toBe(201); // the owner has no allowance to use up
+  });
+});
+
+describe("migrations 0054 and 0055", () => {
+  it("are undone by the rollback script, which can be run twice, and the owner's list is the old one again", async () => {
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    const exists = async () => (await db.execute(sql`select to_regclass('share_blocks') as t, to_regproc('nexus_share_people') as f, to_regproc('nexus_share_recipients') as r`)).rows[0] as { t: string | null; f: string | null; r: string | null };
+    expect(await exists()).toMatchObject({ t: "share_blocks", f: expect.any(String), r: expect.any(String) });
+    const down = fs.readFileSync(path.join(process.cwd(), "drizzle", "rollback", "0054_share_blocks.down.sql"), "utf8");
+    await client.exec(down);
+    await client.exec(down);
+    expect(await exists()).toMatchObject({ t: null, f: null, r: expect.any(String) });
     await client.close();
   }, 60_000);
 });

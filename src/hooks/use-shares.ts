@@ -4,14 +4,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
 import { databaseOn } from "@/lib/db-flag";
 import { fetchShares, type Incoming } from "@/lib/shares-api";
-import { fetchMe } from "@/lib/tasks-api";
 
-/** Whether this person is the owner of the project (the one who may send): `/api/me`, shared with the sync under the same key. */
-export function useIsOwner(): boolean {
+/** Whether this person can send a deck or a note to somebody: everybody can, as long as there is a server to keep it (without a database there is nobody to send to). */
+export function useCanShare(): boolean {
   const hydrated = usePersistedHydrated();
-  const enabled = hydrated && databaseOn();
-  const me = useQuery({ queryKey: ["me"], queryFn: fetchMe, enabled, staleTime: 5 * 60_000, retry: 1 });
-  return enabled && me.data?.owner === true;
+  return hydrated && databaseOn();
 }
 
 /** What was sent to this person and waits for an answer; asked again every minute and when the window gets the focus. Empty without a database. */
