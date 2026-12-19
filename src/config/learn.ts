@@ -116,15 +116,22 @@ export const LEARN_COPY = {
   nothingDue: "Hôm nay không còn mục nào đến hạn.",
   minutes: (n: number) => `Khoảng ${n} phút`,
   keepGoing: "Tiếp tục học",
-  /** The bar of a deck row: how many items were answered right, wrong (the last answer was "Lại") and not at all yet. */
+  /**
+   * The bar of a deck row: how many items were answered right, wrong (the last answer was "Quên") and not at all yet. A deck of flashcards has no right or wrong answer, the person grades
+   * themselves, so it says "nhớ" and "quên"; a quiz says "đúng" and "sai".
+   */
   bar: {
-    right: (n: number) => `${n} đúng`,
-    wrong: (n: number) => `${n} sai`,
+    right: (n: number, kind: DeckKind) => (kind === "quiz" ? `${n} đúng` : `${n} nhớ`),
+    wrong: (n: number, kind: DeckKind) => (kind === "quiz" ? `${n} sai` : `${n} quên`),
     fresh: (n: number) => `${n} mục chưa làm`,
     empty: "Chưa có mục",
     label: (title: string) => `Tiến độ ${title}`,
-    text: (r: number, w: number, f: number, total: number) => `${r} đúng, ${w} sai, ${f} chưa làm, trên ${total} mục`,
-    tip: "Đúng và sai tính theo lần trả lời gần nhất của mỗi mục. Mục sai thành đúng khi bạn trả lời đúng lần sau.",
+    text: (r: number, w: number, f: number, total: number, kind: DeckKind) =>
+      kind === "quiz" ? `${r} đúng, ${w} sai, ${f} chưa làm, trên ${total} mục` : `${r} nhớ, ${w} quên, ${f} chưa làm, trên ${total} mục`,
+    tip: (kind: DeckKind) =>
+      kind === "quiz"
+        ? "Đúng và sai tính theo lần trả lời gần nhất của mỗi mục. Mục sai thành đúng khi bạn trả lời đúng lần sau."
+        : "Nhớ và quên tính theo lần bạn chấm gần nhất của mỗi thẻ: chấm Quên là quên, Khó, Nhớ hoặc Dễ là nhớ. Thẻ quên thành nhớ khi bạn chấm lại ở lần sau.",
   },
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   /** The round button that makes the window of a round of study fill the screen, and gives it back. */
