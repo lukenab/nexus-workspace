@@ -665,6 +665,22 @@ export const shares = pgTable(
   ],
 );
 
+/**
+ * A person the owner of the row will not receive from any more (the person pressed "Chặn người gửi" on something they were sent). One row for each pair: `user_id` is the one who blocks, `blocked_id` the sender.
+ * `blocked_name` is the name the sender had when it was blocked, so the list in Cài đặt needs no read of `users`. The sender cannot read this table (row level security is "only your own rows"):
+ * the one thing a sender may learn is hidden behind `nexus_share_people()` (drizzle/0055), which leaves a person who blocked them out of the people they can send to, as if the person did not exist.
+ */
+export const shareBlocks = pgTable(
+  "share_blocks",
+  {
+    userId: owner(),
+    blockedId: uuid("blocked_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    blockedName: text("blocked_name").notNull().default(""),
+    createdAt: at("created_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.blockedId] }), check("share_blocks_not_self_check", sql`${t.userId} <> ${t.blockedId}`), check("share_blocks_name_check", sql`char_length(${t.blockedName}) <= 300`)],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
@@ -684,6 +700,7 @@ export const USER_TABLES = [
   reviewTally,
   focusTally,
   focusSessions,
+  shareBlocks,
   gmailConnections,
   gmailItems,
   feedback,

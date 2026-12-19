@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useDatabaseOn } from "@/hooks/use-database-on";
 import { useProfile } from "@/hooks/use-profile";
 import { DeleteAccountDialog } from "@/components/settings/delete-account-dialog";
+import { BlockedSenders } from "@/components/settings/blocked-senders";
 import { GmailRow } from "@/components/settings/gmail-row";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { SpotifyRow } from "@/components/settings/spotify-row";
@@ -59,6 +60,7 @@ export function AccountTab() {
       <div className={cn(settingRowsClass, "border-t border-card-line")}>
         <GmailRow />
         <SpotifyRow />
+        {hasServer && <BlockedSenders />}
         {hasServer && (
           <SettingRow id="nx-r-exp" title={ACCOUNT_COPY.exportTitle} description={ACCOUNT_COPY.exportText}>
             <Button aria-describedby="nx-r-exp-desc" disabled={exporting} onClick={() => void exportData()}>

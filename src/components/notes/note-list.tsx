@@ -15,7 +15,7 @@ import { ALL_NOTES, INBOX_ID, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/
 import { PLAN_ICONS } from "@/config/plan";
 import { MAX_NOTES_AT_ONCE, NOTE_SEND_COPY } from "@/config/shares";
 import { usePersistedHydrated } from "@/hooks/use-hydrated";
-import { useIsOwner } from "@/hooks/use-shares";
+import { useCanShare } from "@/hooks/use-shares";
 import { categoryOf, filterNotes, notePreview } from "@/lib/notes";
 import { cn } from "@/lib/utils";
 import { useNotes } from "@/stores/notes-store";
@@ -33,7 +33,7 @@ function Tick({ on }: { on: boolean }) {
   );
 }
 
-/** The "⋯" of a note in the list: pin it, move it to another category, send it (the owner only: `onSend`), put it away or delete it. */
+/** The "⋯" of a note in the list: pin it, move it to another category, send it (`onSend`), put it away or delete it. */
 function RowMenu({ note, onSend, className }: { note: Note; onSend?: () => void; className?: string }) {
   const updateNote = useNotes((s) => s.updateNote);
   return (
@@ -62,8 +62,8 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
   const query = useNotes((s) => s.query);
   const setQuery = useNotes((s) => s.setQuery);
   const openNewNote = useNotes((s) => s.openNewNote);
-  const owner = useIsOwner();
-  /** Picking notes to send (the owner only): the ids in the order they were ticked. */
+  const canShare = useCanShare();
+  /** Picking notes to send: the ids in the order they were ticked. */
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   /** The notes the window "Gửi cho người dùng" is open for, or null. */
@@ -100,7 +100,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
             className="min-h-10 w-[200px] rounded-xl border border-card-line bg-card pr-3 pl-[34px] text-sm text-ink compact:w-full"
           />
         </div>
-        {owner && inCat.length > 0 && (
+        {canShare && inCat.length > 0 && (
           <Button size="sm" className="px-4" aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>
             {picking ? NOTE_SEND_COPY.cancel : NOTE_SEND_COPY.choose}
           </Button>
@@ -156,7 +156,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                     <Tick on={picked.includes(n.id)} />
                   </span>
                 ) : (
-                  <RowMenu note={n} onSend={owner ? () => setSending([n]) : undefined} className="absolute top-2 right-2" />
+                  <RowMenu note={n} onSend={canShare ? () => setSending([n]) : undefined} className="absolute top-2 right-2" />
                 )}
               </div>
             ))}
@@ -191,7 +191,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
                   </span>
                   <span className="shrink-0 basis-24 text-right text-[12.5px] text-muted tabular-nums compact:basis-auto">{n.edited}</span>
                 </button>
-                {!picking && <RowMenu note={n} onSend={owner ? () => setSending([n]) : undefined} className="absolute top-1/2 right-1 -translate-y-1/2" />}
+                {!picking && <RowMenu note={n} onSend={canShare ? () => setSending([n]) : undefined} className="absolute top-1/2 right-1 -translate-y-1/2" />}
               </li>
             ))}
           </ul>
@@ -212,7 +212,7 @@ export function NoteList({ onOpen }: { onOpen: (id: string) => void }) {
           </Button>
         </div>
       )}
-      {owner && sending && sending.length > 0 && (
+      {canShare && sending && sending.length > 0 && (
         <ShareDialog open onClose={() => setSending(null)} onSent={stopPicking} kind="note" sourceId={sending[0].id} title={sending[0].title} many={sending.map((n) => ({ sourceId: n.id, title: n.title }))} />
       )}
     </>

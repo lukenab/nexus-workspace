@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { EDITOR_COPY, NOTE_ICONS, NOTE_MESSAGES, TOOLBAR_COPY } from "@/config/notes";
 import { PLAN_ICONS } from "@/config/plan";
 import { NOTE_SEND_COPY } from "@/config/shares";
-import { useIsOwner } from "@/hooks/use-shares";
+import { useCanShare } from "@/hooks/use-shares";
 import { hrefWithParam } from "@/hooks/use-url-param";
 import { live } from "@/lib/archive";
 import { categoryOf } from "@/lib/notes";
@@ -33,7 +33,7 @@ import type { Note } from "@/types/nexus";
 export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const categories = useNotes((s) => s.categories);
   const updateNote = useNotes((s) => s.updateNote);
-  const owner = useIsOwner();
+  const canShare = useCanShare();
   const [sharing, setSharing] = useState(false);
   const allTasks = usePlan((s) => s.tasks);
   const tasks = useMemo(() => live(allTasks), [allTasks]);
@@ -90,7 +90,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
           <Icon d={NOTE_ICONS.pin} size={15} />
           Ghim
         </Button>
-        {owner && (
+        {canShare && (
           <Button size="sm" title={NOTE_SEND_COPY.send} aria-label={NOTE_SEND_COPY.send} onClick={() => setSharing(true)} className="gap-1.5 px-3.5">
             <Icon d={NOTE_ICONS.send} size={15} />
             {NOTE_SEND_COPY.button}
@@ -101,7 +101,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
             <Icon d={NOTE_ICONS.more} size={20} strokeWidth={3} />
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={TOOLBAR_COPY.noteMenu} align="end">
-            <NoteMenuItems note={note} onSend={owner ? () => setSharing(true) : undefined} onGone={onBack} />
+            <NoteMenuItems note={note} onSend={canShare ? () => setSharing(true) : undefined} onGone={onBack} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -136,7 +136,7 @@ export function NoteEditor({ note, onBack }: { note: Note; onBack: () => void })
       <div className="sticky bottom-[var(--bottom-nav-h,0px)] z-[3] px-6 pt-1 pb-3">
         <NoteToolbar active={editing.current} canFormat={editing.canFormat} onChoose={editing.choose} onList={editing.chooseList} frame={editing.frame} onFrame={editing.toggleFrame} style={editing.style} onFormat={editing.format} onAttach={() => openPicker.current?.()} canUndo={history.canUndo} canRedo={history.canRedo} onUndo={() => go(history.undo)} onRedo={() => go(history.redo)} onCase={editing.changeCase} onInsertTable={editing.insertTable} readTableSelection={editing.selectionAsTable} />
       </div>
-      {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="note" sourceId={note.id} title={note.title} />}
+      {canShare && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="note" sourceId={note.id} title={note.title} />}
     </div>
   );
 }

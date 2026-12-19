@@ -9,7 +9,7 @@ import { ICONS } from "@/config/icons";
 import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY, PAUSE_COPY } from "@/config/learn";
 import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
-import { useIsOwner } from "@/hooks/use-shares";
+import { useCanShare } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
 import { dueSplit, lastStudiedText, pausedOn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
@@ -32,7 +32,7 @@ type Props = {
 
 /** One line: name and subline | "12 mục · 5 đến hạn" | learnt bar | "Ôn" (items due) or "Học" (study ahead). */
 export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) {
-  const owner = useIsOwner();
+  const canShare = useCanShare();
   const [sharing, setSharing] = useState(false);
   const [pausing, setPausing] = useState(false);
   const pauseDeck = useLearn((s) => s.pauseDeck);
@@ -102,7 +102,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
                 {PAUSE_COPY.action}
               </DropdownMenuItem>
             )}
-            {owner && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
+            {canShare && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -119,7 +119,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           }}
         />
       )}
-      {owner && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="deck" sourceId={deck.id} title={deck.title} itemCount={total} />}
+      {canShare && sharing && <ShareDialog open onClose={() => setSharing(false)} kind="deck" sourceId={deck.id} title={deck.title} itemCount={total} />}
     </div>
   );
 }

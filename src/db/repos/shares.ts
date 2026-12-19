@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { ConflictError, InvalidError, NotFoundError } from "@/db/errors";
+import { ConflictError, InvalidError, LimitError, NotFoundError } from "@/db/errors";
 import { MAX_DECKS, MAX_ITEMS_PER_DECK } from "@/db/repos/learn";
 import { welcomeDay } from "@/db/repos/sample";
-import { deckItems, decks, itemImages, noteCategories, notes, shares } from "@/db/schema";
+import { deckItems, decks, itemImages, noteCategories, notes, shareBlocks, shares } from "@/db/schema";
 import type { Db, Tx } from "@/db/types";
 import { isUuid, withUser } from "@/db/with-user";
 import { checkItem, FULL_LIMITS, type DraftItem } from "@/lib/deck-items";
@@ -10,14 +10,15 @@ import { noteFields } from "@/lib/api/note-schemas";
 import type { NoteBlock } from "@/types/nexus";
 
 /**
- * The owner of the project sends a deck or a note to another person; the person adds a copy to their own data or turns it down (see the
- * `shares` table in db/schema.ts). Nothing of the sender's own rows is opened to anybody: the copy is made at the moment of sending, and again
- * when it is accepted, each time in the data of the person who is acting. Sending is for the owner only (the route checks it); answering
- * is for the person it was sent to.
+ * A person sends a deck or a note to another person; the person adds a copy to their own data or turns it down (see the `shares` table in db/schema.ts).
+ * Nothing of the sender's own rows is opened to anybody: the copy is made at the moment of sending, and again when it is accepted, each time in the data of
+ * the person who is acting. Answering is for the person it was sent to. Everybody may send, to people they know the e-mail address of (`findRecipientByEmail`)
+ * or sent to before (`listContacts`); only the owner of the project sees everybody who signed in (`listRecipients`) and is not held to the limits below. A person
+ * who does not want to receive from somebody blocks them (`blockSender`): from then on that sender cannot find them, as if the account did not exist.
  */
 export type ShareKind = "deck" | "note";
 export type Recipient = { id: string; email: string; name: string };
-export type IncomingShare = { id: string; kind: ShareKind; title: string; senderName: string; itemCount: number; createdAt: string };
+export type IncomingShare = { id: string; kind: ShareKind; title: string; /** Who sent it, for "Chặn người gửi" (the id is only ever sent back to block them). */ senderId: string; senderName: string; itemCount: number; createdAt: string };
 export type OutgoingShare = { id: string; /** The recipient, and the deck or note it was made from at the sender (null for a share made before this was kept): what tells which shares are of one document and which person got it. */ recipientId: string; sourceId: string | null; kind: ShareKind; /** For a deck: flashcards or multiple choice (null for a note, or a share made before this was kept). */ deckKind: "cards" | "quiz" | null; title: string; recipientName: string; itemCount: number; status: "pending" | "accepted" | "declined" | "revoked"; createdAt: string; /** When it was answered or taken back (null while it waits). */ respondedAt: string | null };
 
 /** A picture of a question copied to the recipient's own folder of the bucket (by the route, before the share is accepted), by the key it had in the sender's. */
@@ -30,10 +31,75 @@ const toOutgoing = (r: Omit<typeof shares.$inferSelect, "payload">): OutgoingSha
 const { payload: _payload, ...SHARE_LIST_COLUMNS } = getTableColumns(shares);
 void _payload;
 
-/** Everybody who has signed in except the caller, by name (through nexus_share_recipients, drizzle/0038). Call it only after `requireOwner()`. */
+/**
+ * What one person may send: how many copies in an hour (a batch of twenty people and ten notes is two hundred), and how many may wait, unanswered, for one person (so nobody's bell is
+ * filled). The owner of the project is not held to either (`limited: false`).
+ */
+export const SHARE_LIMITS = { copiesPerHour: 60, waitingPerPerson: 20 } as const;
+const HOUR_SEC = 3600;
+
+const toRecipient = (r: { id: string; email: string; name: string }): Recipient => ({ id: r.id, email: r.email, name: r.name });
+
+/** Everybody who has signed in except the caller and the people who blocked the caller, by name (through nexus_share_recipients, drizzle/0038 and 0055). Call it only after `requireOwner()`. */
 export async function listRecipients(db: Db, userId: string): Promise<Recipient[]> {
-  const rows = (await db.execute(sql`select id, email, name from nexus_share_recipients()`)).rows as Recipient[];
-  return rows.filter((r) => r.id !== userId).map((r) => ({ id: r.id, email: r.email, name: r.name }));
+  const rows = await withUser(db, userId, async (tx) => (await tx.execute(sql`select id, email, name from nexus_share_recipients()`)).rows as Recipient[]);
+  return rows.filter((r) => r.id !== userId).map(toRecipient);
+}
+
+/** Of the people asked for by id and/or by exact address, the ones the caller can send to: not themselves, not anybody who blocked them (through nexus_share_people, drizzle/0055). */
+async function findPeople(db: Db, userId: string, ids: string[], mail?: string): Promise<Recipient[]> {
+  const valid = [...new Set(ids.filter(isUuid))];
+  if (valid.length === 0 && !mail) return [];
+  const list = valid.length ? sql`ARRAY[${sql.join(valid.map((v) => sql`${v}::uuid`), sql`, `)}]::uuid[]` : sql`ARRAY[]::uuid[]`;
+  const rows = await withUser(db, userId, async (tx) => (await tx.execute(sql`select id, email, name from nexus_share_people(${list}, ${mail ?? null}::text)`)).rows as Recipient[]);
+  return rows.map(toRecipient);
+}
+
+/** The person with exactly this e-mail address, if they have an account and have not blocked the caller; null otherwise (the same answer for both, and for oneself). */
+export async function findRecipientByEmail(db: Db, userId: string, email: string): Promise<Recipient | null> {
+  const mail = email.trim().toLowerCase();
+  if (!mail || mail.length > 320) return null;
+  return (await findPeople(db, userId, [], mail))[0] ?? null;
+}
+
+/** The most people "Đã gửi gần đây" offers. */
+const MAX_CONTACTS = 30;
+
+/**
+ * The people the caller sent something to before, the latest first (what a person who cannot see everybody picks from, so a class is not typed in again each time), left out when the caller
+ * blocked them or they blocked the caller. Only people the caller already knew the address of: whoever sent something to the caller is not listed.
+ */
+export async function listContacts(db: Db, userId: string): Promise<Recipient[]> {
+  const recent = await withUser(db, userId, async (tx) => {
+    const sent = await tx
+      .select({ id: shares.recipientId, at: sql<Date>`max(${shares.createdAt})` })
+      .from(shares)
+      .where(eq(shares.senderId, userId))
+      .groupBy(shares.recipientId)
+      .orderBy(desc(sql`max(${shares.createdAt})`))
+      .limit(MAX_CONTACTS);
+    const blocked = new Set((await tx.select({ id: shareBlocks.blockedId }).from(shareBlocks).where(eq(shareBlocks.userId, userId))).map((b) => b.id));
+    return sent.map((r) => r.id).filter((id) => !blocked.has(id));
+  });
+  const known = new Map((await findPeople(db, userId, recent)).map((p) => [p.id, p] as const));
+  return recent.flatMap((id) => known.get(id) ?? []);
+}
+
+/** The most copies the caller may still send now, and how many are waiting for each of `recipientIds` already; throws LimitError when `copies` do not fit in the hour. */
+async function checkAllowance(tx: Tx, senderId: string, copies: number): Promise<void> {
+  const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(shares).where(and(eq(shares.senderId, senderId), sql`${shares.createdAt} > now() - interval '1 hour'`));
+  if (Number(n) + copies > SHARE_LIMITS.copiesPerHour) throw new LimitError(`Bạn đã gửi khá nhiều trong một giờ qua (tối đa ${SHARE_LIMITS.copiesPerHour} lượt). Hãy thử lại sau.`, HOUR_SEC);
+}
+
+/** For each of `recipientIds`, how many things from the caller wait for an answer. */
+async function waitingFor(tx: Tx, senderId: string, recipientIds: string[]): Promise<Map<string, number>> {
+  if (recipientIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: shares.recipientId, n: sql<number>`count(*)::int` })
+    .from(shares)
+    .where(and(eq(shares.senderId, senderId), eq(shares.status, "pending"), inArray(shares.recipientId, recipientIds)))
+    .groupBy(shares.recipientId);
+  return new Map(rows.map((r) => [r.id, Number(r.n)] as const));
 }
 
 /** What is copied of a deck or a note at the moment of sending (see `loadSource`). */
@@ -77,15 +143,20 @@ async function loadSource(tx: Tx, senderId: string, kind: ShareKind, sourceId: s
 
 /**
  * Sends a copy of one of the caller's own decks or notes (not deleted) to `recipientId`. `senderName` is what the recipient will read as
- * the sender. NotFoundError for a recipient or a source that does not exist, InvalidError for oneself, an empty deck or a payload that is too big.
+ * the sender. NotFoundError for a recipient (one who does not exist, or who blocked the caller) or a source that does not exist, InvalidError for oneself, an empty deck or a payload that is too big,
+ * LimitError when `limited` and the caller sent too much in the last hour or too much waits for this person (the owner of the project passes `limited: false`).
  */
-export async function createShare(db: Db, senderId: string, input: { recipientId: string; kind: ShareKind; sourceId: string }, senderName: string): Promise<OutgoingShare> {
+export async function createShare(db: Db, senderId: string, input: { recipientId: string; kind: ShareKind; sourceId: string }, senderName: string, limited = true): Promise<OutgoingShare> {
   if (!isUuid(input.recipientId) || !isUuid(input.sourceId)) throw new NotFoundError("id");
   if (input.recipientId === senderId) throw new InvalidError("recipientId", "Không thể gửi cho chính bạn.");
-  const recipient = (await listRecipients(db, senderId)).find((r) => r.id === input.recipientId);
+  const [recipient] = await findPeople(db, senderId, [input.recipientId]);
   if (!recipient) throw new NotFoundError("recipient");
   return withUser(db, senderId, async (tx) => {
     const source = await loadSource(tx, senderId, input.kind, input.sourceId);
+    if (limited) {
+      await checkAllowance(tx, senderId, 1);
+      if ((await waitingFor(tx, senderId, [recipient.id])).get(recipient.id)! >= SHARE_LIMITS.waitingPerPerson) throw new LimitError(`Người này đang có ${SHARE_LIMITS.waitingPerPerson} mục bạn gửi chưa trả lời. Hãy đợi họ xem trước khi gửi thêm.`);
+    }
     const [row] = await tx
       .insert(shares)
       .values({ senderId, recipientId: recipient.id, senderName, recipientName: recipient.name || recipient.email, kind: input.kind, title: source.title, itemCount: source.itemCount, deckKind: source.deckKind, sourceId: input.sourceId, payload: source.payload })
@@ -94,8 +165,8 @@ export async function createShare(db: Db, senderId: string, input: { recipientId
   });
 }
 
-/** One pair of a batch that was not sent, with the status the single route would have answered (404 for a recipient or source that does not exist, 422 for an empty deck or too much text). */
-export type BatchFailure = { recipientId: string; sourceId: string; status: 404 | 422 };
+/** One pair of a batch that was not sent, with the status the single route would have answered (404 for a recipient or source that does not exist, 422 for an empty deck or too much text, 429 for a person who has too many things waiting from the caller). */
+export type BatchFailure = { recipientId: string; sourceId: string; status: 404 | 422 | 429 };
 
 /** The most people and the most documents one batch carries: a class, and a handful of notes (each pair is a copy of its own, so 20 × 10 is 200 rows). */
 export const MAX_BATCH_PEOPLE = 20;
@@ -104,16 +175,25 @@ export const MAX_BATCH_SOURCES = 10;
 /**
  * Sends several decks or notes to several people in one request (a copy for each pair), so a person picking ten notes for twenty people does not make two hundred
  * requests. The recipients are looked up once; each source is read once, in one transaction, and a row is added for every recipient. A source that cannot be sent
- * (not the caller's, empty, too big) fails for everybody and the others go on; a recipient that is unknown fails for every source. Returns how many were sent and
- * which pairs were not. Call it only after `requireOwner()`.
+ * (not the caller's, empty, too big) fails for everybody and the others go on; a recipient that is unknown (or blocked the caller) fails for every source. Returns how many were sent and
+ * which pairs were not. When `limited`, a person who would have too many things waiting is left out (429) and what the whole call would send must fit in the hour, or it all fails with LimitError.
  */
-export async function createSharesBatch(db: Db, senderId: string, input: { recipientIds: string[]; kind: ShareKind; sourceIds: string[] }, senderName: string): Promise<{ sent: number; failed: BatchFailure[] }> {
+export async function createSharesBatch(db: Db, senderId: string, input: { recipientIds: string[]; kind: ShareKind; sourceIds: string[] }, senderName: string, limited = true): Promise<{ sent: number; failed: BatchFailure[] }> {
   const recipientIds = [...new Set(input.recipientIds)];
   const sourceIds = [...new Set(input.sourceIds)];
-  const known = new Map((await listRecipients(db, senderId)).map((r) => [r.id, r] as const));
+  const known = new Map((await findPeople(db, senderId, recipientIds)).map((r) => [r.id, r] as const));
   const failed: BatchFailure[] = [];
-  const valid = recipientIds.filter((id) => known.has(id));
+  let valid = recipientIds.filter((id) => known.has(id));
   for (const sourceId of sourceIds) for (const recipientId of recipientIds) if (!known.has(recipientId)) failed.push({ recipientId, sourceId, status: 404 });
+  if (limited && valid.length > 0) {
+    const waiting = await withUser(db, senderId, async (tx) => {
+      await checkAllowance(tx, senderId, valid.length * sourceIds.length);
+      return waitingFor(tx, senderId, valid);
+    });
+    const full = new Set(valid.filter((id) => (waiting.get(id) ?? 0) + sourceIds.length > SHARE_LIMITS.waitingPerPerson));
+    for (const sourceId of sourceIds) for (const recipientId of full) failed.push({ recipientId, sourceId, status: 429 });
+    valid = valid.filter((id) => !full.has(id));
+  }
   let sent = 0;
   for (const sourceId of sourceIds) {
     if (valid.length === 0) break;
@@ -141,7 +221,7 @@ export async function createSharesBatch(db: Db, senderId: string, input: { recip
 export async function listIncoming(db: Db, userId: string): Promise<IncomingShare[]> {
   return withUser(db, userId, async (tx) => {
     const rows = await tx.select().from(shares).where(and(eq(shares.recipientId, userId), eq(shares.status, "pending"))).orderBy(desc(shares.createdAt), desc(shares.id)).limit(50);
-    return rows.map((r) => ({ id: r.id, kind: kindOf(r.kind), title: r.title, senderName: r.senderName, itemCount: r.itemCount, createdAt: iso(r.createdAt) }));
+    return rows.map((r) => ({ id: r.id, kind: kindOf(r.kind), title: r.title, senderId: r.senderId, senderName: r.senderName, itemCount: r.itemCount, createdAt: iso(r.createdAt) }));
   });
 }
 
@@ -268,4 +348,35 @@ export async function revokeShares(db: Db, userId: string, ids: string[], now: D
       .returning({ id: shares.id });
     return res.length;
   });
+}
+
+export type Blocked = { id: string; name: string; at: string };
+
+/**
+ * The recipient blocks the sender of a share they were sent: the sender is added to the people they do not receive from, and everything that sender still has waiting for them is turned
+ * down (what was in it is forgotten). Returns who was blocked, or null when there is no such share sent to the caller. Blocking the same person twice is no error.
+ */
+export async function blockSender(db: Db, userId: string, shareId: string): Promise<{ id: string; name: string } | null> {
+  if (!isUuid(shareId)) return null;
+  return withUser(db, userId, async (tx) => {
+    const [share] = await tx.select({ senderId: shares.senderId, senderName: shares.senderName }).from(shares).where(and(eq(shares.id, shareId), eq(shares.recipientId, userId)));
+    if (!share) return null;
+    await tx.insert(shareBlocks).values({ userId, blockedId: share.senderId, blockedName: share.senderName.slice(0, 300) }).onConflictDoNothing();
+    await tx.update(shares).set({ status: "declined", respondedAt: new Date(), payload: null }).where(and(eq(shares.recipientId, userId), eq(shares.senderId, share.senderId), eq(shares.status, "pending")));
+    return { id: share.senderId, name: share.senderName };
+  });
+}
+
+/** The people the caller blocked, the latest first. */
+export async function listBlocked(db: Db, userId: string): Promise<Blocked[]> {
+  return withUser(db, userId, async (tx) => {
+    const rows = await tx.select().from(shareBlocks).where(eq(shareBlocks.userId, userId)).orderBy(desc(shareBlocks.createdAt), asc(shareBlocks.blockedId));
+    return rows.map((r) => ({ id: r.blockedId, name: r.blockedName, at: iso(r.createdAt) }));
+  });
+}
+
+/** Takes somebody off the blocked people. false when they were not blocked. */
+export async function unblock(db: Db, userId: string, blockedId: string): Promise<boolean> {
+  if (!isUuid(blockedId)) return false;
+  return withUser(db, userId, async (tx) => (await tx.delete(shareBlocks).where(and(eq(shareBlocks.userId, userId), eq(shareBlocks.blockedId, blockedId))).returning({ id: shareBlocks.blockedId })).length > 0);
 }
