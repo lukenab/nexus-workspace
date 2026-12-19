@@ -233,8 +233,8 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
 
         {!done && item && !isQuiz && (
           <>
-            {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. */}
-            <div className="[perspective:1400px]">
+            {/* The card turns over when it is pressed (Space and Enter do the same); a new card starts with its question up. It takes the height the window has left, with the arrows and the grades under it. */}
+            <div className="flex min-h-[210px] flex-1 [perspective:1400px]">
               <button
                 key={run.pos}
                 type="button"
@@ -242,15 +242,15 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
                 data-flipped={run.flipped}
                 aria-label={run.flipped ? "Đang xem đáp án. Bấm để lật về câu hỏi." : "Đang xem câu hỏi. Bấm để lật xem đáp án."}
                 onClick={() => setRun({ ...run, flipped: !run.flipped })}
-                className={cn("relative block aspect-[16/9] min-h-[210px] w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]", expanded ? "max-h-[min(540px,58dvh)]" : "max-h-[min(390px,50dvh)]")}
+                className={cn("relative block w-full cursor-pointer rounded-[20px] border-0 bg-transparent p-0 text-left text-ink transition-transform duration-500 ease-out [transform-style:preserve-3d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none data-[flipped=true]:[transform:rotateY(180deg)]")}
               >
-                <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3.5 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
+                <span aria-hidden={run.flipped} className="absolute inset-0 flex flex-col gap-3.5 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden]">
                   <span className="text-xs font-bold tracking-[0.04em] text-muted">CÂU HỎI</span>
-                  <span className="text-[22px] leading-snug font-bold whitespace-pre-line">{item.q}</span>
+                  <span className={cn("leading-snug font-bold whitespace-pre-line compact:text-[22px]", expanded ? "text-[32px]" : "text-[26px]")}>{item.q}</span>
                 </span>
-                <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col gap-3 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
                   <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
-                  <span className="text-[19px] leading-normal whitespace-pre-line">{item.a}</span>
+                  <span className={cn("leading-normal whitespace-pre-line compact:text-[19px]", expanded ? "text-[24px]" : "text-[22px]")}>{item.a}</span>
                   {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
                 </span>
               </button>
