@@ -32,7 +32,7 @@ export function DeckBar({ deck }: { deck: Deck }) {
       className="lr-prog"
       data-open={open || undefined}
       aria-label={`${LEARN_COPY.bar.label(deck.title)}: ${text}`}
-      title={total === 0 ? LEARN_COPY.bar.empty : `${text}. ${LEARN_COPY.bar.tip(deck.kind)}`}
+      title={total === 0 ? LEARN_COPY.bar.empty : LEARN_COPY.bar.tip(right, wrong, fresh, total, deck.kind)}
       onPointerDown={(e) => {
         pointer.current = e.pointerType;
       }}
