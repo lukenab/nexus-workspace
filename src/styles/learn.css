@@ -268,6 +268,10 @@
 .lr-row--paused .lr-prog {
   opacity: 0.5;
 }
+.lr-row--paused .lr-prog:focus-visible,
+.lr-row--paused .lr-prog[data-open] {
+  opacity: 1;
+}
 .lr-row--doc {
   grid-template-columns: 52px minmax(0, 1fr) auto;
 }
@@ -323,52 +327,105 @@
 }
 .lr-bar--stack {
   display: flex;
+  width: 100%;
   height: 8px;
   border-radius: 4px;
+  transition:
+    height 0.18s ease,
+    border-radius 0.18s ease;
 }
-.lr-bar--stack > i {
-  flex: none;
-  border-radius: 0;
-}
-.lr-bar--stack > i[data-result="wrong"] {
-  background: repeating-linear-gradient(135deg, var(--danger) 0 3px, color-mix(in srgb, var(--danger) 55%, transparent) 3px 6px);
-}
-.lr-prog {
+/* the parts of the bar; their words are there but clear, and show when the bar is opened (below) */
+.lr-bar--stack > span {
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
-  flex-direction: column;
-  gap: 5px;
-}
-.lr-prog-text {
-  display: flex;
-  align-items: center;
-  gap: 4px 10px;
   overflow: hidden;
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.18s ease;
 }
-/* each count has a dot of the colour of its part of the bar, so the numbers read as the key of the bar */
-.lr-prog-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ink);
-  font-weight: 600;
-}
-.lr-prog-key::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.lr-bar--stack > span[data-result="right"] {
   background: var(--accent);
 }
-.lr-prog-key[data-result="wrong"]::before {
+.lr-bar--stack > span[data-result="wrong"] {
   background: var(--danger);
+}
+/* what is not done: the track of the bar shows through */
+.lr-bar--stack > span[data-result="fresh"] {
+  flex: 1 1 0;
+}
+/* the bar of a deck row is a button (a finger and the keyboard reach it): it only grows, to show its words */
+.lr-prog {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.lr-prog:focus-visible,
+.lr-prog[data-open] {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.lr-prog:focus-visible .lr-bar--stack,
+.lr-prog[data-open] .lr-bar--stack {
+  height: 20px;
+  border-radius: 10px;
+}
+.lr-prog:focus-visible .lr-bar--stack > span[data-result="right"],
+.lr-prog[data-open] .lr-bar--stack > span[data-result="right"] {
+  color: var(--accent-ink);
+}
+.lr-prog:focus-visible .lr-bar--stack > span[data-result="wrong"],
+.lr-prog[data-open] .lr-bar--stack > span[data-result="wrong"] {
+  color: #fff;
+}
+.lr-prog:focus-visible .lr-bar--stack > span[data-result="fresh"],
+.lr-prog[data-open] .lr-bar--stack > span[data-result="fresh"] {
+  color: var(--ink);
+}
+/* only where there is a pointer: on a touch screen a finger leaves :hover behind, and the tap opens and closes it instead */
+@media (hover: hover) {
+  .lr-prog:hover .lr-bar--stack {
+    height: 20px;
+    border-radius: 10px;
+  }
+  .lr-prog:hover .lr-bar--stack > span[data-result="right"] {
+    color: var(--accent-ink);
+  }
+  .lr-prog:hover .lr-bar--stack > span[data-result="wrong"] {
+    color: #fff;
+  }
+  .lr-prog:hover .lr-bar--stack > span[data-result="fresh"] {
+    color: var(--ink);
+  }
+  .lr-row--paused .lr-prog:hover {
+    opacity: 1;
+  }
+}
+/* the red is light in the dark theme, so its words are dark */
+:root[data-theme="dark"] .lr-prog:focus-visible .lr-bar--stack > span[data-result="wrong"],
+:root[data-theme="dark"] .lr-prog[data-open] .lr-bar--stack > span[data-result="wrong"] {
+  color: var(--ink-inv);
+}
+@media (hover: hover) {
+  :root[data-theme="dark"] .lr-prog:hover .lr-bar--stack > span[data-result="wrong"] {
+    color: var(--ink-inv);
+  }
 }
 .lr-tag {
   display: inline-grid;
@@ -608,7 +665,9 @@
   .lr-choice,
   .lr-row,
   .lr-row::before,
-  .lr-ghost {
+  .lr-ghost,
+  .lr-bar--stack,
+  .lr-bar--stack > span {
     transition: none;
   }
 }
