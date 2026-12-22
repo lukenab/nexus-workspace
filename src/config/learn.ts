@@ -128,10 +128,9 @@ export const LEARN_COPY = {
     label: (title: string) => `Tiến độ ${title}`,
     text: (r: number, w: number, f: number, total: number, kind: DeckKind) =>
       kind === "quiz" ? `${r} đúng, ${w} sai, ${f} chưa làm, trên ${total} mục` : `${r} nhớ, ${w} quên, ${f} chưa làm, trên ${total} mục`,
-    tip: (kind: DeckKind) =>
-      kind === "quiz"
-        ? "Đúng và sai tính theo lần trả lời gần nhất của mỗi mục. Mục sai thành đúng khi bạn trả lời đúng lần sau."
-        : "Nhớ và quên tính theo lần bạn chấm gần nhất của mỗi thẻ: chấm Quên là quên, Khó, Nhớ hoặc Dễ là nhớ. Thẻ quên thành nhớ khi bạn chấm lại ở lần sau.",
+    /** The tooltip: the counts only, short. */
+    tip: (r: number, w: number, f: number, total: number, kind: DeckKind) =>
+      `${r} ${kind === "quiz" ? "đúng" : "nhớ"} · ${w} ${kind === "quiz" ? "sai" : "quên"} · ${f} chưa làm (${total} mục)`,
   },
   seeAll: (n: number) => `Xem tất cả ${n} bộ thẻ`,
   /** The round button that makes the window of a round of study fill the screen, and gives it back. */
