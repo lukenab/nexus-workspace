@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latestGrades, roundCards, shuffled, takeBack, unsureCards } from "@/lib/flash-round";
+import { latestGrades, roundCards, roundStanding, shuffled, summarizeRound, takeBack, unsureCards } from "@/lib/flash-round";
 import type { Grade } from "@/types/learn";
 
 const at = (itemId: string) => ({ deckId: "d", itemId });
@@ -41,5 +41,22 @@ describe("taking the last grade back", () => {
   it("leaves the copy of an earlier forgotten card when the second one is taken back", () => {
     const after = { queue: [at("a"), at("b"), at("a")], pos: 3, right: 1, again: ["d/a"], graded: { 0: 0 as Grade, 2: 2 as Grade } };
     expect(takeBack(after, { place: 2, putBack: false, remembered: true })).toEqual({ ...after, pos: 2, right: 0, graded: { 0: 0 } });
+  });
+});
+
+describe("the header and the end of a round", () => {
+  it("counts each card once by its latest grade while the round runs", () => {
+    expect(roundStanding(queue, { 0: 0, 1: 2, 4: 3 })).toEqual({ total: 4, remembered: 2, forgotten: 0 });
+    expect(roundStanding(queue, { 0: 0 })).toEqual({ total: 4, remembered: 0, forgotten: 1 });
+    expect(roundStanding(queue, {})).toEqual({ total: 4, remembered: 0, forgotten: 0 });
+  });
+  it("counts each card once by its first grade at the end, the forgotten ones first", () => {
+    // a: Quên then Nhớ; b: Khó; c: Dễ; d: passed over
+    const out = summarizeRound([at("b"), at("a"), at("c"), at("d"), at("a")], { 0: 1, 1: 0, 2: 3, 4: 2 });
+    expect(out).toMatchObject({ seen: 3, first: 2, skipped: 1, counts: [1, 1, 0, 1] });
+    expect(out.weak.map((e) => e.itemId)).toEqual(["a", "b"]);
+  });
+  it("says nothing was graded when every card was passed over", () => {
+    expect(summarizeRound(queue, {})).toEqual({ seen: 0, first: 0, skipped: 4, counts: [0, 0, 0, 0], weak: [] });
   });
 });

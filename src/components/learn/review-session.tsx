@@ -6,6 +6,7 @@ import { QuizBody } from "@/components/learn/quiz-session";
 import { ResetDeckDialog } from "@/components/learn/reset-deck-dialog";
 import { RestartMenu } from "@/components/learn/restart-menu";
 import { Icon } from "@/components/icon";
+import { FlashEnd, FlashEndActions } from "@/components/learn/flash-end";
 import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
@@ -16,7 +17,7 @@ import { useItemImageUrls } from "@/hooks/use-item-images";
 import { gradedToday, intervalText, scheduleAfter, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
-import { cardKey as keyOf, roundCards, takeBack, unsureCards } from "@/lib/flash-round";
+import { cardKey as keyOf, roundCards, roundStanding, summarizeRound, takeBack, unsureCards } from "@/lib/flash-round";
 import { packFlash, type FlashRun } from "@/lib/flash-save";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
 import { cn } from "@/lib/utils";
@@ -144,7 +145,6 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
     };
   }, [flash, finishRef, notify]);
 
-  const total = session.queue.length;
   const done = run.pos >= run.queue.length;
   const entry = done ? null : run.queue[run.pos];
   const deck = entry ? decks.find((d) => d.id === entry.deckId) : undefined;
@@ -254,6 +254,12 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
     if (gradedToday(item, today) && item.ivl >= 1) return FLASH_COPY.keep;
     return intervalText(scheduleAfter(item, g, today).dueDay - today);
   };
+  const standing = roundStanding(run.queue, run.graded);
+  const summary = done ? summarizeRound(run.queue, run.graded) : null;
+  const endCard = (e: QueueEntry) => {
+    const found = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId);
+    return found ? { q: found.q, days: found.dueDay - today } : null;
+  };
   const undoButton = undo && (
     <button type="button" className="lr-ghost ml-auto" aria-keyshortcuts="Z" onClick={undoLast}>
       {FLASH_COPY.undo} <span className="compact:hidden">{FLASH_COPY.undoKey}</span>
@@ -270,7 +276,7 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
-            <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
+            <div className="text-[13px] text-muted tabular-nums">{done ? LEARN_COPY.sessionDone : FLASH_COPY.place(run.pos + 1, run.queue.length, standing.remembered, standing.forgotten)}</div>
           </div>
           <span className="flex shrink-0 items-center gap-2">
             {!done && (
@@ -288,29 +294,27 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
             <DialogCloseButton className="size-11" />
           </span>
         </div>
+        {/* two parts over the different cards of the round: remembered, then forgotten, by the latest grade of each */}
         <div
           role="progressbar"
-          aria-label="Tiến độ phiên học"
+          aria-label={FLASH_COPY.barLabel}
           aria-valuemin={0}
-          aria-valuemax={run.queue.length}
-          aria-valuenow={Math.min(run.pos, run.queue.length)}
-          className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
+          aria-valuemax={standing.total}
+          aria-valuenow={standing.remembered + standing.forgotten}
+          aria-valuetext={FLASH_COPY.barText(standing.remembered, standing.forgotten, standing.total)}
+          className="flex h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
         >
-          <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(Math.min(run.pos, run.queue.length) / Math.max(1, run.queue.length)) * 100}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(standing.remembered / Math.max(1, standing.total)) * 100}%` }} />
+          <div className="h-full bg-danger transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(standing.forgotten / Math.max(1, standing.total)) * 100}%` }} />
         </div>
       </header>
 
       <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-card-line py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
-        {done && (
-          <div className="my-auto flex flex-col items-center gap-2.5 pb-1 text-center">
-            <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
-            <div className="text-[22px] font-extrabold">{LEARN_COPY.sessionDone}</div>
-            <p className="m-0 text-sm text-muted">{LEARN_COPY.sessionDoneSub(total, run.right)}</p>
-            <Button variant="primary" className="mt-1.5 min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
-              Xong
-            </Button>
+        {summary && (
+          <>
+            <FlashEnd summary={summary} card={endCard} />
             <div className="flex">{undoButton}</div>
-          </div>
+          </>
         )}
 
         {!done && item && !isQuiz && (
@@ -444,6 +448,12 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
           </>
         )}
       </div>
+
+      {summary && (
+        <footer className={cn("flex flex-wrap items-center gap-2 py-3", sessionPad(expanded))}>
+          <FlashEndActions weak={summary.weak.length} onWeak={() => onRestart(summary.weak, true)} onAgain={() => onRestart(cards, false)} onClose={onClose} />
+        </footer>
+      )}
 
       {!done && item && isQuiz && (
         <footer className={cn("flex items-center justify-end gap-2 py-3", sessionPad(expanded))}>

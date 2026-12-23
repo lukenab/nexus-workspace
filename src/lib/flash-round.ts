@@ -29,6 +29,38 @@ export function unsureCards(queue: QueueEntry[], graded: Record<number, Grade>):
   return roundCards(queue).filter((e) => (latest.get(cardKey(e)) ?? 2) <= 1);
 }
 
+/** Where the different cards of a round stand now, by the latest grade of each: for the line and the bar of the header. */
+export function roundStanding(queue: QueueEntry[], graded: Record<number, Grade>): { total: number; remembered: number; forgotten: number } {
+  const latest = [...latestGrades(queue, graded).values()];
+  const forgotten = latest.filter((g) => g === 0).length;
+  return { total: roundCards(queue).length, remembered: latest.length - forgotten, forgotten };
+}
+
+export type RoundSummary = {
+  /** Different cards graded at least once, and how many of them were remembered at the first try (Khó, Nhớ or Dễ). */
+  seen: number;
+  first: number;
+  /** Cards of the round that were never graded (passed over). */
+  skipped: number;
+  /** How many cards got each grade at the first try: [Quên, Khó, Nhớ, Dễ]. */
+  counts: [number, number, number, number];
+  /** The cards whose first grade was Quên or Khó: the forgotten ones first. */
+  weak: QueueEntry[];
+};
+
+/** What the end of a round says. Every card counts once, by its first grade: the one at its lowest place in the queue. */
+export function summarizeRound(queue: QueueEntry[], graded: Record<number, Grade>): RoundSummary {
+  const first = new Map<string, Grade>();
+  queue.forEach((e, place) => {
+    if (graded[place] !== undefined && !first.has(cardKey(e))) first.set(cardKey(e), graded[place]);
+  });
+  const cards = roundCards(queue);
+  const counts: RoundSummary["counts"] = [0, 0, 0, 0];
+  for (const g of first.values()) counts[g] += 1;
+  const withGrade = (g: Grade) => cards.filter((e) => first.get(cardKey(e)) === g);
+  return { seen: first.size, first: first.size - counts[0], skipped: cards.length - first.size, counts, weak: [...withGrade(0), ...withGrade(1)] };
+}
+
 /** The part of a running round that an answer changes (`Run` in components/learn/review-session.tsx). */
 export type Answered = { queue: QueueEntry[]; pos: number; right: number; again: string[]; graded: Record<number, Grade> };
 

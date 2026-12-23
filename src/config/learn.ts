@@ -158,7 +158,6 @@ export const LEARN_COPY = {
   removingDoc: "Đang xóa…",
   docRemoved: (name: string) => `Đã xóa ${name}`,
   sessionDone: "Xong phiên học",
-  sessionDoneSub: (seen: number, right: number) => `Đã xem ${seen} mục, nhớ đúng ${right}.`,
   right: "Chính xác.",
   wrong: "Chưa đúng.",
 } as const;
@@ -361,6 +360,19 @@ export const FLASH_COPY = {
   keys: "1–4 chấm · Space lật · ← → chuyển thẻ",
   undo: "Hoàn tác",
   undoKey: "(Z)",
+  /** The header of a round, and its end. */
+  place: (at: number, total: number, remembered: number, forgotten: number) => `Thẻ ${at}/${total} · ${remembered} nhớ · ${forgotten} quên`,
+  barLabel: "Tiến độ phiên học",
+  barText: (remembered: number, forgotten: number, total: number) => `${remembered} nhớ, ${forgotten} quên, trên ${total} thẻ`,
+  endTitle: (first: number, seen: number) => `Nhớ ngay lần đầu ${first}/${seen} thẻ`,
+  endNone: "Bạn chưa chấm thẻ nào",
+  endSkipped: (n: number) => `${n} thẻ chưa chấm`,
+  attention: "Thẻ cần chú ý",
+  more: (n: number) => `và ${n} thẻ nữa`,
+  due: (days: number) => (days <= 0 ? "ôn lại hôm nay" : days === 1 ? "ôn lại ngày mai" : `ôn lại sau ${days} ngày`),
+  weak: (n: number) => `Luyện lại ${n} thẻ yếu`,
+  fromStart: "Học lại từ đầu",
+  close: "Xong",
 } as const;
 
 /** "Đặt lại tiến độ": from the menu of a round of flashcards and from the "⋯" menu of a deck (components/learn/reset-deck-dialog.tsx). */

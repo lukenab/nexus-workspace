@@ -688,6 +688,36 @@
     display: none;
   }
 }
+/* the four counts at the end of a round, in the colour of their grade */
+.lr-tally {
+  --g: var(--grade-good);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 4px;
+  border: 1px solid color-mix(in srgb, var(--g) 60%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--g) 10%, transparent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lr-tally > b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.lr-tally[data-grade="0"] {
+  --g: var(--grade-again);
+}
+.lr-tally[data-grade="1"] {
+  --g: var(--grade-hard);
+}
+.lr-tally[data-grade="3"] {
+  --g: var(--grade-easy);
+}
 .lr-choice {
   display: flex;
   align-items: center;
