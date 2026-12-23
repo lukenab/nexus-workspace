@@ -26,6 +26,7 @@ import {
   neglected,
   gradedToday,
   gradeItem,
+  resetItems,
   intervalText,
   learnDay,
   masteryBySubject,
@@ -492,5 +493,17 @@ describe("a card moves forward at most once a day", () => {
     expect(gradedToday(gradeItem(fresh(), 2, TODAY), TODAY)).toBe(true);
     expect(gradedToday(gradeItem(fresh(), 0, TODAY), TODAY)).toBe(true);
     expect(gradedToday(gradeItem(fresh(), 2, TODAY), TODAY + 1)).toBe(false);
+  });
+});
+
+describe("resetting a deck", () => {
+  it("makes every item new again and leaves what is written on it", () => {
+    const items = [item({ id: "1", ivl: 9, ease: 2.7, dueDay: TODAY + 9, res: 1, ex: "note" }), item({ id: "2", ivl: 0, ease: 2.3, res: 2 })];
+    const out = resetItems(items, TODAY);
+    expect(out).toEqual([
+      { id: "1", q: "q", a: "a", ex: "note", ivl: 0, ease: 2.5, dueDay: TODAY, res: 0 },
+      { id: "2", q: "q", a: "a", ivl: 0, ease: 2.5, dueDay: TODAY, res: 0 },
+    ]);
+    expect(out.every((i) => isNew(i) && !gradedToday(i, TODAY))).toBe(true);
   });
 });

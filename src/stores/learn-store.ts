@@ -4,7 +4,7 @@ import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
 import { STREAK_LEARN_KEY } from "@/config/streak";
 import { databaseOn } from "@/lib/db-flag";
-import { addReview, gradedToday, gradeItem, isNew, learnDay, restartPass, spreadOverdue } from "@/lib/learn";
+import { addReview, gradedToday, gradeItem, isNew, learnDay, resetItems, restartPass, spreadOverdue } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
 import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
@@ -27,6 +27,8 @@ type LearnActions = {
   replaceFromServer: (data: { decks: Deck[]; docs: LearnDoc[]; log: ReviewLog }, userId: string) => void;
   /** Grades one item on `today`: new interval and due day, the log (only for the first answer of the item that day), and "last studied" of its deck. `right` = remembered. */
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
+  /** "Đặt lại tiến độ": every item of the deck is a new item again. The numbers of Tiến độ stay. */
+  resetDeck: (deckId: string, today: number) => void;
   /** "Bắt đầu lại": a new pass through the deck, so the bar of its row starts from nothing again. The schedule of its items is kept. */
   restartResults: (deckId: string) => void;
   /** Moves the long-overdue items of a deck to new due days spread over the next days (`spreadOverdue`); returns how many moved. Only their due days change. */
@@ -89,6 +91,8 @@ export const useLearn = create<LearnState & LearnActions>()(
         // Studying counts for the streak like finishing a task or a habit: the first answer of the day (a flashcard or a quiz question: both go through here) lifts it.
         useStreak.getState().recordTaskDone(STREAK_LEARN_KEY);
       },
+      resetDeck: (deckId, today) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: resetItems(d.items, today) } : d)) })),
+
       restartResults: (deckId) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: restartPass(d.items) } : d)) })),
       spreadOverdue: (deckId, today) => {
         const deck = get().decks.find((d) => d.id === deckId);

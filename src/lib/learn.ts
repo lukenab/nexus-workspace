@@ -71,6 +71,9 @@ export function gradeItem(item: LearnItem, grade: Grade, today: number): LearnIt
   return { ...item, ...scheduleAfter(item, grade, today), res: grade === 0 ? 2 : 1 };
 }
 
+/** "Đặt lại tiến độ": every item is a new item again (due today, never answered). What is written on it is not touched. */
+export const resetItems = (items: LearnItem[], today: number): LearnItem[] => items.map((i) => ({ ...i, ivl: 0, ease: START_EASE, dueDay: today, res: 0 }));
+
 /** A new pass through a deck ("Bắt đầu lại"): every item is "not done yet" for the bar. The schedule of the items is not touched. */
 export const restartPass = (items: LearnItem[]): LearnItem[] => items.map((i) => (i.res === 0 ? i : { ...i, res: 0 }));
 

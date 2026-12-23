@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { QuestionCard } from "@/components/learn/question-picture";
 import { QuizBody } from "@/components/learn/quiz-session";
+import { ResetDeckDialog } from "@/components/learn/reset-deck-dialog";
+import { RestartMenu } from "@/components/learn/restart-menu";
 import { Icon } from "@/components/icon";
 import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import { useItemImageUrls } from "@/hooks/use-item-images";
 import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
+import { cardKey as keyOf, roundCards, unsureCards } from "@/lib/flash-round";
 import { packFlash, type FlashRun } from "@/lib/flash-save";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
 import { cn } from "@/lib/utils";
@@ -39,12 +42,16 @@ type Props = {
   onClose: () => void;
   /** "Ôn lại các câu sai" at the end of a round of multiple choice: a new round with only these cards. */
   onRetry?: (session: Session, itemIds: string[]) => void;
+  /** A new round of flashcards with these cards of this one; `part`: only some of them, so the bar of the deck is left alone. */
+  onRestart: (session: Session, cards: QueueEntry[], part: boolean) => void;
+  /** "Đặt lại tiến độ cả bộ" was confirmed in a round on one deck. */
+  onReset: (deckId: string) => void;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** The window to go through items: flip a card and say how well you remembered, or answer a quiz. */
-export function ReviewSession({ session, today, onClose, onRetry }: Props) {
+export function ReviewSession({ session, today, onClose, onRetry, onRestart, onReset }: Props) {
   // A round of multiple choice that is left half way keeps its place (lib/quiz-progress.ts); the round says so when the window closes.
   const finish = useRef<(() => void) | null>(null);
   const leave = () => {
@@ -64,7 +71,7 @@ export function ReviewSession({ session, today, onClose, onRetry }: Props) {
             onRetry={onRetry && ((ids) => onRetry(session, ids))}
           />
         ) : (
-          <SessionBody key={session.id} session={session} today={today} onClose={leave} finishRef={finish} />
+          <SessionBody key={session.id} session={session} today={today} onClose={leave} finishRef={finish} onRestart={(cards, part) => onRestart(session, cards, part)} onReset={onReset} />
         ))}
     </Dialog>
   );
@@ -85,9 +92,16 @@ type Run = {
   graded: Record<number, Grade>;
 };
 
-const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
+type BodyProps = {
+  session: Session;
+  today: number;
+  onClose: () => void;
+  finishRef: MutableRefObject<(() => void) | null>;
+  onRestart: (cards: QueueEntry[], part: boolean) => void;
+  onReset: (deckId: string) => void;
+};
 
-function SessionBody({ session, today, onClose, finishRef }: { session: Session; today: number; onClose: () => void; finishRef: MutableRefObject<(() => void) | null> }) {
+function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }: BodyProps) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
   const notify = useUi((s) => s.notify);
@@ -151,7 +165,13 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null, picks: [] });
   /** Previous or next card, graded or not (the end of the queue is the result screen). */
   const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null, picks: [] }));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const cards = roundCards(run.queue);
+  const unsure = unsureCards(run.queue, run.graded);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // a menu or a dialog opened from here is a portal: React sends its keys up to this handler too, and none of them is for the card
+    if (menuOpen || resetting || !e.currentTarget.contains(e.target as Node)) return;
     if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT" || ignoreRepeat(e)) return;
     if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
@@ -204,6 +224,17 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
             <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
           </div>
           <span className="flex shrink-0 items-center gap-2">
+            {!done && (
+              <RestartMenu
+                total={cards.length}
+                unsure={unsure.length}
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                onAgain={() => onRestart(cards, false)}
+                onUnsure={() => onRestart(unsure, true)}
+                onReset={flash ? () => setResetting(true) : undefined}
+              />
+            )}
             <ExpandButton expanded={expanded} onToggle={toggleExpanded} />
             <DialogCloseButton className="size-11" />
           </span>
@@ -356,6 +387,14 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
           </Button>
         </footer>
       )}
+      <ResetDeckDialog
+        deck={resetting ? (decks.find((d) => d.id === flash?.deckId) ?? null) : null}
+        onCancel={() => setResetting(false)}
+        onConfirm={(d) => {
+          setResetting(false);
+          onReset(d.id);
+        }}
+      />
     </DialogContent>
   );
 }

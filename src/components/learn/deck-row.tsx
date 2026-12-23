@@ -2,17 +2,19 @@ import { useState, type CSSProperties } from "react";
 import { Icon } from "@/components/icon";
 import { DeckBar } from "@/components/learn/deck-bar";
 import { PauseDialog } from "@/components/learn/pause-dialog";
+import { ResetDeckDialog } from "@/components/learn/reset-deck-dialog";
 import { ShareDialog } from "@/components/share/share-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ARCHIVE_COPY } from "@/config/archive";
 import { ICONS } from "@/config/icons";
-import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY, PAUSE_COPY } from "@/config/learn";
+import { EDIT_COPY, KIND_LABEL, LEARN_COPY, MERGE_COPY, PAUSE_COPY, RESET_COPY } from "@/config/learn";
 import { SHARE_COPY } from "@/config/shares";
 import { SUBJECT_COPY } from "@/config/subjects";
 import { useCanShare } from "@/hooks/use-shares";
 import { cn } from "@/lib/utils";
 import { dueSplit, lastStudiedText, pausedOn, reviewDueIn, studyModes } from "@/lib/learn";
 import type { Deck } from "@/types/learn";
+import { clearProgress } from "@/lib/quiz-progress";
 import { archiveWithUndo } from "@/stores/archive-actions";
 import { useLearn } from "@/stores/learn-store";
 import type { Subject } from "@/types/subjects";
@@ -37,6 +39,8 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
   const [pausing, setPausing] = useState(false);
   const pauseDeck = useLearn((s) => s.pauseDeck);
   const resumeDeck = useLearn((s) => s.resumeDeck);
+  const resetDeck = useLearn((s) => s.resetDeck);
+  const [resetting, setResetting] = useState(false);
   const paused = pausedOn(deck, today);
   const split = dueSplit(deck, today);
   const total = deck.items.length;
@@ -102,6 +106,7 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
                 {PAUSE_COPY.action}
               </DropdownMenuItem>
             )}
+            {total > 0 && <DropdownMenuItem onClick={() => setResetting(true)}>{RESET_COPY.action}</DropdownMenuItem>}
             {canShare && <DropdownMenuItem onClick={() => setSharing(true)}>{SHARE_COPY.action}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => archiveWithUndo("deck", deck.id)}>{ARCHIVE_COPY.action}</DropdownMenuItem>
           </DropdownMenuContent>
@@ -116,6 +121,19 @@ export function DeckRow({ deck, today, subject, onStart, onEdit, pick }: Props) 
           onPause={(d, until) => {
             pauseDeck(d.id, until);
             setPausing(false);
+          }}
+        />
+      )}
+      {resetting && (
+        <ResetDeckDialog
+          deck={deck}
+          onCancel={() => setResetting(false)}
+          onConfirm={(d) => {
+            setResetting(false);
+            resetDeck(d.id, today);
+            // a round left half way on it would bring the old progress back
+            void clearProgress(d.id, "cards");
+            void clearProgress(d.id, "quiz");
           }}
         />
       )}

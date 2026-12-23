@@ -342,6 +342,26 @@ export const FLASH_COPY = {
   restart: "Bắt đầu lại",
   restartNote: "Điểm đã chấm cho các thẻ trước đó vẫn được giữ nguyên.",
   saved: (done: number, total: number) => `Đã lưu tiến độ: ${done}/${total} thẻ`,
+  /** The round button in the header of a round, and its three items. */
+  restartMenu: "Bắt đầu lại",
+  again: "Học lại lượt này từ đầu",
+  againHint: (n: number) => `Đủ ${n} thẻ, xáo thứ tự. Lịch ôn đã chấm được giữ nguyên.`,
+  unsure: "Chỉ học các thẻ chưa thuộc",
+  unsureHint: (n: number) => `${n} thẻ Quên hoặc Khó.`,
+  reset: "Đặt lại tiến độ cả bộ…",
+  resetHint: "Mọi thẻ trở về thẻ mới.",
+} as const;
+
+/** "Đặt lại tiến độ": from the menu of a round of flashcards and from the "⋯" menu of a deck (components/learn/reset-deck-dialog.tsx). */
+export const RESET_COPY = {
+  action: "Đặt lại tiến độ…",
+  title: "Đặt lại tiến độ cả bộ?",
+  body: (n: number, kind: DeckKind) => {
+    const item = kind === "quiz" ? "câu" : "thẻ";
+    return `Lịch ôn của ${n} ${item} sẽ bị xóa và mọi ${item} trở về ${item} mới. Nội dung ${item} và số liệu ở tab Tiến độ được giữ nguyên. Không hoàn tác được.`;
+  },
+  cancel: "Hủy",
+  confirm: "Đặt lại",
 } as const;
 
 /** "Gộp đề" (tab Bộ thẻ): pick several decks of one kind and make one new deck of them with the repeated questions left out (lib/deck-merge.ts). */
