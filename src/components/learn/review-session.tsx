@@ -254,6 +254,8 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
     if (gradedToday(item, today) && item.ivl >= 1) return FLASH_COPY.keep;
     return intervalText(scheduleAfter(item, g, today).dueDay - today);
   };
+  // forgotten today: any grade that remembers it brings it back tomorrow, so the three say the same
+  const forgotToday = Boolean(item && gradedToday(item, today) && item.ivl === 0);
   const standing = roundStanding(run.queue, run.graded);
   const summary = done ? summarizeRound(run.queue, run.graded) : null;
   const endCard = (e: QueueEntry) => {
@@ -262,7 +264,7 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
   };
   const undoButton = undo && (
     <button type="button" className="lr-ghost ml-auto" aria-keyshortcuts="Z" onClick={undoLast}>
-      {FLASH_COPY.undo} <span className="compact:hidden">{FLASH_COPY.undoKey}</span>
+      <span aria-hidden="true">↶</span> {FLASH_COPY.undo} <span className="compact:hidden">{FLASH_COPY.undoKey}</span>
     </button>
   );
 
@@ -336,7 +338,6 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
                   <span className={cn("leading-snug font-bold whitespace-pre-line compact:text-[22px]", expanded ? "text-[32px]" : "text-[26px]")}>{item.q}</span>
                 </span>
                 <span aria-hidden={!run.flipped} className="absolute inset-0 flex flex-col gap-3 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto rounded-[20px] border border-card-line bg-card p-[26px] [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                  <span className="line-clamp-3 shrink-0 text-sm leading-normal whitespace-pre-line text-muted">{item.q}</span>
                   <span className="text-xs font-bold tracking-[0.04em] text-muted">ĐÁP ÁN</span>
                   <span className={cn("leading-normal whitespace-pre-line compact:text-[19px]", expanded ? "text-[24px]" : "text-[22px]")}>{item.a}</span>
                   {item.ex && <span className="text-[13px] leading-normal whitespace-pre-line text-muted">{item.ex}</span>}
@@ -371,35 +372,32 @@ function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }:
               </button>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <div className="lr-grade-area">
-                {run.graded[run.pos] !== undefined ? (
-                  <p className="m-0 text-center text-sm font-bold text-muted">{FLASH_COPY.graded(GRADES.find((g) => g.grade === run.graded[run.pos])?.label ?? "")}</p>
-                ) : run.flipped ? (
-                  <div role="group" aria-label={FLASH_COPY.gradeGroup} className="lr-grades">
-                    {GRADES.map((g) => (
-                      <button key={g.grade} type="button" className="lr-grade" data-grade={g.grade} aria-keyshortcuts={g.key} aria-label={`${g.label}: ${g.hint}. ${when(g.grade)}`} onClick={() => pickGrade(g.grade)}>
-                        <span aria-hidden="true" className="lr-grade-key">
-                          {g.key}
-                        </span>
+            <div className="flex min-h-[64px] items-center justify-center">
+              {run.graded[run.pos] !== undefined ? (
+                <p className="m-0 text-center text-sm font-bold text-muted">{FLASH_COPY.graded(GRADES.find((g) => g.grade === run.graded[run.pos])?.label ?? "")}</p>
+              ) : run.flipped ? (
+                <div role="group" aria-label={FLASH_COPY.gradeGroup} className="grid w-full grid-cols-4 gap-2">
+                  {GRADES.map((g) => {
+                    const why = forgotToday && g.grade > 0 ? FLASH_COPY.forgotToday : "";
+                    return (
+                      <button key={g.grade} type="button" className="lr-grade" aria-keyshortcuts={g.key} aria-label={`${g.label}: ${g.hint}. ${when(g.grade)}${why && `. ${why}`}`} onClick={() => pickGrade(g.grade)}>
                         <span>{g.label}</span>
-                        <span className="lr-grade-hint">{g.hint}</span>
-                        <span className="lr-grade-when">{when(g.grade)}</span>
+                        <span className="text-xs font-medium text-muted">{when(g.grade)}</span>
+                        {/* the label of the button already says it all to a screen reader */}
+                        <span aria-hidden="true" className="lr-grade-tip">
+                          {FLASH_COPY.tip(g.hint, g.key)}
+                          {why && <span className="block font-medium text-muted">{why}</span>}
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="m-0 text-center text-[13px] text-muted">
-                    <span className="compact:hidden">{FLASH_COPY.flipHint}</span>
-                    <span className="hidden compact:inline">{FLASH_COPY.flipHintTouch}</span>
-                  </p>
-                )}
-              </div>
-              <div className="flex min-h-11 flex-wrap items-center gap-x-3">
-                <span className="text-xs text-muted compact:hidden">{FLASH_COPY.keys}</span>
-                {undoButton}
-              </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="m-0 text-center text-[13px] text-muted">{FLASH_COPY.flipHint}</p>
+              )}
             </div>
+            {/* only once there is something to take back, so a round starts with nothing under the grades */}
+            {undoButton && <div className="-mt-2 flex">{undoButton}</div>}
           </>
         )}
 

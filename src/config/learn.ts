@@ -350,15 +350,16 @@ export const FLASH_COPY = {
   unsureHint: (n: number) => `${n} thẻ Quên hoặc Khó.`,
   reset: "Đặt lại tiến độ cả bộ…",
   resetHint: "Mọi thẻ trở về thẻ mới.",
-  /** The grades: what the group is called, what stands under a grade, and the quiet line with the keys. */
+  /** The grades: what the group is called, what stands under a grade, and the bubble shown over one (what it means and its key). */
   gradeGroup: "Bạn nhớ được mức nào",
   graded: (label: string) => `Đã chấm: ${label}`,
   laterInRound: "Cuối lượt này",
   keep: "Giữ lịch",
-  flipHint: "Bấm vào thẻ hoặc nhấn Space để lật, rồi chấm mức nhớ.",
-  flipHintTouch: "Bấm vào thẻ để lật, rồi chấm mức nhớ.",
-  keys: "1–4 chấm · Space lật · ← → chuyển thẻ",
-  undo: "Hoàn tác",
+  tip: (hint: string, key: string) => `${hint} · phím ${key}`,
+  /** Why Khó, Nhớ and Dễ all say the same day for a card forgotten today. */
+  forgotToday: "Thẻ đã quên hôm nay nên sẽ ôn lại ngày mai.",
+  flipHint: "Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.",
+  undo: "Hoàn tác lần chấm trước",
   undoKey: "(Z)",
   /** The header of a round, and its end. */
   place: (at: number, total: number, remembered: number, forgotten: number) => `Thẻ ${at}/${total} · ${remembered} nhớ · ${forgotten} quên`,

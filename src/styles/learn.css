@@ -593,99 +593,67 @@
 }
 
 /* ---------- the review session ---------- */
-/* the four grades: "Quên" stands a little apart (the other three all mean remembered), "Nhớ" is the wider one */
-.lr-grade-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 86px;
-}
-.lr-grades {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 8px;
-  width: 100%;
-}
 .lr-grade {
-  --g: var(--grade-good);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 86px;
-  padding: 8px 6px;
-  border: 1px solid color-mix(in srgb, var(--g) 60%, transparent);
+  gap: 1px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid var(--card-line);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--g) 10%, transparent);
+  background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
 }
-.lr-grade[data-grade="0"] {
-  --g: var(--grade-again);
-  margin-right: 10px;
-}
-.lr-grade[data-grade="1"] {
-  --g: var(--grade-hard);
-}
-.lr-grade[data-grade="2"] {
-  border: 2px solid var(--g);
-  background: color-mix(in srgb, var(--g) 16%, transparent);
-}
-.lr-grade[data-grade="3"] {
-  --g: var(--grade-easy);
-}
 .lr-grade:hover {
-  background: color-mix(in srgb, var(--g) 22%, transparent);
+  background: var(--hover);
 }
-.lr-grade:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.lr-grade-key {
+/* the bubble over a grade, on the pointer and on the keyboard focus; the first and the last keep inside the window */
+.lr-grade-tip {
   position: absolute;
-  top: 5px;
-  right: 9px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.lr-grade-hint {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.lr-grade-when {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: 210px;
+  padding: 7px 11px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--menu);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
   font-size: 12px;
   font-weight: 700;
-  color: var(--g);
-  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.12s ease;
 }
-@media (max-width: 760px) {
-  .lr-grade-area,
-  .lr-grade {
-    min-height: 60px;
-  }
-  .lr-grades {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .lr-grade {
-    padding: 6px 2px;
-    text-wrap: balance;
-  }
-  .lr-grade[data-grade="0"] {
-    margin-right: 4px;
-  }
-  .lr-grade-key,
-  .lr-grade-hint {
-    display: none;
+.lr-grade:first-child .lr-grade-tip {
+  left: 0;
+  transform: none;
+}
+.lr-grade:last-child .lr-grade-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.lr-grade:focus-visible .lr-grade-tip {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) {
+  .lr-grade:hover .lr-grade-tip {
+    opacity: 1;
+    visibility: visible;
   }
 }
 /* the four counts at the end of a round, in the colour of their grade */
@@ -772,7 +740,8 @@
   .lr-row::before,
   .lr-ghost,
   .lr-bar--stack,
-  .lr-bar--stack > span {
+  .lr-bar--stack > span,
+  .lr-grade-tip {
     transition: none;
   }
 }
