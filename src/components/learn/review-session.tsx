@@ -136,7 +136,8 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
     if (!entry) return current;
-    const right = g >= 2;
+    // "Khó" is a remembered answer (the bar of the deck counts it so)
+    const right = g >= 1;
     grade(entry.deckId, entry.itemId, g, right, today);
     const again = g === 0 && !current.again.includes(keyOf(entry));
     return {

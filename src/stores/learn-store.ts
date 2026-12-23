@@ -4,7 +4,7 @@ import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
 import { STREAK_LEARN_KEY } from "@/config/streak";
 import { databaseOn } from "@/lib/db-flag";
-import { addReview, gradeItem, isNew, learnDay, restartPass, spreadOverdue } from "@/lib/learn";
+import { addReview, gradedToday, gradeItem, isNew, learnDay, restartPass, spreadOverdue } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
 import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
@@ -25,7 +25,7 @@ type LearnActions = {
   seedIfNeeded: () => void;
   /** The server's decks, documents and review numbers become this browser's, and from now on changes are sent to the server too. */
   replaceFromServer: (data: { decks: Deck[]; docs: LearnDoc[]; log: ReviewLog }, userId: string) => void;
-  /** Grades one item on `today`: new interval and due day, the log, and "last studied" of its deck. `right` = remembered. */
+  /** Grades one item on `today`: new interval and due day, the log (only for the first answer of the item that day), and "last studied" of its deck. `right` = remembered. */
   grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
   /** "Bắt đầu lại": a new pass through the deck, so the bar of its row starts from nothing again. The schedule of its items is kept. */
   restartResults: (deckId: string) => void;
@@ -77,22 +77,18 @@ export const useLearn = create<LearnState & LearnActions>()(
       replaceFromServer: ({ decks, docs, log }, userId) => set({ decks, docs, log, syncedFor: userId, remote: true, seeded: true }),
 
       grade: (deckId, itemId, grade, right, today) => {
-        let graded = false;
-        set((s) => {
-          const deck = s.decks.find((d) => d.id === deckId);
-          if (!deck?.items.some((i) => i.id === itemId)) return s;
-          graded = true;
-          return {
-            decks: s.decks.map((d) =>
-              d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d,
-            ),
-            log: addReview(s.log, today, deck.subjectId, right, isNew(deck.items.find((i) => i.id === itemId)!)),
-          };
-        });
+        const deck = get().decks.find((d) => d.id === deckId);
+        const item = deck?.items.find((i) => i.id === itemId);
+        if (!deck || !item) return;
+        // only the first answer of an item in a day is counted: a second round would otherwise inflate Tiến độ and use up the limits of the day
+        const counted = !gradedToday(item, today);
+        set((s) => ({
+          decks: s.decks.map((d) => (d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d)),
+          log: counted ? addReview(s.log, today, deck.subjectId, right, isNew(item)) : s.log,
+        }));
         // Studying counts for the streak like finishing a task or a habit: the first answer of the day (a flashcard or a quiz question: both go through here) lifts it.
-        if (graded) useStreak.getState().recordTaskDone(STREAK_LEARN_KEY);
+        useStreak.getState().recordTaskDone(STREAK_LEARN_KEY);
       },
-
       restartResults: (deckId) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: restartPass(d.items) } : d)) })),
       spreadOverdue: (deckId, today) => {
         const deck = get().decks.find((d) => d.id === deckId);

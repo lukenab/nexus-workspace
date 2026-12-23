@@ -24,6 +24,7 @@ import {
   overdueCount,
   spreadOverdue,
   neglected,
+  gradedToday,
   gradeItem,
   intervalText,
   learnDay,
@@ -37,7 +38,7 @@ import {
   weekTotals,
   weekdayLabel,
 } from "@/lib/learn";
-import type { Deck, LearnItem, ReviewLog } from "@/types/learn";
+import type { Deck, Grade, LearnItem, ReviewLog } from "@/types/learn";
 import type { Subject } from "@/types/subjects";
 
 const TODAY = learnDay(new Date(2026, 10, 25)); // Wednesday 25 Nov 2026
@@ -460,5 +461,36 @@ describe("items left long overdue (overdueCount, spreadOverdue, neglected)", () 
     const paused = left("p", 50, 30, 0, { paused: true });
     expect(neglected([a, b, c, small, paused], TODAY).map((o) => [o.deck.id, o.late])).toEqual([["b", 40], ["a", 25]]);
     expect(neglected([small], TODAY)).toEqual([]);
+  });
+});
+
+describe("a card moves forward at most once a day", () => {
+  const fresh = () => item({ ivl: 0 });
+  const answer = (grades: Grade[], start = fresh()) => grades.reduce((i, g) => gradeItem(i, g, TODAY), start);
+  it.each([
+    { name: "Nhớ, Nhớ, Nhớ", grades: [2, 2, 2] as Grade[], days: 2, ease: 2.5 },
+    { name: "Quên, then Dễ", grades: [0, 3] as Grade[], days: 1, ease: 2.3 },
+    { name: "Quên, Quên, Nhớ", grades: [0, 0, 2] as Grade[], days: 1, ease: 2.3 },
+    { name: "Nhớ, Quên, Nhớ", grades: [2, 0, 2] as Grade[], days: 1, ease: 2.3 },
+  ])("$name on one day", ({ grades, days, ease }) => {
+    const out = answer(grades);
+    expect(out.ivl).toBe(days);
+    expect(out.dueDay).toBe(TODAY + days);
+    expect(out.ease).toBeCloseTo(ease);
+  });
+  it("goes on as before on later days: Nhớ on day 0, 2 and 7", () => {
+    const a = gradeItem(fresh(), 2, TODAY);
+    const b = gradeItem(a, 2, TODAY + 2);
+    const c = gradeItem(b, 2, TODAY + 7);
+    expect([a.ivl, b.ivl, c.ivl]).toEqual([2, 5, 13]);
+  });
+  it("Quên on one day and Nhớ on the next is 2 days", () => {
+    expect(gradeItem(gradeItem(fresh(), 0, TODAY), 2, TODAY + 1)).toMatchObject({ ivl: 2, dueDay: TODAY + 3 });
+  });
+  it("knows whether an item was answered today: never for a new one", () => {
+    expect(gradedToday(fresh(), TODAY)).toBe(false);
+    expect(gradedToday(gradeItem(fresh(), 2, TODAY), TODAY)).toBe(true);
+    expect(gradedToday(gradeItem(fresh(), 0, TODAY), TODAY)).toBe(true);
+    expect(gradedToday(gradeItem(fresh(), 2, TODAY), TODAY + 1)).toBe(false);
   });
 });
