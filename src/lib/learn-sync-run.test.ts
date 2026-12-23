@@ -268,17 +268,53 @@ describe("sending changes", () => {
     expect(api.setItemRemote).toHaveBeenCalledTimes(2);
   });
   it("sends the numbers of a day once for a burst of answers, and a further answer later as the new total", async () => {
-    await connected([serverDeck("a")]);
+    const third = { id: "a-3", q: "q3", a: "a3", ease: 2.5, ivl: 0, dueDate: dayToDate(TODAY) };
+    await connected([serverDeck("a", { items: [...serverDeck("a").items, third] })]);
     useLearn.getState().grade("a", "a-1", 2, true, TODAY);
     useLearn.getState().grade("a", "a-2", 0, false, TODAY);
     await advance(700);
     expect(api.putTallyRemote).toHaveBeenCalledTimes(1);
     expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 2, right: 1, fresh: 2 });
-    useLearn.getState().grade("a", "a-1", 3, true, TODAY);
+    useLearn.getState().grade("a", "a-3", 3, true, TODAY);
     await advance(700);
-    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 3, right: 2, fresh: 2 });
+    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 3, right: 2, fresh: 3 });
     // "last studied" moved only the first time (within five minutes it is not worth a request)
     expect(api.patchDeckRemote).toHaveBeenCalledTimes(1);
+  });
+  it("counts only the first answer of a card in a day, and keeps its place when it is remembered again", async () => {
+    await connected([serverDeck("a")]);
+    useLearn.getState().grade("a", "a-1", 2, true, TODAY);
+    await advance(700);
+    useLearn.getState().grade("a", "a-1", 2, true, TODAY);
+    await advance(700);
+    expect(api.putTallyRemote).toHaveBeenCalledTimes(1);
+    expect(api.setItemRemote).toHaveBeenCalledTimes(1);
+    expect(useLearn.getState().decks[0].items[0]).toMatchObject({ ivl: 2, dueDay: TODAY + 2 });
+    expect(useLearn.getState().log[String(TODAY)][""]).toEqual({ n: 1, right: 1, fresh: 1 });
+  });
+  it("sends an answer that was taken back: the card as it was, and zero for the numbers of the day", async () => {
+    await connected([serverDeck("a")]);
+    const undo = useLearn.getState().grade("a", "a-1", 2, true, TODAY)!;
+    await advance(700);
+    useLearn.getState().ungrade(undo);
+    await advance(700);
+    expect(api.setItemRemote).toHaveBeenLastCalledWith("a", "a-1", { ease: 2.5, ivl: 0, dueDate: dayToDate(TODAY), res: 0 });
+    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 0, right: 0 });
+    expect(hasUnsyncedLearn()).toBe(false);
+  });
+  it("sends a reset deck to the server as one change of the pass and one request for the schedules", async () => {
+    const studied = (i: number) => ({ id: `a-${i}`, q: `q${i}`, a: "x", ease: 2.6, ivl: 5, dueDate: dayToDate(TODAY + 5), res: 1 as const });
+    await connected([serverDeck("a", { items: Array.from({ length: 12 }, (_, i) => studied(i)) })]);
+    useLearn.getState().resetDeck("a", TODAY);
+    await advance(700);
+    expect(api.setItemStatesRemote).toHaveBeenCalledTimes(1);
+    const [, sent] = api.setItemStatesRemote.mock.calls[0];
+    expect(sent).toHaveLength(12);
+    expect(sent[0]).toMatchObject({ ease: 2.5, ivl: 0, dueDate: dayToDate(TODAY), res: 0 });
+    expect(api.putTallyRemote).not.toHaveBeenCalled();
+    await advance(5000);
+    expect(api.setItemStatesRemote).toHaveBeenCalledTimes(1);
+    expect(hasUnsyncedLearn()).toBe(false);
   });
   it("puts a deck away and brings it back through the Lưu trữ calls, keeping its items", async () => {
     await connected([serverDeck("a")]);

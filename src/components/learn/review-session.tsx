@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { QuestionCard } from "@/components/learn/question-picture";
 import { QuizBody } from "@/components/learn/quiz-session";
+import { ResetDeckDialog } from "@/components/learn/reset-deck-dialog";
+import { RestartMenu } from "@/components/learn/restart-menu";
 import { Icon } from "@/components/icon";
+import { FlashEnd, FlashEndActions } from "@/components/learn/flash-end";
 import { ExpandButton, ignoreRepeat, sessionPad, sessionWindow, useExpanded } from "@/components/learn/session-frame";
 import { Button } from "@/components/ui/button";
 import { ICONS } from "@/config/icons";
@@ -11,13 +14,14 @@ import { Dialog, DialogCloseButton, DialogContent, DialogTitle } from "@/compone
 import { FLASH_COPY, GRADES, LEARN_COPY } from "@/config/learn";
 import { MULTI_COPY } from "@/config/quiz-multi";
 import { useItemImageUrls } from "@/hooks/use-item-images";
-import { intervalText, nextInterval, type Choice, type QueueEntry } from "@/lib/learn";
+import { gradedToday, intervalText, scheduleAfter, type Choice, type QueueEntry } from "@/lib/learn";
 import type { QuizOptions, QuizScope } from "@/lib/quiz-options";
 import { optionState, slotRight, type QuizMode, type QuizRun } from "@/lib/quiz-run";
+import { cardKey as keyOf, roundCards, roundStanding, summarizeRound, takeBack, unsureCards } from "@/lib/flash-round";
 import { packFlash, type FlashRun } from "@/lib/flash-save";
 import { clearProgress, flushProgress, saveProgress } from "@/lib/quiz-progress";
 import { cn } from "@/lib/utils";
-import { useLearn } from "@/stores/learn-store";
+import { useLearn, type GradeUndo } from "@/stores/learn-store";
 import { useUi } from "@/stores/ui-store";
 import type { Grade } from "@/types/learn";
 
@@ -39,12 +43,16 @@ type Props = {
   onClose: () => void;
   /** "Ôn lại các câu sai" at the end of a round of multiple choice: a new round with only these cards. */
   onRetry?: (session: Session, itemIds: string[]) => void;
+  /** A new round of flashcards with these cards of this one; `part`: only some of them, so the bar of the deck is left alone. */
+  onRestart: (session: Session, cards: QueueEntry[], part: boolean) => void;
+  /** "Đặt lại tiến độ cả bộ" was confirmed in a round on one deck. */
+  onReset: (deckId: string) => void;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** The window to go through items: flip a card and say how well you remembered, or answer a quiz. */
-export function ReviewSession({ session, today, onClose, onRetry }: Props) {
+export function ReviewSession({ session, today, onClose, onRetry, onRestart, onReset }: Props) {
   // A round of multiple choice that is left half way keeps its place (lib/quiz-progress.ts); the round says so when the window closes.
   const finish = useRef<(() => void) | null>(null);
   const leave = () => {
@@ -64,7 +72,7 @@ export function ReviewSession({ session, today, onClose, onRetry }: Props) {
             onRetry={onRetry && ((ids) => onRetry(session, ids))}
           />
         ) : (
-          <SessionBody key={session.id} session={session} today={today} onClose={leave} finishRef={finish} />
+          <SessionBody key={session.id} session={session} today={today} onClose={leave} finishRef={finish} onRestart={(cards, part) => onRestart(session, cards, part)} onReset={onReset} />
         ))}
     </Dialog>
   );
@@ -85,11 +93,19 @@ type Run = {
   graded: Record<number, Grade>;
 };
 
-const keyOf = (e: QueueEntry) => `${e.deckId}/${e.itemId}`;
+type BodyProps = {
+  session: Session;
+  today: number;
+  onClose: () => void;
+  finishRef: MutableRefObject<(() => void) | null>;
+  onRestart: (cards: QueueEntry[], part: boolean) => void;
+  onReset: (deckId: string) => void;
+};
 
-function SessionBody({ session, today, onClose, finishRef }: { session: Session; today: number; onClose: () => void; finishRef: MutableRefObject<(() => void) | null> }) {
+function SessionBody({ session, today, onClose, finishRef, onRestart, onReset }: BodyProps) {
   const decks = useLearn((s) => s.decks);
   const grade = useLearn((s) => s.grade);
+  const ungrade = useLearn((s) => s.ungrade);
   const notify = useUi((s) => s.notify);
   const [expanded, toggleExpanded] = useExpanded();
   const resume = session.flash?.resume;
@@ -99,10 +115,18 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const flash = session.flash;
   const ended = run.pos >= run.queue.length;
   const started = run.pos > 0 || Object.keys(run.graded).length > 0;
+  const wrote = useRef(false);
   useEffect(() => {
     if (!flash) return;
     if (ended) void clearProgress(flash.deckId, "cards");
-    else if (started) saveProgress(packFlash(run, { deckId: flash.deckId, title: session.title, review: flash.review }));
+    else if (started) {
+      wrote.current = true;
+      saveProgress(packFlash(run, { deckId: flash.deckId, title: session.title, review: flash.review }));
+    } else if (wrote.current) {
+      // back where the round began (the only grade taken back): what was written down would bring that grade back
+      wrote.current = false;
+      void clearProgress(flash.deckId, "cards");
+    }
   }, [run, ended, started, flash, session.title]);
   const latest = useRef({ ended, started, pos: run.pos, total: run.queue.length });
   useEffect(() => {
@@ -121,7 +145,6 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
     };
   }, [flash, finishRef, notify]);
 
-  const total = session.queue.length;
   const done = run.pos >= run.queue.length;
   const entry = done ? null : run.queue[run.pos];
   const deck = entry ? decks.find((d) => d.id === entry.deckId) : undefined;
@@ -133,12 +156,29 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const imageIds = useMemo(() => session.queue.flatMap((e) => { const img = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId)?.img; return img && !session.choices?.[keyOf(e)] ? [img] : []; }), [decks, session.queue, session.choices]);
   const imageUrls = useItemImageUrls(imageIds);
 
+  // the last grade of a card in this window, kept to take it back once ("Hoàn tác"); a question of multiple choice cannot be taken back
+  const [undo, setUndo] = useState<{ place: number; putBack: boolean; remembered: boolean; was: GradeUndo } | null>(null);
+  const [undone, setUndone] = useState(0);
+  const card = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (undone) card.current?.focus({ preventScroll: true });
+  }, [undone]);
+  const undoLast = () => {
+    if (!undo) return;
+    ungrade(undo.was);
+    setRun({ ...takeBack(run, undo), flipped: true, picked: null, picks: [] });
+    setUndo(null);
+    setUndone((n) => n + 1);
+  };
+
   /** Saves the grade, puts a forgotten item back once, and counts it. */
   const record = (g: Grade, current: Run): Run => {
     if (!entry) return current;
-    const right = g >= 2;
-    grade(entry.deckId, entry.itemId, g, right, today);
+    // "Khó" is a remembered answer (the bar of the deck counts it so)
+    const right = g >= 1;
+    const was = grade(entry.deckId, entry.itemId, g, right, today);
     const again = g === 0 && !current.again.includes(keyOf(entry));
+    setUndo(was && !item?.opts ? { place: current.pos, putBack: again, remembered: right, was } : null);
     return {
       ...current,
       right: current.right + (right ? 1 : 0),
@@ -150,8 +190,26 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   const advance = (current: Run): Run => ({ ...current, pos: current.pos + 1, flipped: false, picked: null, picks: [] });
   /** Previous or next card, graded or not (the end of the queue is the result screen). */
   const go = (delta: number) => setRun((r) => ({ ...r, pos: Math.max(0, Math.min(r.queue.length, r.pos + delta)), flipped: false, picked: null, picks: [] }));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const cards = roundCards(run.queue);
+  const unsure = unsureCards(run.queue, run.graded);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (done || isQuiz || (e.target as HTMLElement).tagName === "INPUT" || ignoreRepeat(e)) return;
+    // a menu or a dialog opened from here is a portal: React sends its keys up to this handler too, and none of them is for the card
+    if (menuOpen || resetting || !e.currentTarget.contains(e.target as Node)) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.key.toLowerCase() === "z") {
+      if (!e.repeat) undoLast();
+      return;
+    }
+    if (done) return;
+    const byKey = GRADES.find((g) => g.key === e.key);
+    if (byKey) {
+      // only a card that is turned over and not graded yet
+      if (!e.repeat && item && !isQuiz && run.flipped && run.graded[run.pos] === undefined) pickGrade(byKey.grade);
+      return;
+    }
+    if (isQuiz || ignoreRepeat(e)) return;
     if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
   };
@@ -189,6 +247,26 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
   }, [answered, run.pos]);
   const wasRight = item !== undefined && slotRight({ ans: item.ans ?? -1, multi: item.multi, picked: run.picked, picks });
   const lastQuestion = run.pos + 1 >= run.queue.length;
+  /** What stands under a grade: when the card really comes back after it. */
+  const when = (g: Grade): string => {
+    if (!item || !entry) return "";
+    if (g === 0) return run.again.includes(keyOf(entry)) ? intervalText(0) : FLASH_COPY.laterInRound;
+    if (gradedToday(item, today) && item.ivl >= 1) return FLASH_COPY.keep;
+    return intervalText(scheduleAfter(item, g, today).dueDay - today);
+  };
+  // forgotten today: any grade that remembers it brings it back tomorrow, so the three say the same
+  const forgotToday = Boolean(item && gradedToday(item, today) && item.ivl === 0);
+  const standing = roundStanding(run.queue, run.graded);
+  const summary = done ? summarizeRound(run.queue, run.graded) : null;
+  const endCard = (e: QueueEntry) => {
+    const found = decks.find((d) => d.id === e.deckId)?.items.find((i) => i.id === e.itemId);
+    return found ? { q: found.q, days: found.dueDay - today } : null;
+  };
+  const undoButton = undo && (
+    <button type="button" className="lr-ghost ml-auto" aria-keyshortcuts="Z" onClick={undoLast}>
+      <span aria-hidden="true">↶</span> {FLASH_COPY.undo} <span className="compact:hidden">{FLASH_COPY.undoKey}</span>
+    </button>
+  );
 
   return (
     <DialogContent
@@ -200,35 +278,45 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <DialogTitle className="m-0 truncate text-base font-extrabold">{session.title}</DialogTitle>
-            <div className="text-[13px] text-muted tabular-nums">{done ? `${total}/${total}` : `${Math.min(run.pos + 1, run.queue.length)}/${run.queue.length}`}</div>
+            <div className="text-[13px] text-muted tabular-nums">{done ? LEARN_COPY.sessionDone : FLASH_COPY.place(run.pos + 1, run.queue.length, standing.remembered, standing.forgotten)}</div>
           </div>
           <span className="flex shrink-0 items-center gap-2">
+            {!done && (
+              <RestartMenu
+                total={cards.length}
+                unsure={unsure.length}
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                onAgain={() => onRestart(cards, false)}
+                onUnsure={() => onRestart(unsure, true)}
+                onReset={flash ? () => setResetting(true) : undefined}
+              />
+            )}
             <ExpandButton expanded={expanded} onToggle={toggleExpanded} />
             <DialogCloseButton className="size-11" />
           </span>
         </div>
+        {/* two parts over the different cards of the round: remembered, then forgotten, by the latest grade of each */}
         <div
           role="progressbar"
-          aria-label="Tiến độ phiên học"
+          aria-label={FLASH_COPY.barLabel}
           aria-valuemin={0}
-          aria-valuemax={run.queue.length}
-          aria-valuenow={Math.min(run.pos, run.queue.length)}
-          className="h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
+          aria-valuemax={standing.total}
+          aria-valuenow={standing.remembered + standing.forgotten}
+          aria-valuetext={FLASH_COPY.barText(standing.remembered, standing.forgotten, standing.total)}
+          className="flex h-1.5 shrink-0 overflow-hidden rounded-[3px] bg-track"
         >
-          <div className="h-full rounded-[3px] bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(Math.min(run.pos, run.queue.length) / Math.max(1, run.queue.length)) * 100}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(standing.remembered / Math.max(1, standing.total)) * 100}%` }} />
+          <div className="h-full bg-danger transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(standing.forgotten / Math.max(1, standing.total)) * 100}%` }} />
         </div>
       </header>
 
       <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-y border-card-line py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sessionPad(expanded))}>
-        {done && (
-          <div className="my-auto flex flex-col items-center gap-2.5 pb-1 text-center">
-            <Icon d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l3 3 5-6" size={52} strokeWidth={1.6} className="text-accent" />
-            <div className="text-[22px] font-extrabold">{LEARN_COPY.sessionDone}</div>
-            <p className="m-0 text-sm text-muted">{LEARN_COPY.sessionDoneSub(total, run.right)}</p>
-            <Button variant="primary" className="mt-1.5 min-h-12 px-7 text-[15px]" autoFocus onClick={onClose}>
-              Xong
-            </Button>
-          </div>
+        {summary && (
+          <>
+            <FlashEnd summary={summary} card={endCard} />
+            <div className="flex">{undoButton}</div>
+          </>
         )}
 
         {!done && item && !isQuiz && (
@@ -237,6 +325,7 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
             <div className="flex min-h-[210px] flex-1 [perspective:1400px]">
               <button
                 key={run.pos}
+                ref={card}
                 type="button"
                 autoFocus
                 data-flipped={run.flipped}
@@ -285,20 +374,30 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
 
             <div className="flex min-h-[64px] items-center justify-center">
               {run.graded[run.pos] !== undefined ? (
-                <p className="m-0 text-center text-sm font-bold text-muted">Đã chấm: {GRADES.find((g) => g.grade === run.graded[run.pos])?.label}</p>
+                <p className="m-0 text-center text-sm font-bold text-muted">{FLASH_COPY.graded(GRADES.find((g) => g.grade === run.graded[run.pos])?.label ?? "")}</p>
               ) : run.flipped ? (
-                <div role="group" aria-label="Bạn nhớ được mức nào" className="grid w-full grid-cols-4 gap-2">
-                  {GRADES.map((g) => (
-                    <button key={g.grade} type="button" className="lr-grade" onClick={() => pickGrade(g.grade)}>
-                      <span>{g.label}</span>
-                      <span className="text-xs font-medium text-muted">{intervalText(nextInterval(item, g.grade))}</span>
-                    </button>
-                  ))}
+                <div role="group" aria-label={FLASH_COPY.gradeGroup} className="grid w-full grid-cols-4 gap-2">
+                  {GRADES.map((g) => {
+                    const why = forgotToday && g.grade > 0 ? FLASH_COPY.forgotToday : "";
+                    return (
+                      <button key={g.grade} type="button" className="lr-grade" aria-keyshortcuts={g.key} aria-label={`${g.label}: ${g.hint}. ${when(g.grade)}${why && `. ${why}`}`} onClick={() => pickGrade(g.grade)}>
+                        <span>{g.label}</span>
+                        <span className="text-xs font-medium text-muted">{when(g.grade)}</span>
+                        {/* the label of the button already says it all to a screen reader */}
+                        <span aria-hidden="true" className="lr-grade-tip">
+                          {FLASH_COPY.tip(g.hint, g.key)}
+                          {why && <span className="block font-medium text-muted">{why}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
-                <p className="m-0 text-center text-[13px] text-muted">Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.</p>
+                <p className="m-0 text-center text-[13px] text-muted">{FLASH_COPY.flipHint}</p>
               )}
             </div>
+            {/* only once there is something to take back, so a round starts with nothing under the grades */}
+            {undoButton && <div className="-mt-2 flex">{undoButton}</div>}
           </>
         )}
 
@@ -348,6 +447,12 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
         )}
       </div>
 
+      {summary && (
+        <footer className={cn("flex flex-wrap items-center gap-2 py-3", sessionPad(expanded))}>
+          <FlashEndActions weak={summary.weak.length} onWeak={() => onRestart(summary.weak, true)} onAgain={() => onRestart(cards, false)} onClose={onClose} />
+        </footer>
+      )}
+
       {!done && item && isQuiz && (
         <footer className={cn("flex items-center justify-end gap-2 py-3", sessionPad(expanded))}>
           <Button ref={nextRef} variant="primary" className="min-h-12 min-w-[132px] px-6 text-[15px]" disabled={!answered} onClick={() => setRun(advance(run))}>
@@ -355,6 +460,14 @@ function SessionBody({ session, today, onClose, finishRef }: { session: Session;
           </Button>
         </footer>
       )}
+      <ResetDeckDialog
+        deck={resetting ? (decks.find((d) => d.id === flash?.deckId) ?? null) : null}
+        onCancel={() => setResetting(false)}
+        onConfirm={(d) => {
+          setResetting(false);
+          onReset(d.id);
+        }}
+      />
     </DialogContent>
   );
 }

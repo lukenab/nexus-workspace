@@ -21,11 +21,12 @@ export const MODE_COPY = {
   quizText: "Mỗi thẻ có 4 lựa chọn, gồm đáp án đúng và 3 đáp án lấy từ các thẻ khác trong bộ.",
 } as const;
 
-export const GRADES: { grade: Grade; label: string }[] = [
-  { grade: 0, label: "Quên" },
-  { grade: 1, label: "Khó" },
-  { grade: 2, label: "Nhớ" },
-  { grade: 3, label: "Dễ" },
+/** The four grades of a flashcard, in the order of their keys; "Khó", "Nhớ" and "Dễ" all mean the card was remembered. */
+export const GRADES: { grade: Grade; label: string; hint: string; key: string }[] = [
+  { grade: 0, label: "Quên", hint: "Không nhớ ra", key: "1" },
+  { grade: 1, label: "Khó", hint: "Nhớ ra, rất chật vật", key: "2" },
+  { grade: 2, label: "Nhớ", hint: "Nhớ đúng sau khi nghĩ", key: "3" },
+  { grade: 3, label: "Dễ", hint: "Bật ra ngay", key: "4" },
 ];
 
 /** Spaced repetition. */
@@ -157,7 +158,6 @@ export const LEARN_COPY = {
   removingDoc: "Đang xóa…",
   docRemoved: (name: string) => `Đã xóa ${name}`,
   sessionDone: "Xong phiên học",
-  sessionDoneSub: (seen: number, right: number) => `Đã xem ${seen} mục, nhớ đúng ${right}.`,
   right: "Chính xác.",
   wrong: "Chưa đúng.",
 } as const;
@@ -342,6 +342,50 @@ export const FLASH_COPY = {
   restart: "Bắt đầu lại",
   restartNote: "Điểm đã chấm cho các thẻ trước đó vẫn được giữ nguyên.",
   saved: (done: number, total: number) => `Đã lưu tiến độ: ${done}/${total} thẻ`,
+  /** The round button in the header of a round, and its three items. */
+  restartMenu: "Bắt đầu lại",
+  again: "Học lại lượt này từ đầu",
+  againHint: (n: number) => `Đủ ${n} thẻ, xáo thứ tự. Lịch ôn đã chấm được giữ nguyên.`,
+  unsure: "Chỉ học các thẻ chưa thuộc",
+  unsureHint: (n: number) => `${n} thẻ Quên hoặc Khó.`,
+  reset: "Đặt lại tiến độ cả bộ…",
+  resetHint: "Mọi thẻ trở về thẻ mới.",
+  /** The grades: what the group is called, what stands under a grade, and the bubble shown over one (what it means and its key). */
+  gradeGroup: "Bạn nhớ được mức nào",
+  graded: (label: string) => `Đã chấm: ${label}`,
+  laterInRound: "Cuối lượt này",
+  keep: "Giữ lịch",
+  tip: (hint: string, key: string) => `${hint} · phím ${key}`,
+  /** Why Khó, Nhớ and Dễ all say the same day for a card forgotten today. */
+  forgotToday: "Thẻ đã quên hôm nay nên sẽ ôn lại ngày mai.",
+  flipHint: "Bấm vào thẻ hoặc nhấn Space để lật. Dùng ← → để chuyển thẻ.",
+  undo: "Hoàn tác lần chấm trước",
+  undoKey: "(Z)",
+  /** The header of a round, and its end. */
+  place: (at: number, total: number, remembered: number, forgotten: number) => `Thẻ ${at}/${total} · ${remembered} nhớ · ${forgotten} quên`,
+  barLabel: "Tiến độ phiên học",
+  barText: (remembered: number, forgotten: number, total: number) => `${remembered} nhớ, ${forgotten} quên, trên ${total} thẻ`,
+  endTitle: (first: number, seen: number) => `Nhớ ngay lần đầu ${first}/${seen} thẻ`,
+  endNone: "Bạn chưa chấm thẻ nào",
+  endSkipped: (n: number) => `${n} thẻ chưa chấm`,
+  attention: "Thẻ cần chú ý",
+  more: (n: number) => `và ${n} thẻ nữa`,
+  due: (days: number) => (days <= 0 ? "ôn lại hôm nay" : days === 1 ? "ôn lại ngày mai" : `ôn lại sau ${days} ngày`),
+  weak: (n: number) => `Luyện lại ${n} thẻ yếu`,
+  fromStart: "Học lại từ đầu",
+  close: "Xong",
+} as const;
+
+/** "Đặt lại tiến độ": from the menu of a round of flashcards and from the "⋯" menu of a deck (components/learn/reset-deck-dialog.tsx). */
+export const RESET_COPY = {
+  action: "Đặt lại tiến độ…",
+  title: "Đặt lại tiến độ cả bộ?",
+  body: (n: number, kind: DeckKind) => {
+    const item = kind === "quiz" ? "câu" : "thẻ";
+    return `Lịch ôn của ${n} ${item} sẽ bị xóa và mọi ${item} trở về ${item} mới. Nội dung ${item} và số liệu ở tab Tiến độ được giữ nguyên. Không hoàn tác được.`;
+  },
+  cancel: "Hủy",
+  confirm: "Đặt lại",
 } as const;
 
 /** "Gộp đề" (tab Bộ thẻ): pick several decks of one kind and make one new deck of them with the repeated questions left out (lib/deck-merge.ts). */

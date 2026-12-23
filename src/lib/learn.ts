@@ -45,11 +45,34 @@ export function nextEase(ease: number, grade: Grade): number {
   return ease;
 }
 
-/** The item after being graded on `today`: its schedule moves, and the pass records it as done: right (any answer but "Quên") or wrong. */
-export function gradeItem(item: LearnItem, grade: Grade, today: number): LearnItem {
+/**
+ * Was this item already answered today? No field is needed: the day of the last answer is `dueDay - ivl`. `spreadOverdue` moves only `dueDay`, so a spread
+ * item can by coincidence look answered today: it then keeps its date or comes back tomorrow, which is harmless.
+ */
+export const gradedToday = (item: LearnItem, today: number): boolean => !isNew(item) && item.dueDay - item.ivl === today;
+
+/**
+ * Where an item goes after an answer on `today`. It moves forward at most once a day, so answering it again in the same day (a second round) does not stretch
+ * the interval: remembered today and remembered again changes nothing (practice); remembered today and then "Quên" counts as forgotten; forgotten today and
+ * then remembered comes back tomorrow, and the ease has already dropped once.
+ */
+export function scheduleAfter(item: LearnItem, grade: Grade, today: number): { ease: number; ivl: number; dueDay: number } {
+  if (gradedToday(item, today)) {
+    const keep = { ease: item.ease, ivl: item.ivl, dueDay: item.dueDay };
+    if (item.ivl === 0) return grade === 0 ? keep : { ease: item.ease, ivl: 1, dueDay: today + 1 };
+    if (grade !== 0) return keep;
+  }
   const ivl = nextInterval(item, grade);
-  return { ...item, ivl, ease: nextEase(item.ease, grade), dueDay: today + ivl, res: grade === 0 ? 2 : 1 };
+  return { ease: nextEase(item.ease, grade), ivl, dueDay: today + ivl };
 }
+
+/** The item after being graded on `today`: its schedule moves (`scheduleAfter`), and the pass records it as done: right (any answer but "Quên") or wrong. */
+export function gradeItem(item: LearnItem, grade: Grade, today: number): LearnItem {
+  return { ...item, ...scheduleAfter(item, grade, today), res: grade === 0 ? 2 : 1 };
+}
+
+/** "Đặt lại tiến độ": every item is a new item again (due today, never answered). What is written on it is not touched. */
+export const resetItems = (items: LearnItem[], today: number): LearnItem[] => items.map((i) => ({ ...i, ivl: 0, ease: START_EASE, dueDay: today, res: 0 }));
 
 /** A new pass through a deck ("Bắt đầu lại"): every item is "not done yet" for the bar. The schedule of the items is not touched. */
 export const restartPass = (items: LearnItem[]): LearnItem[] => items.map((i) => (i.res === 0 ? i : { ...i, res: 0 }));
@@ -232,6 +255,19 @@ export function addReview(log: ReviewLog, day: number, subjectId: string | null,
   today[subject] = { n: t.n + 1, right: t.right + (right ? 1 : 0), ...(freshN > 0 ? { fresh: freshN } : {}) };
   next[dayKey(day)] = today;
   return next;
+}
+
+/**
+ * Takes one answer out of the log again ("Hoàn tác"): exactly what `addReview` had added. An entry that reaches zero stays as `{ n: 0, right: 0 }`: the sync
+ * sends a changed entry, not one that disappears, and the server deletes the row when `n` is 0.
+ */
+export function removeReview(log: ReviewLog, day: number, subjectId: string | null, right: boolean, fresh = false): ReviewLog {
+  const subject = subjectId ?? "";
+  const t = log[dayKey(day)]?.[subject];
+  if (!t) return log;
+  const n = Math.max(0, t.n - 1);
+  const freshN = Math.max(0, (t.fresh ?? 0) - (fresh ? 1 : 0));
+  return { ...log, [dayKey(day)]: { ...log[dayKey(day)], [subject]: { n, right: Math.max(0, t.right - (right ? 1 : 0)), ...(freshN > 0 ? { fresh: freshN } : {}) } } };
 }
 
 export type DayBar = { day: number; label: string; n: number; today: boolean };

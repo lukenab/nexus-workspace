@@ -23,6 +23,7 @@ import { useSubjects } from "@/stores/subjects-store";
 import { buildChoices, buildQueue, canChoose, doneToday, isHard, planDay } from "@/lib/learn";
 import { quizScope, type QuizOptions } from "@/lib/quiz-options";
 import type { QuizRun } from "@/lib/quiz-run";
+import { roundCards, shuffled } from "@/lib/flash-round";
 import { unpackFlash } from "@/lib/flash-save";
 import { clearProgress, loadProgress } from "@/lib/quiz-progress";
 import { isExpired, type SavedRun } from "@/lib/quiz-save";
@@ -38,6 +39,7 @@ export function LearnPage() {
   const addDoc = useLearn((s) => s.addDoc);
   const removeDoc = useLearn((s) => s.removeDoc);
   const restartResults = useLearn((s) => s.restartResults);
+  const resetDeck = useLearn((s) => s.resetDeck);
   const notify = useUi((s) => s.notify);
   const hasServer = useDatabaseOn();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -170,7 +172,8 @@ export function LearnPage() {
       const run = saved ? unpackFlash(saved, (id) => ids.has(id)) : null;
       if (saved && run && !isExpired(saved)) {
         runs.current += 1;
-        setFlashAsk({ id: runs.current, deck, review, run });
+        // the round stays what it was ("Ôn" or "Học"), whichever button was pressed now
+        setFlashAsk({ id: runs.current, deck, review: saved.review, run });
         return;
       }
       if (saved) void clearProgress(deck.id, "cards");
@@ -181,11 +184,30 @@ export function LearnPage() {
     setFlashAsk(null);
     startSession(deck.title, run.queue, undefined, undefined, { deckId: deck.id, review, resume: run });
   };
-  const restartCards = ({ deck, review }: NonNullable<FlashResume>) => {
+  /**
+   * A new round of flashcards with the cards of one that is running or was left: each once, in a new order. `part`: only some of them. The bar of the deck
+   * starts over only when the round is the whole deck; a part of it, or an "Ôn" round, leaves the bar as it is.
+   */
+  const newRound = (from: Pick<Session, "title" | "choices" | "flash">, cards: Session["queue"], part: boolean) => {
+    const flash = from.flash ? { deckId: from.flash.deckId, review: from.flash.review || part } : undefined;
+    if (flash) {
+      void clearProgress(flash.deckId, "cards");
+      if (!flash.review) restartResults(flash.deckId);
+    }
+    startSession(from.title, shuffled(cards), from.choices, undefined, flash);
+  };
+  const restartCards = ({ deck, review, run }: NonNullable<FlashResume>) => {
     setFlashAsk(null);
-    restartResults(deck.id);
-    void clearProgress(deck.id, "cards");
-    startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId: deck.id, all: !review }), undefined, undefined, { deckId: deck.id, review });
+    newRound({ title: deck.title, flash: { deckId: deck.id, review } }, roundCards(run.queue), false);
+  };
+  /** "Đặt lại tiến độ cả bộ" from inside a round: every card is new again, the saved rounds are forgotten, and a round on the whole deck starts. */
+  const resetFromRound = (deckId: string) => {
+    const deck = decks.find((d) => d.id === deckId);
+    if (!deck) return;
+    resetDeck(deckId, today);
+    void clearProgress(deckId, "cards");
+    void clearProgress(deckId, "quiz");
+    startSession(deck.title, buildQueue(decks, today, { subject: ALL_SUBJECTS, deckId, all: true }), undefined, undefined, { deckId, review: false });
   };
 
   /** With a server the person picks a real file; the file goes to the private bucket (lib/documents-upload.ts). */
@@ -309,7 +331,7 @@ export function LearnPage() {
       {!hasServer && <p className="m-0 px-[22px] pb-4 text-xs text-muted">{LEARN_COPY.previewNote}</p>}
 
       <RemoveDocDialog doc={removing} onCancel={() => setRemoving(null)} onConfirm={confirmRemoveDoc} />
-      <ReviewSession session={session} today={today} onClose={() => setSession(null)} onRetry={retryWrong} />
+      <ReviewSession session={session} today={today} onClose={() => setSession(null)} onRetry={retryWrong} onRestart={newRound} onReset={resetFromRound} />
       <FlashResumeDialog request={flashAsk} onClose={() => setFlashAsk(null)} onResume={resumeCards} onRestart={restartCards} />
       <QuizOptionsDialog request={quizAsk} decks={decks} today={today} onClose={() => setQuizAsk(null)} onStart={onQuiz} onResume={onResume} />
       <ModeDialog
