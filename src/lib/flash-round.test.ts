@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latestGrades, roundCards, shuffled, unsureCards } from "@/lib/flash-round";
+import { latestGrades, roundCards, shuffled, takeBack, unsureCards } from "@/lib/flash-round";
 import type { Grade } from "@/types/learn";
 
 const at = (itemId: string) => ({ deckId: "d", itemId });
@@ -25,5 +25,21 @@ describe("the cards of a round", () => {
     expect(out).not.toBe(list);
     expect(out).not.toEqual(list);
     expect([...out].sort()).toEqual(list);
+  });
+});
+
+describe("taking the last grade back", () => {
+  const before = { queue: [at("a"), at("b")], pos: 0, right: 0, again: [] as string[], graded: {} as Record<number, Grade> };
+  it("goes back to the card and takes the grade and what it counted", () => {
+    const after = { ...before, pos: 1, right: 1, graded: { 0: 2 as Grade } };
+    expect(takeBack(after, { place: 0, putBack: false, remembered: true })).toEqual(before);
+  });
+  it("takes the copy of a forgotten card off the end of the queue again", () => {
+    const after = { ...before, pos: 1, queue: [...before.queue, at("a")], again: ["d/a"], graded: { 0: 0 as Grade } };
+    expect(takeBack(after, { place: 0, putBack: true, remembered: false })).toEqual(before);
+  });
+  it("leaves the copy of an earlier forgotten card when the second one is taken back", () => {
+    const after = { queue: [at("a"), at("b"), at("a")], pos: 3, right: 1, again: ["d/a"], graded: { 0: 0 as Grade, 2: 2 as Grade } };
+    expect(takeBack(after, { place: 2, putBack: false, remembered: true })).toEqual({ ...after, pos: 2, right: 0, graded: { 0: 0 } });
   });
 });

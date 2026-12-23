@@ -4,7 +4,7 @@ import { seedDecks, seedDocs, seedLog } from "@/data/sample-learn";
 import type { Lifecycle } from "@/lib/archive";
 import { STREAK_LEARN_KEY } from "@/config/streak";
 import { databaseOn } from "@/lib/db-flag";
-import { addReview, gradedToday, gradeItem, isNew, learnDay, resetItems, restartPass, spreadOverdue } from "@/lib/learn";
+import { addReview, gradedToday, gradeItem, isNew, learnDay, removeReview, resetItems, restartPass, resultOf, spreadOverdue } from "@/lib/learn";
 import { STORAGE_KEYS } from "@/lib/storage";
 import { useStreak } from "@/stores/streak-store";
 import type { Deck, Grade, LearnDoc, LearnItem, ReviewLog } from "@/types/learn";
@@ -21,14 +21,19 @@ type LearnState = {
   remote: boolean;
 };
 
+/** What one answer changed, to take it back ("Hoàn tác"): the item as it was, and what was added to the numbers of the day (`counted` false for a repeat of the same day). */
+export type GradeUndo = { deckId: string; item: LearnItem; day: number; subjectId: string | null; counted: boolean; right: boolean; fresh: boolean };
+
 type LearnActions = {
   seedIfNeeded: () => void;
   /** The server's decks, documents and review numbers become this browser's, and from now on changes are sent to the server too. */
   replaceFromServer: (data: { decks: Deck[]; docs: LearnDoc[]; log: ReviewLog }, userId: string) => void;
   /** Grades one item on `today`: new interval and due day, the log (only for the first answer of the item that day), and "last studied" of its deck. `right` = remembered. */
-  grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => void;
+  grade: (deckId: string, itemId: string, grade: Grade, right: boolean, today: number) => GradeUndo | null;
   /** "Đặt lại tiến độ": every item of the deck is a new item again. The numbers of Tiến độ stay. */
   resetDeck: (deckId: string, today: number) => void;
+  /** Takes one answer back: the item's place in the schedule and its result, and what it added to the numbers. The streak stays. */
+  ungrade: (undo: GradeUndo) => void;
   /** "Bắt đầu lại": a new pass through the deck, so the bar of its row starts from nothing again. The schedule of its items is kept. */
   restartResults: (deckId: string) => void;
   /** Moves the long-overdue items of a deck to new due days spread over the next days (`spreadOverdue`); returns how many moved. Only their due days change. */
@@ -81,15 +86,24 @@ export const useLearn = create<LearnState & LearnActions>()(
       grade: (deckId, itemId, grade, right, today) => {
         const deck = get().decks.find((d) => d.id === deckId);
         const item = deck?.items.find((i) => i.id === itemId);
-        if (!deck || !item) return;
+        if (!deck || !item) return null;
         // only the first answer of an item in a day is counted: a second round would otherwise inflate Tiến độ and use up the limits of the day
-        const counted = !gradedToday(item, today);
+        const undo: GradeUndo = { deckId, item, day: today, subjectId: deck.subjectId, counted: !gradedToday(item, today), right, fresh: isNew(item) };
         set((s) => ({
           decks: s.decks.map((d) => (d.id === deckId ? { ...d, lastAt: Date.now(), items: d.items.map((i) => (i.id === itemId ? gradeItem(i, grade, today) : i)) } : d)),
-          log: counted ? addReview(s.log, today, deck.subjectId, right, isNew(item)) : s.log,
+          log: undo.counted ? addReview(s.log, today, deck.subjectId, right, undo.fresh) : s.log,
         }));
         // Studying counts for the streak like finishing a task or a habit: the first answer of the day (a flashcard or a quiz question: both go through here) lifts it.
         useStreak.getState().recordTaskDone(STREAK_LEARN_KEY);
+        return undo;
+      },
+      ungrade: ({ deckId, item, day, subjectId, counted, right, fresh }) => {
+        // `res` is written out (never left missing): a missing one is not sent, so the server would keep the wrong result
+        const back = { ease: item.ease, ivl: item.ivl, dueDay: item.dueDay, res: resultOf(item) };
+        set((s) => ({
+          decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, ...back } : i)) } : d)),
+          log: counted ? removeReview(s.log, day, subjectId, right, fresh) : s.log,
+        }));
       },
       resetDeck: (deckId, today) => set((s) => ({ decks: s.decks.map((d) => (d.id === deckId ? { ...d, items: resetItems(d.items, today) } : d)) })),
 

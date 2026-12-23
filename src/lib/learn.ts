@@ -257,6 +257,19 @@ export function addReview(log: ReviewLog, day: number, subjectId: string | null,
   return next;
 }
 
+/**
+ * Takes one answer out of the log again ("Hoàn tác"): exactly what `addReview` had added. An entry that reaches zero stays as `{ n: 0, right: 0 }`: the sync
+ * sends a changed entry, not one that disappears, and the server deletes the row when `n` is 0.
+ */
+export function removeReview(log: ReviewLog, day: number, subjectId: string | null, right: boolean, fresh = false): ReviewLog {
+  const subject = subjectId ?? "";
+  const t = log[dayKey(day)]?.[subject];
+  if (!t) return log;
+  const n = Math.max(0, t.n - 1);
+  const freshN = Math.max(0, (t.fresh ?? 0) - (fresh ? 1 : 0));
+  return { ...log, [dayKey(day)]: { ...log[dayKey(day)], [subject]: { n, right: Math.max(0, t.right - (right ? 1 : 0)), ...(freshN > 0 ? { fresh: freshN } : {}) } } };
+}
+
 export type DayBar = { day: number; label: string; n: number; today: boolean };
 
 /** The last 7 days (oldest first, today last) with the number of items reviewed. */

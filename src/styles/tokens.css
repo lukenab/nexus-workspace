@@ -27,6 +27,11 @@
   --focus: #1f6f78;
   --danger: #b3261e;
   --danger-line: rgba(179, 38, 30, 0.25);
+  /* the four grades of a flashcard: the text of the time and the border (4.5:1 on their own tint) */
+  --grade-again: #b3261e;
+  --grade-hard: #855000;
+  --grade-good: #1a5f67;
+  --grade-easy: #2c6531;
   --switch-off: rgba(20, 32, 31, 0.25);
 
   --dot-overdue: #c24d44;
@@ -97,6 +102,10 @@
   --focus: #8fd6de;
   --danger: #ff8a80;
   --danger-line: rgba(255, 138, 128, 0.35);
+  --grade-again: #ff9d94;
+  --grade-hard: #f2c46d;
+  --grade-good: #8fd6de;
+  --grade-easy: #a8d8a0;
   --switch-off: rgba(255, 255, 255, 0.25);
 
   --panel-dense: rgba(14, 24, 38, 0.92);

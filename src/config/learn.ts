@@ -21,11 +21,12 @@ export const MODE_COPY = {
   quizText: "Mỗi thẻ có 4 lựa chọn, gồm đáp án đúng và 3 đáp án lấy từ các thẻ khác trong bộ.",
 } as const;
 
-export const GRADES: { grade: Grade; label: string }[] = [
-  { grade: 0, label: "Quên" },
-  { grade: 1, label: "Khó" },
-  { grade: 2, label: "Nhớ" },
-  { grade: 3, label: "Dễ" },
+/** The four grades of a flashcard, in the order of their keys; "Khó", "Nhớ" and "Dễ" all mean the card was remembered. */
+export const GRADES: { grade: Grade; label: string; hint: string; key: string }[] = [
+  { grade: 0, label: "Quên", hint: "Không nhớ ra", key: "1" },
+  { grade: 1, label: "Khó", hint: "Nhớ ra, rất chật vật", key: "2" },
+  { grade: 2, label: "Nhớ", hint: "Nhớ đúng sau khi nghĩ", key: "3" },
+  { grade: 3, label: "Dễ", hint: "Bật ra ngay", key: "4" },
 ];
 
 /** Spaced repetition. */
@@ -350,6 +351,16 @@ export const FLASH_COPY = {
   unsureHint: (n: number) => `${n} thẻ Quên hoặc Khó.`,
   reset: "Đặt lại tiến độ cả bộ…",
   resetHint: "Mọi thẻ trở về thẻ mới.",
+  /** The grades: what the group is called, what stands under a grade, and the quiet line with the keys. */
+  gradeGroup: "Bạn nhớ được mức nào",
+  graded: (label: string) => `Đã chấm: ${label}`,
+  laterInRound: "Cuối lượt này",
+  keep: "Giữ lịch",
+  flipHint: "Bấm vào thẻ hoặc nhấn Space để lật, rồi chấm mức nhớ.",
+  flipHintTouch: "Bấm vào thẻ để lật, rồi chấm mức nhớ.",
+  keys: "1–4 chấm · Space lật · ← → chuyển thẻ",
+  undo: "Hoàn tác",
+  undoKey: "(Z)",
 } as const;
 
 /** "Đặt lại tiến độ": from the menu of a round of flashcards and from the "⋯" menu of a deck (components/learn/reset-deck-dialog.tsx). */

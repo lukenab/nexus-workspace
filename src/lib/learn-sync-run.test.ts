@@ -292,6 +292,16 @@ describe("sending changes", () => {
     expect(useLearn.getState().decks[0].items[0]).toMatchObject({ ivl: 2, dueDay: TODAY + 2 });
     expect(useLearn.getState().log[String(TODAY)][""]).toEqual({ n: 1, right: 1, fresh: 1 });
   });
+  it("sends an answer that was taken back: the card as it was, and zero for the numbers of the day", async () => {
+    await connected([serverDeck("a")]);
+    const undo = useLearn.getState().grade("a", "a-1", 2, true, TODAY)!;
+    await advance(700);
+    useLearn.getState().ungrade(undo);
+    await advance(700);
+    expect(api.setItemRemote).toHaveBeenLastCalledWith("a", "a-1", { ease: 2.5, ivl: 0, dueDate: dayToDate(TODAY), res: 0 });
+    expect(api.putTallyRemote).toHaveBeenLastCalledWith({ day: dayToDate(TODAY), subjectId: null, n: 0, right: 0 });
+    expect(hasUnsyncedLearn()).toBe(false);
+  });
   it("sends a reset deck to the server as one change of the pass and one request for the schedules", async () => {
     const studied = (i: number) => ({ id: `a-${i}`, q: `q${i}`, a: "x", ease: 2.6, ivl: 5, dueDate: dayToDate(TODAY + 5), res: 1 as const });
     await connected([serverDeck("a", { items: Array.from({ length: 12 }, (_, i) => studied(i)) })]);

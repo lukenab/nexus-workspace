@@ -6,6 +6,7 @@ import { INITIAL_STREAK } from "@/lib/streak";
 import { useLearn } from "@/stores/learn-store";
 import { useStreak } from "@/stores/streak-store";
 import type { Deck } from "@/types/learn";
+import { resultOf } from "@/lib/learn";
 
 const NOW = new Date(2026, 10, 25, 12);
 const TODAY = learnDay(NOW);
@@ -111,5 +112,34 @@ describe("saving a deck from the editor", () => {
     expect(x.title).toBe("x");
     expect(y).toMatchObject({ id: "y", title: "Mới", subjectId: "s1", kind: "cards", lastAt: 7 });
     expect(y.items.map((i) => i.q)).toEqual(["Đã sửa", "Thêm"]);
+  });
+});
+
+describe("ungrade", () => {
+  const entry = () => ({ deck: deckOf("sc"), item: deckOf("sc").items[0] });
+  const tallyOf = (subjectId: string | null) => useLearn.getState().log[String(TODAY)]?.[subjectId ?? ""];
+
+  it("puts the card back where it was, with its result written out, and takes its answer out of the numbers", () => {
+    const { deck, item } = entry();
+    useLearn.setState({ log: {} });
+    const undo = useLearn.getState().grade("sc", item.id, 2, true, TODAY)!;
+    useLearn.getState().ungrade(undo);
+    const back = deckOf("sc").items[0];
+    expect(back).toMatchObject({ ease: item.ease, ivl: item.ivl, dueDay: item.dueDay });
+    expect(back.res).toBe(resultOf(item));
+    // the entry stays at zero, so the change can be sent
+    expect(tallyOf(deck.subjectId)).toEqual({ n: 0, right: 0 });
+  });
+  it("takes nothing out of the numbers for an answer that was not counted (the second of the day)", () => {
+    const { deck, item } = entry();
+    useLearn.setState({ log: {} });
+    useLearn.getState().grade("sc", item.id, 2, true, TODAY);
+    const counted = tallyOf(deck.subjectId);
+    const first = deckOf("sc").items[0];
+    const again = useLearn.getState().grade("sc", item.id, 0, false, TODAY)!;
+    expect(again.counted).toBe(false);
+    useLearn.getState().ungrade(again);
+    expect(tallyOf(deck.subjectId)).toEqual(counted);
+    expect(deckOf("sc").items[0]).toMatchObject({ ivl: first.ivl, ease: first.ease, dueDay: first.dueDay, res: 1 });
   });
 });
