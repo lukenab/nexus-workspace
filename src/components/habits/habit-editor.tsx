@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, NEW_HABIT_NAME, WATER_DEFAULT_TOTAL, WATER_UNIT } from "@/config/habits";
+import { DEFAULT_COUNT_TARGET, DEFAULT_COUNT_UNIT, HABIT_COLORS, HABIT_MESSAGES, MAX_COUNT_TARGET, NEW_HABIT_NAME } from "@/config/habits";
 import { ICONS } from "@/config/icons";
-import { stepForUnit, stepOf } from "@/lib/habits";
 import { cn } from "@/lib/utils";
 import { WEEKDAY_LETTERS } from "@/config/streak";
 import { deleteWithUndo } from "@/stores/archive-actions";
@@ -29,10 +28,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-type Draft = Pick<Habit, "name" | "days" | "target" | "unit" | "color"> & { step: number };
-
-/** The daily target typed as an amount and the step typed as an amount become the number of steps: 2000 and 500 are 4 steps (never fewer than 1, never more than the most a habit may have). */
-const stepsFor = (total: number, step: number) => Math.min(Math.max(Math.round(total / step), 1), MAX_COUNT_TARGET);
+type Draft = Pick<Habit, "name" | "days" | "target" | "unit" | "color">;
 
 /**
  * Edit panel of a habit: name, days, target and color are changed in a draft and kept with "Lưu". A new habit ("+ Thói quen mới")
@@ -47,26 +43,22 @@ export function HabitEditor({ habit }: { habit: Habit }) {
   const isNew = useHabits((s) => s.unsavedId === habit.id);
   const notify = useUi((s) => s.notify);
   const nameRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<Draft>({ name: habit.name, days: habit.days, target: habit.target, unit: habit.unit, color: habit.color, step: stepOf(habit) });
+  const [draft, setDraft] = useState<Draft>({ name: habit.name, days: habit.days, target: habit.target, unit: habit.unit, color: habit.color });
   const [error, setError] = useState("");
   const counted = draft.target > 0;
-  // The daily amount is typed as text so it can be empty for a moment; the draft takes it as soon as it is valid. `target` of the draft is the number of steps (2000 ml is 4 steps of 500 ml).
-  const [totalDraft, setTotalDraft] = useState(String((habit.target || DEFAULT_COUNT_TARGET) * stepOf(habit)));
+  // The number of times a day is typed as text so it can be empty for a moment; the draft takes it as soon as it is valid.
+  const [totalDraft, setTotalDraft] = useState(String(habit.target || DEFAULT_COUNT_TARGET));
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  /** A habit saved with a unit of its own (older ones: "ly", "trang") keeps it as a choice of its own, so it is not lost; the new ones are counted in "lần" or in ml. */
-  const [ownUnit] = useState(() => (habit.target > 0 && habit.unit !== DEFAULT_COUNT_UNIT && habit.unit.trim().toLowerCase() !== WATER_UNIT ? habit.unit : ""));
-  const unitKey = !counted ? "" : draft.unit.trim().toLowerCase() === WATER_UNIT ? WATER_UNIT : draft.unit === DEFAULT_COUNT_UNIT || draft.unit === "" ? DEFAULT_COUNT_UNIT : draft.unit;
-  /** Counts in `unit`: the amount typed starts from what suits it (2000 for ml, 8 for times, what the habit had for its own unit) and the step follows the unit (ml goes by 500). */
+  /** A habit saved with a unit of its own (older ones: "ly", "trang") keeps it as a choice, so it is not lost; the new ones are counted in "lần". */
+  const [ownUnit] = useState(() => (habit.target > 0 && habit.unit !== DEFAULT_COUNT_UNIT ? habit.unit : ""));
+  const unitKey = !counted ? "" : draft.unit || DEFAULT_COUNT_UNIT;
+  /** Counts in `unit`, starting from what the habit had for its own unit, or from 8. */
   const countIn = (unit: string) => {
-    const step = stepForUnit(unit);
-    const total = unit === WATER_UNIT ? WATER_DEFAULT_TOTAL : unit === ownUnit ? (habit.target || DEFAULT_COUNT_TARGET) * stepOf(habit) : DEFAULT_COUNT_TARGET;
-    change({ unit, step, target: stepsFor(total, step) });
-    setTotalDraft(String(stepsFor(total, step) * step));
+    const total = unit === ownUnit ? habit.target || DEFAULT_COUNT_TARGET : DEFAULT_COUNT_TARGET;
+    change({ unit, target: total });
+    setTotalDraft(String(total));
   };
-
-  /** How a unit is named in the menu, and (shorter, the bar is narrow) in the bar, where the amount shows the unit. */
-  const unitLabel = (unit: string) => (unit === WATER_UNIT ? HABIT_MESSAGES.water : unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit);
-  const barLabel = (unit: string) => (unit === WATER_UNIT ? HABIT_MESSAGES.waterShort : unitLabel(unit));
+  const unitLabel = (unit: string) => (unit === DEFAULT_COUNT_UNIT ? HABIT_MESSAGES.times : unit);
 
   useEffect(() => {
     const input = nameRef.current;
@@ -150,25 +142,31 @@ export function HabitEditor({ habit }: { habit: Habit }) {
 
       <Group label="Mục tiêu">
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* two buttons: "Tick một lần" and the count, whose menu chooses what is counted (times, ml, a unit the habit already had); the amount sits at their right once it is counted */}
+          {/* two buttons: "Tick một lần" and the count (with a menu only for a habit that already had a unit of its own); the number sits at their right once it is counted */}
           <div className="flex gap-1.5">
             <button type="button" aria-pressed={!counted} onClick={() => change({ target: 0 })} className={SEGMENT}>
               Tick một lần
             </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger aria-pressed={counted} aria-label={`Đếm: ${unitLabel(unitKey)}`} className={cn(SEGMENT, "gap-1")}>
-                {barLabel(counted ? unitKey : DEFAULT_COUNT_UNIT)}
-                <Icon d={ICONS.chevron} size={12} strokeWidth={2.6} className="shrink-0" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent aria-label="Đếm theo" align="end" className="min-w-[170px]">
-                {[DEFAULT_COUNT_UNIT, ...(ownUnit ? [ownUnit] : []), WATER_UNIT].map((unit) => (
-                  <DropdownMenuItem key={unit} onClick={() => (!counted || unitKey !== unit) && countIn(unit)} className="justify-between gap-3">
-                    <span className="min-w-0 truncate">{unitLabel(unit)}</span>
-                    {counted && unitKey === unit && <Icon d={ICONS.check} size={14} className="shrink-0" />}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {ownUnit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-pressed={counted} aria-label={`Đếm: ${unitLabel(unitKey)}`} className={cn(SEGMENT, "gap-1")}>
+                  {unitLabel(counted ? unitKey : DEFAULT_COUNT_UNIT)}
+                  <Icon d={ICONS.chevron} size={12} strokeWidth={2.6} className="shrink-0" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent aria-label="Đếm theo" align="end" className="min-w-[170px]">
+                  {[DEFAULT_COUNT_UNIT, ownUnit].map((unit) => (
+                    <DropdownMenuItem key={unit} onClick={() => (!counted || unitKey !== unit) && countIn(unit)} className="justify-between gap-3">
+                      <span className="min-w-0 truncate">{unitLabel(unit)}</span>
+                      {counted && unitKey === unit && <Icon d={ICONS.check} size={14} className="shrink-0" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button type="button" aria-pressed={counted} onClick={() => !counted && countIn(DEFAULT_COUNT_UNIT)} className={SEGMENT}>
+                {HABIT_MESSAGES.times}
+              </button>
+            )}
           </div>
           {counted && (
             <label className="flex min-h-11 w-[4.5rem] shrink-0 items-center rounded-xl border border-card-line bg-panel px-1.5 focus-within:outline-2 focus-within:outline-(--focus)">
@@ -181,15 +179,15 @@ export function HabitEditor({ habit }: { habit: Habit }) {
                 onChange={(e) => {
                   setTotalDraft(e.target.value);
                   const n = parseInt(e.target.value, 10);
-                  if (n > 0) change({ target: stepsFor(n, draft.step) });
+                  if (n > 0) change({ target: Math.min(n, MAX_COUNT_TARGET) });
                 }}
-                onBlur={() => setTotalDraft(String(draft.target * draft.step))}
-                className={cn("w-full min-w-0 [appearance:textfield] border-0 bg-transparent p-0 text-right font-extrabold text-ink tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", totalDraft.length >= 5 ? "text-sm" : "text-base")}
+                onBlur={() => setTotalDraft(String(draft.target))}
+                className="w-full min-w-0 [appearance:textfield] border-0 bg-transparent p-0 text-right text-base font-extrabold text-ink tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </label>
           )}
         </div>
-        {counted && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.amountHint(draft.step, draft.unit)}</p>}
+        {counted && <p className="m-0 text-xs text-muted">{HABIT_MESSAGES.perDay}</p>}
       </Group>
 
       <Group label="Màu">

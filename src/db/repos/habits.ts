@@ -13,15 +13,12 @@ export type HabitRecord = {
   days: number[];
   target: number;
   unit: string;
-  /** How much one tap adds, in `unit` (1 when there is no such step). */
-  step: number;
   log: Record<string, number>;
   archivedAt?: string;
   /** Only listed with `scope: "all"`: the browser keeps deleted habits for 24 hours so "Hoàn tác" works. */
   deletedAt?: string;
 };
-/** `step` may be left out: 1. */
-export type HabitInput = Pick<HabitRecord, "name" | "color" | "days" | "target" | "unit"> & { step?: number };
+export type HabitInput = Pick<HabitRecord, "name" | "color" | "days" | "target" | "unit">;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -32,7 +29,6 @@ const toRecord = (h: typeof habits.$inferSelect, logs: (typeof habitLogs.$inferS
   days: [...h.days].sort((a, b) => a - b),
   target: h.target,
   unit: h.unit,
-  step: h.step,
   log: Object.fromEntries(logs.filter((l) => l.habitId === h.id).map((l) => [l.day, l.value])),
   ...(h.archivedAt ? { archivedAt: h.archivedAt.toISOString() } : {}),
   ...(h.deletedAt ? { deletedAt: h.deletedAt.toISOString() } : {}),
@@ -89,7 +85,7 @@ export async function createHabit(db: Db, userId: string, input: HabitInput, opt
         .where(eq(habits.userId, userId));
       const [row] = await tx
         .insert(habits)
-        .values({ ...(opts.id ? { id: opts.id } : {}), userId, name: input.name, color: input.color, days: input.days, target: input.target, unit: input.target > 0 ? input.unit : "", step: input.target > 0 ? (input.step ?? 1) : 1, position: Number(next) })
+        .values({ ...(opts.id ? { id: opts.id } : {}), userId, name: input.name, color: input.color, days: input.days, target: input.target, unit: input.target > 0 ? input.unit : "", position: Number(next) })
         .returning();
       const entries = Object.entries(opts.log ?? {}).filter(([day, value]) => isRealDay(day) && value > 0);
       if (entries.length) await tx.insert(habitLogs).values(entries.map(([day, value]) => ({ userId, habitId: row.id, day, value: Math.round(value) })));
@@ -111,11 +107,7 @@ export async function updateHabit(db: Db, userId: string, id: string, patch: Par
     if (patch.days !== undefined) set.days = patch.days;
     if (patch.target !== undefined) set.target = patch.target;
     if (patch.unit !== undefined) set.unit = patch.unit;
-    if (patch.step !== undefined) set.step = patch.step;
-    if (patch.target === 0) {
-      set.unit = "";
-      set.step = 1;
-    }
+    if (patch.target === 0) set.unit = "";
     const rows = Object.keys(set).length
       ? await tx.update(habits).set(set).where(and(eq(habits.id, id), eq(habits.userId, userId), live(habits))).returning()
       : await tx.select().from(habits).where(and(eq(habits.id, id), eq(habits.userId, userId), live(habits)));
@@ -176,7 +168,6 @@ export async function importHabits(db: Db, userId: string, items: ImportHabit[])
           days: item.days,
           target: item.target,
           unit: item.target > 0 ? item.unit : "",
-          step: item.target > 0 ? (item.step ?? 1) : 1,
           position: position++,
           archivedAt: item.archivedAt ? new Date(item.archivedAt) : null,
           deletedAt: item.deletedAt ? new Date(item.deletedAt) : null,
