@@ -242,7 +242,7 @@ export const habits = pgTable(
     /** 0 = tick once a day, > 0 = a count per day. */
     target: integer("target").notNull().default(0),
     unit: text("unit").notNull().default(""),
-    /** How much one tap adds, in `unit` (a counted habit only): 500 for a 2000 ml target taken in steps of 500 ml. `target` is the number of steps, so what is logged is the number of taps. */
+    /** Not read any more: it was how much one tap added when a habit could be counted in ml (500). Migration 0056 made those habits plain counts and left the number, so its rollback can tell which they were. */
     step: integer("step").notNull().default(1),
     position: integer("position").notNull().default(0),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
