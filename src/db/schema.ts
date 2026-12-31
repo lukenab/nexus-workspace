@@ -681,6 +681,22 @@ export const shareBlocks = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.blockedId] }), check("share_blocks_not_self_check", sql`${t.userId} <> ${t.blockedId}`), check("share_blocks_name_check", sql`char_length(${t.blockedName}) <= 300`)],
 );
 
+/**
+ * The key of the owner's desk assistant (Mavis, a small board beside the computer), at most one per person. Only the SHA-256 of the key is kept: the key itself is shown once, when it is
+ * made. It opens nothing but /api/device/* (read only). A request with a key has no person yet, so the key is looked up by nexus_device_key_person() (drizzle/0058).
+ */
+export const deviceKeys = pgTable(
+  "device_keys",
+  {
+    userId: owner().primaryKey(),
+    keyHash: text("key_hash").notNull(),
+    createdAt: at("created_at"),
+    /** The last time the key was used (written at most once a minute). */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [index("device_keys_hash_idx").on(t.keyHash), check("device_keys_hash_check", sql`${t.keyHash} ~ '^[0-9a-f]{64}$'`)],
+);
+
 /** Tables that belong to one person: each must have `user_id`, RLS and a policy (a test checks this; RLS is forced on all but `feedback`, see drizzle/0024). */
 export const USER_TABLES = [
   userSettings,
@@ -701,6 +717,7 @@ export const USER_TABLES = [
   focusTally,
   focusSessions,
   shareBlocks,
+  deviceKeys,
   gmailConnections,
   gmailItems,
   feedback,

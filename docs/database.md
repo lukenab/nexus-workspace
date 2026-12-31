@@ -59,6 +59,8 @@ Repository: `src/db/repos/subjects.ts` (`listSubjects` with the number of tasks 
 
 `allowed_emails` (`email` lower case, `role` owner|member, `gmail_beta`, `note`, `invited_at`) is who may use the Gmail trial and Spotify (not who may sign in: anybody with a verified Google account may). It is not personal data, so it has no `user_id`; instead the table is locked (row level security on and forced, no grants) and the app role reaches it only through four `SECURITY DEFINER` functions: `nexus_allowed_email()`, `nexus_allow_email()`, `nexus_disallow_email()` and `nexus_list_allowed_emails()` (`src/db/repos/allowed-emails.ts`). `user_settings.tz` is the person's IANA time zone. Migrations `0009` and `0010`, re-runnable, rollback in `drizzle/rollback/0009_allowed_emails.down.sql`. Details of who gets in: docs/auth-setup.md.
 
+`device_keys` (0057, 0058; one row per person: `key_hash`, `created_at`, `last_used_at`) is the key of the owner's desk assistant. Only the hash is kept. RLS and policies like the other personal tables; `nexus_device_key_person(hash)` runs as the owner of the tables because the request has no person yet, and answers one person or nothing.
+
 ## Lưu trữ
 
 `plan_tasks`, `notes` and `habits` have `archived_at` (put away; habits already had it) and `deleted_at` ("Xóa vĩnh viễn", a soft delete so that "Hoàn tác" has time), each with an index `(user_id, …)`. Decks have no table yet, so the server side covers tasks, notes and habits only. Migrations: `0007_archive` (columns and indexes) and `0008_purge_deleted` (the wipe function); both can be run again, and `drizzle/rollback/0007_archive.down.sql` undoes them (items deleted from Lưu trữ are removed for good, items only archived come back into use).

@@ -79,6 +79,8 @@ describe("the daily wipe route", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);
     expect(pattern.test("/api/cron/purge-deleted")).toBe(false);
     expect(pattern.test("/api/health")).toBe(false);
+    expect(pattern.test("/api/device/tasks")).toBe(false);
+    expect(pattern.test("/api/admin/device-key")).toBe(true);
     expect(pattern.test("/privacy")).toBe(false);
     expect(pattern.test("/terms")).toBe(false);
     expect(pattern.test("/privacy-settings")).toBe(true);

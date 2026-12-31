@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { RATE_LIMITS, type RateBucket } from "@/config/api";
+import { requireDevice } from "@/lib/auth/require-device";
 import { requireOwner, requireUser } from "@/lib/auth/require-user";
 import { ApiError, errorResponse, toApiError } from "@/lib/api/errors";
 import { isSameOrigin } from "@/lib/api/origin";
@@ -15,6 +16,8 @@ export type RouteOptions = {
   owner?: boolean;
   /** No session needed: counted per IP address with the "public" bucket. */
   public?: boolean;
+  /** Called by the desk assistant with its key instead of a session: /api/device/* (read only). Counted per IP address, before the key is looked up. */
+  device?: boolean;
 };
 export type RouteContext = { userId: string; req: Request };
 
@@ -29,10 +32,11 @@ export async function apiRoute(req: Request, options: RouteOptions, handler: (ct
   try {
     if (options.mutates && !isSameOrigin(req)) throw new ApiError("forbidden");
     let userId = "";
-    if (!options.public) ({ userId } = options.owner ? await requireOwner() : await requireUser());
-    const bucket: RateBucket = options.public ? "public" : (options.bucket ?? "crud");
-    const limit = await checkLimit(bucket, options.public ? clientIp(req) : userId);
+    if (!options.public && !options.device) ({ userId } = options.owner ? await requireOwner() : await requireUser());
+    const bucket: RateBucket = options.public || options.device ? "public" : (options.bucket ?? "crud");
+    const limit = await checkLimit(bucket, options.public || options.device ? clientIp(req) : userId);
     if (!limit.ok) throw new ApiError("rate_limited", undefined, undefined, limit.retryAfterSec);
+    if (options.device) ({ userId } = await requireDevice(req));
 
     const result = await handler({ userId, req });
     if (result instanceof Response) {
