@@ -6,6 +6,7 @@ import { useProfile } from "@/hooks/use-profile";
 import { DeleteAccountDialog } from "@/components/settings/delete-account-dialog";
 import { BlockedSenders } from "@/components/settings/blocked-senders";
 import { GmailRow } from "@/components/settings/gmail-row";
+import { MavisRow } from "@/components/settings/mavis-row";
 import { SettingRow, settingRowsClass } from "@/components/settings/setting-row";
 import { SpotifyRow } from "@/components/settings/spotify-row";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,7 @@ export function AccountTab() {
 
       <div className={cn(settingRowsClass, "border-t border-card-line")}>
         <GmailRow />
+        {hasServer && <MavisRow />}
         <SpotifyRow />
         {hasServer && <BlockedSenders />}
         {hasServer && (
